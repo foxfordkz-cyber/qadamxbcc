@@ -535,7 +535,6 @@ def create_mobile_app(
             "offset": offset,
         }
 
-    @app.api_route("/mobile/v1/api/{path:path}", methods=["GET", "POST", "DELETE", "PATCH"])
     async def proxy(
         path: str, request: Request, principal: IdentityDep, session: SessionDep
     ) -> Response:
@@ -619,6 +618,14 @@ def create_mobile_app(
         # This also prevents deadlock on the single-connection SQLite test pool.
         await session.rollback()
         return await dispatch(request, principal, path, body)
+
+    for proxy_method in ("GET", "POST", "DELETE", "PATCH"):
+        app.add_api_route(
+            "/mobile/v1/api/{path:path}",
+            proxy,
+            methods=[proxy_method],
+            operation_id=f"mobile_proxy_{proxy_method.lower()}",
+        )
 
     index = WEB_ASSETS / "index.html"
     if index.is_file():
