@@ -24,9 +24,11 @@ before production use; they are not calibrated estimates of banking fraud rates.
 
 import logging
 import time
-from collections.abc import Awaitable, Callable
+from collections import Counter
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
+from math import fsum
 from typing import Any, Final
 from zoneinfo import ZoneInfo
 
@@ -45,7 +47,12 @@ from app.services.graph import (
     GraphMetrics,
     GraphStore,
 )
-from app.services.velocity import SettledPayee, VelocityCounters, VelocitySnapshot
+from app.services.velocity import (
+    SettledPayee,
+    SettledPayment,
+    VelocityCounters,
+    VelocitySnapshot,
+)
 
 LAYER_BEHAVIORAL: Final = "behavioral"
 LAYER_VELOCITY: Final = "velocity"
@@ -132,10 +139,44 @@ NEW_PAYEE_NIGHT_RULE: Final = "NEW_PAYEE_NIGHT_SPIKE"
 SPLIT_RULE: Final = "SPLIT_TRANSFERS_24H"
 SPLIT_MIN_TOTAL_KZT: Final = 150_000
 SPLIT_AVERAGE_MULTIPLE: Final = 3
+# Money sent within 24 hours to payees first paid within those 24 hours. Crossing the
+# limit asks the questionnaire; it never blocks a payment by itself.
+NEW_PAYEE_LIMIT_RULE: Final = "NEW_PAYEE_DAILY_LIMIT"
+NEW_PAYEE_DAILY_LIMIT_KZT: Final = 300_000
+# One sum split within an hour across new payees that use one device.
+SPLIT_PATTERN_RULE: Final = "SPLIT_PATTERN"
+SPLIT_PATTERN_WINDOW_S: Final = 3600
+SPLIT_PATTERN_MIN_PAYMENTS: Final = 3
+# A tiny "does the card work" payment does not make a stranger a known payee.
+PROBE_RULE: Final = "TEST_TRANSFER"
+PROBE_MAX_KZT: Final = 1_000
+PROBE_WINDOW_S: Final = 1800
+PROBE_FOLLOWUP_MIN_KZT: Final = 20_000
+# Careful clients test a new payee too, so the probe adds weight only under call pressure.
+W_PROBE_UNDER_PRESSURE: Final = 10
 
 
 def split_total_threshold(sender_avg_amount: float) -> float:
     return max(SPLIT_MIN_TOTAL_KZT, SPLIT_AVERAGE_MULTIPLE * sender_avg_amount)
+
+
+@dataclass(frozen=True, slots=True)
+class ProbePayment:
+    amount: float
+    minutes_ago: int
+
+
+def find_probe(pair: Sequence[SettledPayment], amount: float, now: float) -> ProbePayment | None:
+    """A larger payment shortly after only tiny settled payments to a payee new today."""
+    if not pair or amount < PROBE_FOLLOWUP_MIN_KZT:
+        return None
+    largest = max(p.amount for p in pair)
+    last = max(p.at for p in pair)
+    if largest > PROBE_MAX_KZT:
+        return None
+    if not now - PROBE_WINDOW_S <= last <= now:
+        return None
+    return ProbePayment(largest, max(1, round((now - last) / 60)))
 
 
 def is_large_first_day_followup(
@@ -190,6 +231,11 @@ class TransferContext:
     # The client's own rules, read under the sender lock. None / False = no rule.
     rule_max_new_recipient_kzt: float | None = None
     rule_night_off: bool = False
+    shared_network_size: int = 0
+    new_region: str | None = None
+    # Settled payments of the last 24h to payees first paid within those 24h, read under
+    # the sender lock by the API. None: the settled Redis projection and the graph.
+    new_payee_payments: tuple[SettledPayment, ...] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -275,8 +321,10 @@ class AntifraudEngine:
         allow_model_training: bool = True,
         use_virtual_wallet: bool = True,
         observe_familiar_calls: bool = False,
+        shared_graph_reads: bool = False,
     ) -> None:
         self.graph = graph
+        self.shared_graph_reads = shared_graph_reads
         self.redis = redis
         self.velocity = VelocityCounters(redis)
         self._tz = ZoneInfo(timezone)
@@ -379,6 +427,27 @@ class AntifraudEngine:
             )
         )
         velocity = self._velocity(ctx, snapshot)
+        now_ts = ctx.occurred_at.timestamp()
+        new_payments = self._new_payee_payments(ctx, snapshot)
+        pair_today = [p for p in new_payments if p.recipient_id == ctx.recipient_id]
+        probe = find_probe(pair_today, ctx.amount, now_ts)
+        if probe is not None:
+            if not is_new_recipient:
+                is_new_recipient = True
+                behavioral = self._behavioral(ctx, True, ratio, local, is_night)
+            pressure = ctx.active_call or ctx.payment_requested_after_call
+            behavioral.append(
+                _reason(
+                    PROBE_RULE,
+                    LAYER_BEHAVIORAL,
+                    W_PROBE_UNDER_PRESSURE if pressure else 0,
+                    probe_kzt=probe.amount,
+                    minutes=probe.minutes_ago,
+                    window_minutes=PROBE_WINDOW_S // 60,
+                    test=explain.fmt_tenge(probe.amount, with_tiyn=True),
+                    amount=explain.fmt_tenge(ctx.amount, with_tiyn=True),
+                )
+            )
         t2 = time.perf_counter()
 
         recipient_metrics = self.graph.metrics(ctx.recipient_id)
@@ -501,6 +570,13 @@ class AntifraudEngine:
                 )
                 score += deficit
                 reasons.sort(key=lambda r: (-r.score_delta, r.code))
+        if is_new_recipient or pair_today:
+            limits = self._new_payee_limits(ctx, new_payments, now_ts, score, reasons)
+            for reason in limits:
+                reasons.append(reason)
+                score += reason.score_delta
+            if limits:
+                reasons.sort(key=lambda r: (-r.score_delta, r.code))
         if is_new_recipient and night_spike:
             deficit = max(0, COOLING_OFF_THRESHOLD - score)
             reasons.append(
@@ -612,6 +688,80 @@ class AntifraudEngine:
             transaction_id=ctx.tx_id,
         )
 
+    def _new_payee_payments(
+        self, ctx: TransferContext, snap: VelocitySnapshot
+    ) -> tuple[SettledPayment, ...]:
+        if ctx.new_payee_payments is not None:
+            return ctx.new_payee_payments
+        # A payee is new today when its whole settled history fits in the 24h window.
+        counts = Counter(p.recipient_id for p in snap.settled_sender_payments)
+        fresh = {
+            payee
+            for payee, n in counts.items()
+            if n == self.graph.transfer_count(ctx.sender_id, payee)
+        }
+        return tuple(p for p in snap.settled_sender_payments if p.recipient_id in fresh)
+
+    def _new_payee_limits(
+        self,
+        ctx: TransferContext,
+        payments: tuple[SettledPayment, ...],
+        now: float,
+        score: int,
+        reasons: list[RiskReason],
+    ) -> list[RiskReason]:
+        """Both rules raise the decision to the questionnaire at most; neither blocks."""
+        out: list[RiskReason] = []
+        total = round(fsum(p.amount for p in payments) + ctx.amount, 2)
+        if total >= NEW_PAYEE_DAILY_LIMIT_KZT:
+            deficit = max(0, COOLING_OFF_THRESHOLD - score)
+            score += deficit
+            out.append(
+                _reason(
+                    NEW_PAYEE_LIMIT_RULE,
+                    LAYER_VELOCITY,
+                    deficit,
+                    n=len(payments) + 1,
+                    payees=len({p.recipient_id for p in payments} | {ctx.recipient_id}),
+                    total_kzt=total,
+                    limit_kzt=NEW_PAYEE_DAILY_LIMIT_KZT,
+                    window_hours=24,
+                    amount=explain.fmt_tenge(total, with_tiyn=True),
+                    limit=explain.fmt_tenge(NEW_PAYEE_DAILY_LIMIT_KZT),
+                )
+            )
+        if any(r.code == SPLIT_RULE for r in reasons):
+            return out  # Repeated payments to one payee already have their own rule.
+        recent = [p for p in payments if now - SPLIT_PATTERN_WINDOW_S < p.at <= now]
+        if len(recent) + 1 < SPLIT_PATTERN_MIN_PAYMENTS:
+            return out
+        group = {ctx.recipient_id} | self.graph.device_peers(ctx.recipient_id)
+        linked = [p for p in recent if p.recipient_id in group]
+        payees = {p.recipient_id for p in linked} | {ctx.recipient_id}
+        split_total = round(fsum(p.amount for p in linked) + ctx.amount, 2)
+        largest = max([ctx.amount, *(p.amount for p in linked)])
+        threshold = split_total_threshold(ctx.sender_avg_amount)
+        if (
+            len(linked) + 1 >= SPLIT_PATTERN_MIN_PAYMENTS
+            and len(payees) >= 2
+            and split_total >= threshold
+            and largest * 5 <= split_total * 4
+        ):
+            out.append(
+                _reason(
+                    SPLIT_PATTERN_RULE,
+                    LAYER_VELOCITY,
+                    max(0, COOLING_OFF_THRESHOLD - score),
+                    n=len(linked) + 1,
+                    payees=len(payees),
+                    total_kzt=split_total,
+                    threshold_kzt=threshold,
+                    window_minutes=SPLIT_PATTERN_WINDOW_S // 60,
+                    amount=explain.fmt_tenge(split_total, with_tiyn=True),
+                )
+            )
+        return out
+
     # --------------------------------------------------------------- layer 1
     def _behavioral(
         self,
@@ -622,6 +772,11 @@ class AntifraudEngine:
         is_night: bool,
     ) -> list[RiskReason]:
         out: list[RiskReason] = []
+        if ctx.new_region and (ctx.is_new_device or (ctx.active_call and is_new_recipient)):
+            if ctx.new_region == "country":
+                out.append(_reason("NEW_SESSION_COUNTRY", LAYER_BEHAVIORAL, 8))
+            elif ctx.new_region == "city":
+                out.append(_reason("NEW_SESSION_CITY", LAYER_BEHAVIORAL, 5))
         if ctx.duress:
             out.append(_reason("DURESS_SIGNAL", LAYER_BEHAVIORAL, W_DURESS))
         if ctx.active_call:
@@ -768,6 +923,12 @@ class AntifraudEngine:
                     ratio=f"{rm.transit_ratio:.2f}".replace(".", ","),
                 )
             )
+        if (
+            ctx.shared_network_size >= 2
+            and is_new_recipient
+            and (ctx.active_call or ctx.is_new_device)
+        ):
+            out.append(_reason("SHARED_IP_CLUSTER", LAYER_GRAPH, 4))
         if rm.shared_device_accounts >= SHARED_DEVICE_MIN:
             out.append(
                 _reason(

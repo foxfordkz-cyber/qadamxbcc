@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     app_name: str = "Saq Bol Core"
     environment: Literal["local", "demo", "pilot"] = "local"
     api_prefix: str = "/api/v1"
+    shared_graph_reads: bool = False
     allow_demo_overrides: bool = True
     render_telegram_test: bool = False
     api_key: SecretStr | None = None
@@ -35,6 +36,14 @@ class Settings(BaseSettings):
     latency_budget_ms: float = 15.0
     max_request_bytes: int = Field(16_384, ge=1024, le=1_048_576)
     request_rate_limit_per_minute: int = Field(120, ge=1, le=10_000)
+
+    # Site assistant. Only Haiku or Sonnet; the spend cap cannot be configured above $20.
+    assistant_model: Literal["claude-haiku-5-5", "claude-sonnet-5-5"] = "claude-haiku-5-5"
+    assistant_budget_usd: float = Field(20.0, gt=0, le=20.0)
+    assistant_client_messages_per_10_min: int = Field(12, ge=1, le=200)
+    assistant_messages_per_minute: int = Field(30, ge=1, le=600)
+    # The SDK's standard variable name, so the secret is set once per service.
+    anthropic_api_key: SecretStr | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
 
     @model_validator(mode="before")
     @classmethod

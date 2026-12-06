@@ -111,6 +111,55 @@ LAN и static-профилях. Next необходимо привязать к 
 на другой счёт. Остальные фильтры применяются совместно с ним. Статистика ленты остаётся общей,
 а `pagination.total_filtered` относится к отфильтрованным строкам.
 
+## Стенд жюри: вход в один клик
+
+Отдельный сервис `saq-bol-jury` (не core API, поэтому не в таблице ниже). Логин и пароль
+не нужны; в комнате только синтетические счета.
+
+| Маршрут | Что делает |
+|---|---|
+| `POST /api/v1/demo/sessions` `{role, lang}`: role — `client`, `officer` или `platform`, lang — `kk` или `ru`. | Возвращает `{url, role, lang, expires_in: 600, single_use: true}`. Лимит 10 запросов в минуту на адрес и 120 на стенд, затем `429` с `Retry-After`. CORS открыт только для сайта (`BCC_JURY_SITE_ORIGINS`). |
+| `GET /jury/enter/{token}` | Ссылка действует 10 минут и один раз. Переход браузера (`Sec-Fetch-Dest: document`) открывает или переиспользует комнату браузера (история на 30 минут), ставит HttpOnly-сессию роли и ведёт в `/wallet/`. Превью мессенджеров получают страницу с кнопкой и ссылку не тратят. Повтор — `410`. |
+| `GET /jury/demo/{role}?lang=` | Та же точка входа без токена для кнопок сайта и стенда, с тем же лимитом. |
+
+Роли: `client` → клиент, `officer` → сотрудник SOC (`admin`), `platform` → администратор
+платформы. Вход по паролю остаётся. Подробно: `backend/app/mobile_gateway/jury_entry.py`.
+
+## Стенд жюри: автопилот презентации
+
+Одна отдельная синтетическая комната проходит всю цепочку настоящими запросами, по одному
+шагу за вызов: перевод 450 000 ₸ новому получателю во время звонка → пауза сервера с
+причинами → «Мне звонит банк?» → уведомление доверенному контакту комнаты → ответ «Есть
+подозрение» → один кейс в SOC → решение сотрудника → отмена клиентом, баланс не изменился.
+Ключ комнаты — секрет, как в `/jury/join/{key}`. Пошаговое описание: `docs/AUTOPILOT.md`.
+
+| Маршрут | Что делает |
+|---|---|
+| `POST /api/v1/demo/autopilot` | Создаёт комнату (`201`) и возвращает состояние. Лимит 3 в минуту на адрес и 20 на стенд, нет мест — `503` с `Retry-After`. |
+| `GET /api/v1/demo/autopilot/{room}/state` | `{room, run, step, total: 8, done, next, steps[], links, simulated: true}`. В каждом шаге: `key`, `screen` (`client`/`guardian`/`officer`), `title_kk/ru`, `caption_kk/ru`, `status`, после выполнения `latency_ms` и `result`. |
+| `POST /api/v1/demo/autopilot/{room}/next?step=` | Выполняет следующий шаг. Повтор уже выполненного `step` возвращает сохранённый результат и ничего не запускает; пропуск — `409 step_out_of_order`; ошибка шага — `409 autopilot_step_failed`, шаг можно повторить. |
+| `POST /api/v1/demo/autopilot/{room}/reset` | Пересоздаёт комнату с нуля под тем же ключом и с той же ссылкой близкого; клиент и сотрудник входят заново по ссылкам. |
+| `GET /jury/autopilot/{room}/open/{role}?lang=`: role — `client` или `officer`. | Открывает экран комнаты в один клик, как `/jury/demo/{role}`; превью получают кнопку. |
+
+Обычная комната стенда автопилоту недоступна (`404`). CORS — только для сайта.
+
+## Адаптер ядра банка / Банктің төлем ядросы
+
+Проектный интерфейс для согласования с банком. Публичный стенд выполняет учебные операции. Перечисленные команды не зарегистрированы как маршруты FastAPI. Окончательное проведение и баланс подтверждает банковское ядро.
+
+| Команда | Запрос | Подтверждённый эффект |
+|---|---|---|
+| hold / ұстап тұру | tenant_id, transfer_id, operation_id, сумма в тиынах, KZT, send_account_ref, recipient_ref, expires_at UTC | Резерв точной суммы. Ответ содержит ledger_ref, state=held, version и время. |
+| cancel / тоқтату | тот же transfer_id, новый operation_id, expected_version, ledger_ref | Снятие резерва один раз, state=cancelled. Из released отмена этим методом запрещена. |
+| release / шығару | тот же transfer_id, новый operation_id, expected_version, ledger_ref и результат повторной проверки | После истечения паузы и успешной проверки резерв проводится ровно один раз, state=released. Истечение таймера само по себе ничего не переводит. |
+| lookup / күйін сұрау | tenant_id и operation_id либо ledger_ref | Возвращает подтверждённый результат или pending для сверки после неопределённого ответа. |
+
+Идемпотентность действует в области tenant_id + operation_id. Адаптер фиксирует канонический хэш неизменяемых полей, состояние и квитанцию в одной транзакции. Точный повтор возвращает исходную квитанцию. Иной payload с тем же идентификатором даёт конфликт. Версия и блокировка операции разрешают гонку отмены и выпуска. При тайм-ауте клиент сначала запрашивает состояние и при необходимости повторяет исходный ключ. Новая попытка с новым ключом требует нового платёжного поручения. По HTTP 401/403 оператор восстанавливает доступ, по 409 сверяет версию и исход операции, по 422 исправляет запрос, по 429/503 применяет ограниченный повтор с прежним ключом. В журнале нужны correlation_id и время подтверждения без банковских реквизитов. Недоступность ядра оставляет результат неопределённым до сверки.
+
+Пилотқа арналған келісім. Банк соманы тиынмен қабылдайды, операцияның күйін, нұсқасын және түбіртегін қайтарады. Бір кілтпен қайталау бастапқы нәтижені береді. Сома не алушы өзгерсе, сұрау қайшылық ретінде қабылданады. Тайм-ауттан кейін алдымен операцияның күйін тексеру керек. Ұстау мерзімі аяқталғанда тексеру қайта жүргізіледі. Ақшаны шығару мен резервтен босату бір операцияға қатар орындалмайды. Қолжетімділік, қолтаңба, сақтау мерзімі және салыстырып тексеру тәртібі банкпен келісуді қажет етеді.
+
+[Дербес деректер / Персональные данные](PRIVACY_KZ_RU.md)
+
 ## Ошибки
 
 | Код | Когда | Тело |
@@ -178,6 +227,13 @@ Core BFF возвращает `{"error": "notFound" | "conflict" | "invalid" |
 |---|---|---|---|---|---|
 | `GET` | `/api/v1/scam-check/guide` | `X-BCC-API-Key` | — | `ScamGuide` | 200, 422 |
 
+### assistant
+
+| Метод | Путь | Доступ | Тело | Ответ | Коды в схеме |
+|---|---|---|---|---|---|
+| `GET` | `/api/v1/assistant/status` | `X-BCC-API-Key` | — | `AssistantStatus` | 200, 422 |
+| `POST` | `/api/v1/assistant/chat` | `X-BCC-API-Key` | `ChatRequest` | `ChatReply` | 200, 422 |
+
 ### soc
 
 | Метод | Путь | Доступ | Тело | Ответ | Коды в схеме |
@@ -185,6 +241,7 @@ Core BFF возвращает `{"error": "notFound" | "conflict" | "invalid" |
 | `GET` | `/api/v1/soc/transfers/{transaction_id}/edge-receipts` | `X-BCC-SOC-Key` | — | `EdgeReceipts` | 200, 422 |
 | `GET` | `/api/v1/soc/accounts/{account_id}/trace-anchors` | `X-BCC-SOC-Key` | — | `TraceAnchors` | 200, 422 |
 | `GET` | `/api/v1/soc/transfers/{transaction_id}/funds-trace` | `X-BCC-SOC-Key` | — | `FundsTrace` | 200, 422 |
+| `POST` | `/api/v1/soc/session-observations` | `X-BCC-SOC-Key` | `BankSessionObservation` | — | 204, 422 |
 | `GET` | `/api/v1/soc/feed` | `X-BCC-SOC-Key` | — | `FeedResponse` | 200, 422 |
 | `GET` | `/api/v1/soc/recipients/{account_id}/flag` | `X-BCC-SOC-Key` | — | `RecipientFlagState` | 200, 422 |
 | `POST` | `/api/v1/soc/recipients/{account_id}/flag` | `X-BCC-SOC-Key` | `RecipientFlagRequest` | `RecipientFlagResponse` / `ApprovalOut` | 200, 422 |
@@ -266,6 +323,7 @@ Core BFF возвращает `{"error": "notFound" | "conflict" | "invalid" |
 | `POST` | `/api/v1/integrations/guardian/soc/cases` | Bearer + Idempotency-Key | `OpenCase` | `CaseOut` | 201, 422 |
 | `GET` | `/api/v1/integrations/guardian/soc/cases` | Bearer | — | `CasePage` | 200, 422 |
 | `GET` | `/api/v1/integrations/guardian/soc/cases/analytics` | Bearer | — | `CaseAnalytics` | 200 |
+| `GET` | `/api/v1/integrations/guardian/soc/cases/outcomes` | Bearer | — | `HoldMetrics` | 200, 422 |
 | `GET` | `/api/v1/integrations/guardian/soc/cases/{case_id}` | Bearer | — | `CaseOut` | 200, 422 |
 | `POST` | `/api/v1/integrations/guardian/soc/cases/{case_id}/actions` | Bearer + Idempotency-Key | `object` | `CaseOut` | 200, 422 |
 | `GET` | `/api/v1/integrations/guardian/soc/cases/{case_id}/history` | Bearer | — | `EventPage` | 200, 422 |

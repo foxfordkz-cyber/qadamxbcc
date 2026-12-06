@@ -1,3 +1,4 @@
+import { hasOwn, last as lastItem, requestId as newRequestId } from "./compat.mjs";
 import {revealChartSelection,stepChart} from "./spending-chart.mjs";
 import {walletUI,icon as walletIcon,formatTenge as money} from "./wallet.mjs";
 import {offlineWallet} from "./offline-wallet.mjs";
@@ -113,7 +114,9 @@ function languageButtons() {
   return `<div class="languages" role="group" aria-label="Тіл / Язык"><button data-lang="kk" aria-pressed="${state.language === "kk"}">ҚАЗ</button><button data-lang="ru" aria-pressed="${state.language === "ru"}">РУС</button></div>`;
 }
 const T=(ru,kk)=>state.language==="ru"?ru:kk;
-const wallet=walletUI({T,E:esc,amount:money,when:ledgerTime,button:action,status:t});
+// Ledger pills use short labels; the long scenario titles stay on the receipt screen.
+const ledgerStatus={approved:["Выполнен","Орындалды"],cooling_off:["На проверке","Тексерілуде"],blocked:["Отклонён","Қабылданбады"],cancelled:["Отменён","Тоқтатылды"]};
+const wallet=walletUI({T,E:esc,amount:money,when:ledgerTime,button:action,status:s=>ledgerStatus[s]?T(...ledgerStatus[s]):t(s)});
 let days=7,selection=null,hideBalance=false,historyFilter={q:"",status:"",direction:"",day:"",through:"",days:""};
 function home() {
   const local=offlineWallet(state);
@@ -223,7 +226,7 @@ app.addEventListener("click", async (event) => {
   if(button.dataset.chartDay){selection=offlineWallet(state).analytics(days).series.findIndex(d=>d.day===button.dataset.chartDay);render();return;}
   if(button.dataset.drillDay||button.hasAttribute("data-drill-status")){
     const stats=offlineWallet(state).analytics(days);
-    historyFilter={q:"",status:button.dataset.drillStatus||"",direction:"",days:"",day:button.dataset.drillDay||stats.from,through:button.dataset.through||stats.series.at(-1).day};
+    historyFilter={q:"",status:button.dataset.drillStatus||"",direction:"",days:"",day:button.dataset.drillDay||stats.from,through:button.dataset.through||lastItem(stats.series).day};
     navigate("history");return;
   }
   if(button.dataset.action==="clear-period"){historyFilter={q:"",status:"",direction:"",days:"",day:"",through:""};render();return;}
@@ -234,7 +237,7 @@ app.addEventListener("click", async (event) => {
     navigate(button.dataset.route);
     return;
   }
-  if (button.dataset.preset && Object.hasOwn(PRESETS, button.dataset.preset)) {
+  if (button.dataset.preset && hasOwn(PRESETS, button.dataset.preset)) {
     preset = button.dataset.preset;
     render();
     return;
@@ -262,7 +265,7 @@ app.addEventListener("click", async (event) => {
       navigate("transfer");
       break;
     case "review":
-      draftId = crypto.randomUUID();
+      draftId = newRequestId();
       navigate("review");
       break;
     case "confirm":

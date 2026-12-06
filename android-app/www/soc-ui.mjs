@@ -1,3 +1,4 @@
+import { last as lastItem } from "./compat.mjs";
 // SOC workspace views (role "admin"). Layout follows the Saq Bol SOC Figma frames.
 // Every value shown comes from the gateway; nothing here invents figures.
 import { layoutNetwork } from "./network-graph.mjs";
@@ -393,7 +394,7 @@ export function socUI(ctx) {
     const share = total ? (held / total * 100) : null;
     const pct = v => v == null ? "—" : String(Math.round(v * 100) / 100).replace(".", ",") + " %";
     const series = d.series || [];
-    const first = series[0]?.day, last = series.at(-1)?.day;
+    const first = series[0]?.day, last = lastItem(series)?.day;
     const range = first && last ? Number(first.slice(8, 10)) + (first.slice(5, 7) !== last.slice(5, 7) ? " " + month(Number(first.slice(5, 7))) : "") + "–" + Number(last.slice(8, 10)) + " " + month(Number(last.slice(5, 7))) + " " + last.slice(0, 4) : "";
     const review = d.policy_comparison;
     const cov = review?.label_coverage == null ? null : Math.max(0, Math.min(1, Number(review.label_coverage)));
@@ -422,7 +423,13 @@ export function socUI(ctx) {
       '<p class="sx-sub">' + T("Время оценки движком, без сети", "Желісіз қозғалтқыш бағалау уақыты") + "</p>");
     const decisions = card("sx-decisions", "<h2>" + T("Решения по операциям", "Операциялар бойынша шешімдер") + "</h2>" + Object.entries(st).map(([k, v]) =>
       '<div class="sx-decision">' + pill(E(status(k)), statusTone(k)) + "<b>" + num(v.count) + "</b><span>" + amount(v.amount) + "</span></div>").join(""));
-    return head + kpis + '<div class="sx-grid g-analytics">' + chart + donut + "</div>" + '<div class="sx-grid g-analytics">' + (policies || decisions) + '<div class="sx-col">' + p95 + (policies ? decisions : "") + "</div></div>" +
+    const outcomes = d.hold_outcomes;
+    const outcomePanel = outcomes ? card("sx-decisions", "<h2>" + T("Исходы удержанных переводов", "Кідіртілген аударымдардың нәтижесі") + "</h2><p>" +
+      T("Дело SOC и отмена могут относиться к одному удержанию. Ложные паузы считаются по подтверждённым исходам.",
+        "SOC ісі мен бас тарту бір аударымға қатысты болуы мүмкін. Адал төлемдер расталған нәтижелер бойынша саналады.") + "</p>" +
+      outcomes.rows.map(row => '<div class="sx-decision"><span>' + E(T(row.ru, row.kk)) + "</span><b>" + (row.value == null ? "—" : Number(row.value).toLocaleString(T("ru-KZ","kk-KZ"), {maximumFractionDigits: 2})) + "</b></div>").join("") +
+      '<a download="soc-' + Number(d.days) + '.csv" href="data:text/csv;charset=utf-8,' + E(encodeURIComponent("\uFEFF" + outcomes.csv)) + '">' + T("Скачать CSV", "CSV жүктеп алу") + "</a>") : "";
+    return head + kpis + outcomePanel + '<div class="sx-grid g-analytics">' + chart + donut + "</div>" + '<div class="sx-grid g-analytics">' + (policies || decisions) + '<div class="sx-col">' + p95 + (policies ? decisions : "") + "</div></div>" +
       '<p class="sx-note">' + T("По дате создания с", "Жасалған күні бойынша") + " " + E(d.from || "—") + " · UTC+5</p>";
   }
 

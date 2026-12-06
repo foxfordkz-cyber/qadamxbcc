@@ -176,6 +176,7 @@ def create_mobile_app(
     *,
     browser_only: bool = False,
     transfer_key_origin: str | None = None,
+    demo_entry: bool = False,
 ) -> FastAPI:
     cfg = mobile or MobileSettings()
     core_cfg = settings or Settings()
@@ -266,7 +267,9 @@ def create_mobile_app(
     app.state.mobile_bot = (
         cfg.telegram_username if core.state.integration_settings.telegram_mode == "test" else ""
     )
+    from app.mobile_gateway.brand_inventory import install_brand_inventory
     from app.mobile_gateway.callbacks import install_callbacks
+    from app.mobile_gateway.cash_window import install_cash_window
     from app.mobile_gateway.client_rules import install_client_rules
     from app.mobile_gateway.protection import install_protection
     from app.mobile_gateway.readiness import install_readiness
@@ -275,7 +278,12 @@ def create_mobile_app(
     from app.mobile_gateway.wallet import install_wallet
 
     install_readiness(app)
+    from app.mobile_gateway.dispute_accounts import install_dispute_accounts
+
     install_wallet(app)
+    install_cash_window(app)
+    install_brand_inventory(app)
+    install_dispute_accounts(app)
     install_staff(app, cfg)
     install_technical_metrics(app)
     install_accounts(app, integrations_enabled=core.state.integration_settings.enabled)
@@ -385,6 +393,24 @@ def create_mobile_app(
             "ephemeral_store": cfg.ephemeral_store,
             "mode": "synthetic-test",
         }
+
+    async def issue_demo_session(role: str) -> dict[str, Any]:
+        """Jury rooms only: a one-tap synthetic sign-in. Not reachable over HTTP."""
+        principals = {
+            "client": Identity(role="client", subject=cfg.customer_id),
+            "officer": Identity(role="admin", subject=cfg.officer_id),
+            "platform": Identity(role="platform_admin", subject=cfg.platform_id),
+        }
+        if role not in principals or (
+            role == "platform" and not cfg.platform_hash.get_secret_value()
+        ):
+            raise HTTPException(404, "unavailable")
+        return await issue_session(app.state.resources, principals[role])
+
+    if demo_entry:
+        if not browser_only or cfg.auth_mode != "password":
+            raise ValueError("One-tap entry exists only in browser-only synthetic jury rooms")
+        app.state.issue_demo_session = issue_demo_session
 
     @app.get("/mobile/v1/session")
     async def current(principal: IdentityDep) -> dict[str, str | bool]:

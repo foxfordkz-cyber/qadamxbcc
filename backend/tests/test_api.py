@@ -743,3 +743,26 @@ async def test_unknown_recipient_is_contextual_questionnaire_signal(world: World
     )
     assert released.json()["status"] == "approved"
     assert released.json()["red_flags"] == []
+
+
+async def test_daily_limit_to_new_payees_reads_the_ledger(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pin_server_clock(monkeypatch, DAY)
+
+    async def pay(recipient: str, amount: int) -> Any:
+        return await world.evaluate("alice", recipient, amount, occurred_at=DAY.isoformat())
+
+    # Bob was first paid three days ago: money to him is outside the new-payee limit.
+    known = await pay("bob", 100_000)
+    first, second = await pay("dana", 110_000), await pay("scammer", 110_000)
+    third = await pay("cashout", 110_000)
+
+    assert [r["status"] for r in (known, first, second)] == ["approved"] * 3
+    assert all(r["code"] != "NEW_PAYEE_DAILY_LIMIT" for r in second["reasons"])
+    assert third["status"] == "cooling_off"
+    limit = next(r for r in third["reasons"] if r["code"] == "NEW_PAYEE_DAILY_LIMIT")
+    assert limit["evidence"]["total_kzt"] == 330_000
+    assert limit["evidence"]["payees"] == 3
+    assert "330" in limit["reason_ru"]
+    assert "300" in limit["reason_kk"]

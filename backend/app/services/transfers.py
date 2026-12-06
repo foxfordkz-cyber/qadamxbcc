@@ -7,6 +7,7 @@ import uuid
 from collections import Counter
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from copy import copy
 from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -48,7 +49,14 @@ from app.schemas.transfers import (
     TransferEvaluateRequest,
     TransferEvaluateResponse,
 )
-from app.services import client_rules, demo_funds, explain, family_approval, stoplist
+from app.services import (
+    client_rules,
+    demo_funds,
+    explain,
+    family_approval,
+    network_context,
+    stoplist,
+)
 from app.services.antifraud import (
     ACTIVE_HOLD_RULE,
     AMOUNT_SPIKE_RATIO,
@@ -62,7 +70,12 @@ from app.services.antifraud import (
 )
 from app.services.call_check import CallCheck, CallCheckService
 from app.services.graph import MAX_GRAPH_NEIGHBOURS, GraphCapacityError, GraphStore
-from app.services.velocity import MAX_HISTORY_ROWS, SettledPayee, VelocityCapacityError
+from app.services.velocity import (
+    MAX_HISTORY_ROWS,
+    SettledPayee,
+    SettledPayment,
+    VelocityCapacityError,
+)
 
 QUESTIONNAIRE_LAYER = "questionnaire"
 BLOCKED_AFTER_RED_FLAG_SCORE = 90
@@ -301,8 +314,10 @@ class TransferService:
         integrations: IntegrationSettings | None = None,
     ) -> None:
         self.session = session
-        self.engine = engine
         self.integrations = integrations
+        # In shared mode only the cheap graph view is request-local. ML and Redis
+        # clients, pending Redis settlements and the recovery coordinator are shared.
+        self.engine = copy(engine) if engine.shared_graph_reads else engine
 
     @asynccontextmanager
     async def _serialized(self, identity: uuid.UUID) -> AsyncIterator[None]:
@@ -348,7 +363,8 @@ class TransferService:
 
     async def _resolve_recipient(
         self, req: TransferEvaluateRequest, sender: Account
-    ) -> tuple[Account, bool, SettledPayee]:
+    ) -> tuple[Account, bool, SettledPayee, bool]:
+        """Recipient, first payment, first-day pair history, and whether it may be new today."""
         stmt = select(
             Account, GraphEdge.tx_count, GraphEdge.weight, GraphEdge.last_seen_at
         ).outerjoin(
@@ -373,13 +389,16 @@ class TransferService:
             raise NotFoundError("recipient not found")
         account, lifetime_count, weight, last_settled = row
         now = datetime.now(UTC)
+        recent_pair = not lifetime_count or (
+            last_settled is not None and now - timedelta(days=1) < last_settled
+        )
         if lifetime_count == 1 and now - timedelta(days=1) < last_settled <= now:
             # The single edge is written on approval with the bank's settlement
             # time. Its amount and age are available without another ledger read.
-            return account, False, SettledPayee(1, weight, weight)
+            return account, False, SettledPayee(1, weight, weight), True
         threshold = split_total_threshold(float(sender.avg_tx_amount))
         if (lifetime_count or 0) < 2 or round((weight or 0) + float(req.amount), 2) < threshold:
-            return account, not lifetime_count, SettledPayee()
+            return account, not lifetime_count, SettledPayee(), recent_pair
 
         # A concurrent approval can already be committed while its Redis outbox
         # is still pending. Confirm the pair from the ledger under the sender lock.
@@ -411,13 +430,75 @@ class TransferService:
             raise VelocityCapacityError("Settled sender history exceeds scorer capacity")
         if count != lifetime_count:
             # Older history or a legacy edge without its complete ledger: familiarity wins.
-            return account, False, SettledPayee()
-        return account, False, SettledPayee(count, float(total), float(largest))
+            return account, False, SettledPayee(), False
+        return account, False, SettledPayee(count, float(total), float(largest)), True
+
+    async def _new_payee_payments(self, sender: Account) -> tuple[SettledPayment, ...]:
+        """Settled payments of the last 24h to payees whose whole history is that window.
+
+        Read under the sender lock, like the first-day pair history: a concurrent approval
+        can be committed while its Redis projection is still pending.
+        """
+        now = datetime.now(UTC)
+        settled_at = func.coalesce(Transaction.resolved_at, Transaction.created_at)
+        recent = (
+            select(
+                Transaction.recipient_id,
+                Transaction.amount,
+                settled_at.label("settled_at"),
+            )
+            .where(
+                Transaction.sender_id == sender.id,
+                Transaction.status == TransactionStatus.APPROVED,
+                settled_at > now - timedelta(days=1),
+                settled_at <= now,
+            )
+            .limit(MAX_HISTORY_ROWS + 1)
+            .subquery()
+        )
+        rows = (
+            await self.session.execute(
+                select(
+                    recent.c.recipient_id,
+                    recent.c.amount,
+                    recent.c.settled_at,
+                    GraphEdge.tx_count,
+                ).outerjoin(
+                    GraphEdge,
+                    and_(
+                        GraphEdge.source_id == sender.id,
+                        GraphEdge.target_id == recent.c.recipient_id,
+                        GraphEdge.edge_type == EdgeType.TRANSFER,
+                    ),
+                )
+            )
+        ).all()
+        if len(rows) > MAX_HISTORY_ROWS:
+            raise VelocityCapacityError("Settled sender history exceeds scorer capacity")
+        counts = Counter(recipient for recipient, *_ in rows)
+        return tuple(
+            SettledPayment(
+                str(recipient),
+                float(amount),
+                (at if at.tzinfo else at.replace(tzinfo=UTC)).timestamp(),
+            )
+            for recipient, amount, at, lifetime in rows
+            if lifetime is not None and counts[recipient] == lifetime
+        )
 
     async def _refresh_device_peers(
         self, sender: Account, recipient: Account, supplied_device: str
     ) -> None:
         """Load complete, bounded current rosters before either scoring boundary."""
+        if self.engine.shared_graph_reads:
+            self.engine.graph = await scoring_graph(
+                self.session,
+                recipient.id,
+                sender.device_id,
+                recipient.device_id,
+                supplied_device,
+                include_observed=self.engine.allow_demo_overrides,
+            )
         graph = self.engine.graph
         devices = {sender.device_id, recipient.device_id, supplied_device} - {""}
         known_ids = {
@@ -551,7 +632,9 @@ class TransferService:
         tx_id: uuid.UUID,
         sender: Account,
     ) -> tuple[Account, TransferContext, CallCheck | None]:
-        recipient, is_first_payment, first_day_payee = await self._resolve_recipient(req, sender)
+        recipient, is_first_payment, first_day_payee, recent_pair = await self._resolve_recipient(
+            req, sender
+        )
         if sender.id == recipient.id:
             raise InvalidTransferError("sender and recipient must differ")
         active_hold = await self._active_hold(sender.id, recipient.id, datetime.now(UTC))
@@ -573,6 +656,14 @@ class TransferService:
             else device_id != sender.device_id
         )
         occurred_at = (req.occurred_at or datetime.now(UTC)).astimezone(UTC)
+        signal_time = (
+            min(occurred_at, datetime.now(UTC))
+            if self.engine.allow_demo_overrides
+            else datetime.now(UTC)
+        )
+        shared_network_size, new_region = await network_context.signals(
+            self.session, sender, recipient, signal_time
+        )
         bank_check = await CallCheckService(self.engine.redis).result_for(
             req.context.bank_call_check_id, sender.id
         )
@@ -585,7 +676,14 @@ class TransferService:
             occurred_at=occurred_at,
             sender_avg_amount=float(sender.avg_tx_amount),
             first_day_payee=first_day_payee,
+            shared_network_size=shared_network_size,
+            new_region=new_region,
             settled_payee_is_new=is_first_payment,
+            new_payee_payments=(
+                await self._new_payee_payments(sender)
+                if recent_pair or req.context.is_new_recipient
+                else ()
+            ),
             active_call=req.context.active_call or req.context.call_pressure_answer == "on_call",
             payment_requested_after_call=(
                 req.context.payment_requested_after_call
@@ -1033,6 +1131,9 @@ class TransferService:
     async def _revalidate_release(self, tx: Transaction, now: datetime) -> Evaluation:
         sender = await self._get_account(tx.sender_id)
         await self._refresh_device_peers(sender, tx.recipient, tx.device_id)
+        shared_network_size, new_region = await network_context.signals(
+            self.session, sender, tx.recipient, now
+        )
         original = TransferContextIn.model_validate(tx.context_snapshot or {})
         ctx = TransferContext(
             tx_id=str(tx.id),
@@ -1046,6 +1147,8 @@ class TransferService:
             payment_requested_after_call=original.payment_requested_after_call,
             from_deposit=tx.from_deposit,
             is_new_device=tx.is_new_device,
+            shared_network_size=shared_network_size,
+            new_region=new_region,
             recipient_flagged=tx.recipient.is_flagged,
             stoplist_clients=await stoplist.clients_for(self.session, tx.recipient_id),
             pasted_recipient=original.pasted_recipient,
@@ -1169,6 +1272,70 @@ class TransferService:
             return AbandonRequestResponse(
                 request_id=request_id, status="abandoned", server_time=datetime.now(UTC)
             )
+
+
+async def scoring_graph(
+    session: AsyncSession, recipient_id: uuid.UUID, *device_ids: str, include_observed: bool
+) -> GraphStore:
+    """Re-read the complete local neighbourhood from the shared committed aggregates."""
+    graph = GraphStore()
+    edges = list(
+        await session.scalars(
+            select(GraphEdge)
+            .where(or_(GraphEdge.source_id == recipient_id, GraphEdge.target_id == recipient_id))
+            .limit(2 * MAX_GRAPH_NEIGHBOURS + 1)
+        )
+    )
+    if len(edges) > 2 * MAX_GRAPH_NEIGHBOURS:
+        raise GraphCapacityError("Recipient graph exceeds supported capacity")
+    for edge in edges:
+        source, target = str(edge.source_id), str(edge.target_id)
+        if edge.edge_type == EdgeType.TRANSFER:
+            graph.add_transfer(
+                source,
+                target,
+                edge.weight,
+                tx_count=edge.tx_count,
+                ts=edge.last_seen_at.timestamp(),
+            )
+        else:
+            link = "link:" + ":".join(sorted([source, target]))
+            graph.link_device(source, link)
+            graph.link_device(target, link)
+    # The existing roster read also registers the current devices of the two parties.
+    if include_observed:
+        historical_devices = set(
+            await session.scalars(
+                select(Transaction.device_id)
+                .where(Transaction.sender_id == recipient_id)
+                .distinct()
+                .limit(MAX_GRAPH_NEIGHBOURS + 1)
+            )
+        )
+        if len(historical_devices) > MAX_GRAPH_NEIGHBOURS:
+            raise GraphCapacityError("Recipient device history exceeds supported capacity")
+        devices = historical_devices.union(device_ids)
+        limit = MAX_GRAPH_NEIGHBOURS + 1
+        observations = (
+            await session.execute(
+                select(Transaction.sender_id, Transaction.device_id)
+                .where(Transaction.device_id.in_(devices))
+                .distinct()
+                .limit(limit)
+            )
+        ).all()
+        registrations = list(
+            await session.scalars(
+                select(Account).where(Account.device_id.in_(historical_devices)).limit(limit)
+            )
+        )
+        if len(observations) == limit or len(registrations) == limit:
+            raise GraphCapacityError("Shared device roster exceeds supported capacity")
+        for account, device in observations:
+            graph.link_device(str(account), device)
+        for peer in registrations:
+            register_account(graph, peer)
+    return graph
 
 
 async def hydrate_graph(

@@ -1,3 +1,5 @@
+import { copyDraftData, hasOwn, requestId as newRequestId } from "./compat.mjs";
+import { cashWindow, uuidForCash } from "./cash-window.mjs";
 import { caseEvidenceView, caseLedgerView } from "./case-evidence.mjs";
 import { messageMatches } from "./vendor/message-patterns.mjs";
 import {revealChartSelection,stepChart} from "./spending-chart.mjs";
@@ -5,6 +7,8 @@ import { layoutNetwork, graphCamera } from "./network-graph.mjs";
 let camera, caseTransaction=null, caseNetwork=null;
 import { ledgerTime } from "./wallet-date.mjs";
 import { canUseTransferKey, verifyWithDevice } from "./transfer-key.mjs";
+import { brandReports } from "./brand-reports.mjs";
+import { participantStatements } from "./participant-statements.mjs";
 import { disputeView } from "./dispute.mjs";
 import { walletUI, icon, cardThumbnail, formatTenge as amount } from "./wallet.mjs";
 import { serviceDesk } from "./service-desk.mjs";
@@ -22,6 +26,7 @@ let receiptPacket = null;
 let deviceReceipt = null;
 let partnerSignal = null;
 let graphAnchor = null;
+let participantView = null, interviewHref = "";
 let dispute = null, certificate = null, certificateCheck = null, disputeQueue = null;
 let ownerScope = "", account = null, reportDraft = null, invitation = null, caseEvents = [];
 const defaultLedger=()=>({q:"",status:"",direction:"",day:"",through:"",days:""});
@@ -62,7 +67,7 @@ function readDrafts(value) {
 }
 function persistDrafts() {
   const slot = "report." + ownerScope;
-  const snapshot = structuredClone(drafts);
+  const snapshot = copyDraftData(drafts);
   const write = savingDraft.catch(() => {}).then(() => identity.write(slot, snapshot));
   savingDraft = write;
   return write;
@@ -129,6 +134,7 @@ function clearVisible() {
   scanText=""; privateMatches=null; signalChoices=[]; attachedTo=null; reportChoice=false; drafts=readDrafts(null);
   workspaceRead=null; lastRead=null;
   deviceReceipt = partnerSignal = graphAnchor = null;
+  participantView = null; interviewHref = "";
   dispute = certificate = certificateCheck = disputeQueue = null;
   account = reportDraft = invitation = evaluation = data = draft = selectedId = scanResult = null;
   summary=circle=caseEvidence=null;ledgerFilter=defaultLedger();reportHistory=[];requests=[];walletDays=socDays=7;caseFilter="";caseOffset=0;selectedDay=null;backStack=[];
@@ -375,6 +381,7 @@ async function open(next, id, remember=true) {
   const samePage=page===next;
   workspaceRead=null;
   receiptPacket=null;
+  participantView = null; interviewHref = "";
   dispute = certificate = certificateCheck = null;
   lastRead={page:next,id};
   if (next==="confirmCancel") evaluation = null;
@@ -403,7 +410,9 @@ async function open(next, id, remember=true) {
     return;
   }
   await perform(async () => {
-    if (next==="home" && gateway.role==="platform_admin") data=await gateway.request("/admin/metrics");
+    if (next==="cash") data=await gateway.request("/wallet/cash");
+    else if (next==="brandReports") data=await gateway.request("/wallet/brand-reports");
+    else if (next==="home" && gateway.role==="platform_admin") data=await gateway.request("/admin/metrics");
     else if (next==="staff") data=await gateway.request("/admin/staff");
     else if (next==="callbacks") data=await gateway.request("/callbacks");
     else if (next === "home" || next === "history") {
@@ -424,6 +433,7 @@ async function open(next, id, remember=true) {
     else if(next==="socAnalytics")data=await gateway.request("/wallet/soc?days="+socDays+"&include_policy=true");
     else if(next==="incoming"){
       data=await gateway.request("/wallet/incoming/"+id);
+      participantView=await gateway.request("/wallet/participant-statements/"+id).catch(e=>{if(e.status!==404)throw e;return null;});
       if (juryWallet) dispute = await gateway.request("/wallet/disputes/"+id).catch(e => {
         if (e.status === 404) return null; throw e;
       });
@@ -455,6 +465,9 @@ async function open(next, id, remember=true) {
       const detail = await g.api("transfers/"+id);
       if (!current()) return;
       accept(detail);
+      void g.request("/wallet/participant-statements/"+id).then(value=>{
+        if(current()){participantView=value;render();}
+      }).catch(e=>{if(current() && e.status!==404){error=errText(e.status);render();}});
       if (juryWallet && g.role === "admin") {
         void g.request("/wallet/disputes/"+id).then(value => {
           if (current()) { dispute=value; render(); }
@@ -523,6 +536,9 @@ async function open(next, id, remember=true) {
             const tx=await g.api("transfers/"+evidence.transaction_id);
             if(!current() || tx.transaction_id!==evidence.transaction_id)return;
             caseTransaction=tx;
+            const statements=await g.request("/wallet/participant-statements/"+tx.transaction_id).catch(e=>{if(e.status!==404)throw e;return null;});
+            if(!current())return;
+            participantView=statements;
             const graph=await g.api("soc/graph/"+tx.recipient.id+"?depth=1");
             if(current())caseNetwork=graph;
           }catch(e){if(e.status===401)throw e;}
@@ -543,7 +559,7 @@ async function readCallback(session,path) {
 }
 async function submitCallback(path, body) {
   const operation=JSON.stringify([path,body]);
-  if (callbackAttempt?.operation!==operation) callbackAttempt={operation,key:crypto.randomUUID()};
+  if (callbackAttempt?.operation!==operation) callbackAttempt={operation,key:newRequestId()};
   const result=await gateway.request(path,"POST",body,callbackAttempt.key);
   callbackAttempt=null;
   return result;
@@ -558,13 +574,12 @@ async function readReport(session,id) {
 }
 function loginView() {
   if (product && webWallet) {
-    const photograph = juryWallet ? "alatau" : "facade";
     const place = juryWallet ? T("Комната жюри", "Қазылар бөлмесі") : T("Кошелёк команды", "Команда әмияны");
     const otherEntrance = juryWallet
       ? '<a class="access-switch" href="/jury#accounts">'+T("Данные для входа","Кіру деректері")+' <span aria-hidden="true">↗</span></a>'
-      : '<a class="access-switch" href="https://saq-bol-jury.onrender.com/">'+T("Вход для жюри","Қазылар кабинеті")+' <span aria-hidden="true">↗</span></a>';
+      : '<a class="access-switch" href="https://saq-bol-jury.up.railway.app/">'+T("Вход для жюри","Қазылар кабинеті")+' <span aria-hidden="true">↗</span></a>';
     return `<section class="wallet-access">
-    <div class="access-art"><picture><source media="(max-width: 680px)" srcset="media/${photograph}-640.webp"><img alt="" src="media/${photograph}-${juryWallet ? 764 : 1280}.webp" fetchpriority="high"></picture>
+    <div class="access-art"><div class="access-card" aria-hidden="true"><img class="access-card-mark" src="mark.svg" alt=""><span class="access-card-chip"></span><span class="access-card-name">Saq Bol</span><span class="access-card-number">•••• 4821</span></div>
     <p class="access-caption">${juryWallet ? T("Комната жюри","Қазылар бөлмесі") : T("Защита переводов","Аударымдарды қорғау")}</p></div>
     <div class="access-panel"><header class="access-heading"><small>${place}</small><h1>${T("Вход в кабинет","Кабинетке кіру")}</h1></header>
     <p class="access-hint">${juryWallet ? T("Введите логин и пароль для комнаты жюри.", "Қазылар бөлмесіне арналған логин мен құпиясөзді енгізіңіз.") : T("Используйте логин и пароль, выданные команде.", "Командаға берілген логин мен құпиясөзді енгізіңіз.")}</p>
@@ -579,17 +594,17 @@ function loginView() {
     <button class="primary" type="submit" ${loading ? "disabled" : ""}>${T("Войти","Кіру")}</button></form>
     <div class="access-footer">${webWallet && document.documentElement.hasAttribute("data-install")?'<a href="install/">'+T("Установить на Android","Android жүйесіне орнату")+'</a>':""}${webWallet ? '<a href="https://saq-bol-bcc.zerdeliportald.workers.dev/">'+T("На главную Saq Bol","Saq Bol басты беті")+'</a>' : button("web-client",T("Веб-клиент","Веб-клиент"),"text-button")+button("offline",T("Офлайн-обзор","Офлайн шолу"),"text-button")}</div></div></section>`;
   }
-  if (product) return `<section class="sign-hero"><p class="sign-brand"><img src="mark.svg" alt="">Saq Bol × BCC</p><p class="sign-slogan">${T("Ваши деньги под защитой","Ақшаңыз қорғауда")}</p><i class="art art-card" aria-hidden="true"></i><i class="art art-shield" aria-hidden="true"></i></section>
-    <section class="entry sign-in"><div class="sign-heading"><div><h1>${T("Вход в кабинет","Кабинетке кіру")}</h1><small>${T("Ваши деньги. Под вашей защитой.","Ақшаңыз. Сіздің қорғауыңызда.")}</small></div></div>
+  if (product) return `<section class="sign-hero"><p class="sign-brand"><img src="mark.svg" alt="">Saq Bol × BCC</p></section>
+    <section class="entry sign-in"><div class="sign-heading"><div><h1>${T("Вход в Saq Bol","Saq Bol-ға кіру")}</h1><small>${T("Введите логин и пароль учебного аккаунта.","Оқу аккаунтының логині мен құпиясөзін енгізіңіз.")}</small></div></div>
     ${restoreFailed ? button("restore-access",T("Восстановить сессию","Сессияны қалпына келтіру"),"secondary") : ""}
     <form id="personal-login" class="form-stack">
     ${feedbackView()}
-    <label><span class="sr-only">${T("Логин","Логин")}</span><input name="login" type="text" value="${E(loginName)}" placeholder="${T("Логин","Логин")}" autocomplete="username" required maxlength="64" autocapitalize="none" spellcheck="false"></label>
-    <label><span class="sr-only">${T("Пароль","Құпиясөз")}</span><span class="password-field"><input type="password" name="password" placeholder="${T("Пароль","Құпиясөз")}" required minlength="1" maxlength="128" autocomplete="current-password">
+    <label><span class="field-label">${T("Логин","Логин")}</span><input name="login" type="text" value="${E(loginName)}" autocomplete="username" required maxlength="64" autocapitalize="none" spellcheck="false"></label>
+    <label><span class="field-label">${T("Пароль","Құпиясөз")}</span><span class="password-field"><input type="password" name="password" required minlength="1" maxlength="128" autocomplete="current-password">
     <button type="button" data-action="show-password" aria-pressed="false">${T("Показать","Көрсету")}</button></span></label>
     <label class="remember-choice"><input type="checkbox" name="remember" ${rememberLogin?"checked":""}><span>${T("Запомнить меня","Мені есте сақтау")}</span></label>
     <button class="primary" type="submit" ${loading ? "disabled" : ""}>${T("Войти","Кіру")}</button></form>
-    ${webWallet && document.documentElement.hasAttribute("data-install")?'<a class="install-link" href="install/">'+T("Установить на Android","Android жүйесіне орнату")+'</a>':""}<div class="sign-footer"><a class="access-switch" href="https://saq-bol-jury.onrender.com/">${T("Вход для жюри","Қазылар кабинеті")}</a>${button("web-client",T("Открыть веб-клиент","Веб-клиентті ашу"),"text-button")}${button("offline",T("Офлайн-обзор","Офлайн шолу"),"text-button")}</div></section>
+    ${webWallet && document.documentElement.hasAttribute("data-install")?'<a class="install-link" href="install/">'+T("Установить на Android","Android жүйесіне орнату")+'</a>':""}<div class="sign-footer"><p class="sign-or">${T("Другие способы","Басқа тәсілдер")}</p>${button("web-client",T("Веб-клиент","Веб-клиент"),"secondary")}${button("offline",T("Офлайн-обзор","Офлайн шолу"),"secondary")}<a class="access-switch secondary" href="https://saq-bol-jury.up.railway.app/">${T("Вход для жюри","Қазылар кабинеті")}</a></div></section>
     <p class="screen-foot">${T("Учебный прототип · Только синтетические данные","Оқу прототипі · Тек синтетикалық деректер")}</p>`;
   return `${title(T("Всё начинается с тебя", "Бәрі сенен басталады"), T("Выбери свою роль и войди на тестовый стенд.", "Рөліңді таңдап, тест стендіне кір."))}<div class="role-choice"><button data-role="client" aria-pressed="${chosenRole === "client"}">${T("Клиент", "Клиент")}<small>${T("Свои переводы и защита", "Өз аударымдарың мен қорғаныс")}</small></button><button data-role="admin" aria-pressed="${chosenRole === "admin"}">${T("Сотрудник SOC", "SOC қызметкері")}<small>${T("Мониторинг и расследования", "Мониторинг пен тексеру")}</small></button><button data-role="platform_admin" aria-pressed="${chosenRole === "platform_admin"}">${T("Администратор платформы","Платформа әкімшісі")}<small>${T("Доступ сотрудников и нагрузка","Қызметкерлер рұқсаты мен жүктеме")}</small></button></div><section class="paper login-card"><form id="login-form" class="form-stack" autocomplete="off">${input("origin", T("Адрес тестового сервера", "Тест серверінің мекенжайы"), loginOrigin, "text", 'required inputmode="url" placeholder="127.0.0.1:18001"')}${input("code", T("Код доступа твоей роли", "Өз рөліңнің кіру коды"), "", "password", 'required minlength="24" maxlength="128" autocomplete="off" spellcheck="false"')}<button class="primary" type="submit" ${loading ? "disabled" : ""}>${T("Войти", "Кіру")} →</button></form><p class="fine">${T("Код выдаёт владелец тестового стенда. Роль проверяет сервер. Это отдельный тестовый код, не пароль банка.", "Кодты тест стендінің иесі береді. Рөлді сервер тексереді. Бұл банк құпиясөзі емес, бөлек тест коды.")}</p></section>${button("offline", T("Попробовать без сервера", "Серверсіз байқап көру"), "secondary")}`;
 }
@@ -620,7 +635,7 @@ function balanceHidden() {
   return getLocal("qadam.mask."+ownerScope,"0")==="1";
 }
 function historyView() {
-  if(product && gateway.role==="client")return page==="history"?wallet.history(data,ledgerFilter):wallet.home(account,data,summary,balanceHidden(),pending);
+  if(product && gateway.role==="client")return page==="history"?wallet.history(data,ledgerFilter):wallet.home(account,data,summary,balanceHidden(),pending)+button("cash-open",T("Учебный банкомат","Оқу банкоматы"),"secondary");
   if(product && gateway.role==="admin")return wallet.soc(summary)+feedParticipants(data?.items)+title(T("Лента операций","Операциялар тізімі"))+
     '<div class="filter-row">'+["","approved","cooling_off","blocked","cancelled"].map(k=>'<button data-filter="'+k+'" aria-pressed="'+(k===filter)+'">'+(k?E(status(k)):T("Все","Барлығы"))+'</button>').join("")+'</div><form id="search-form"><input name="q" maxlength="128" value="'+E(query)+'" aria-label="'+T("Имя или ID","Аты немесе ID")+'" placeholder="'+T("Имя или ID","Аты немесе ID")+'"></form>'+transactionRows(data?.items,true)+(offset?button("prev",T("Назад","Артқа"),"secondary"):"")+(data?.pagination?.has_more?button("next",T("Ещё","Тағы"),"secondary"):"");
   const admin = gateway.role === "admin",
@@ -891,7 +906,7 @@ function moneyOutcome(state) {
 }
 function officerCallEvidence(tx) {
   const answer = tx.context?.call_pressure_answer;
-  const statement = Object.hasOwn(callAnswers, answer) ? T(...callAnswers[answer]) + " · " + when(tx.created_at)
+  const statement = hasOwn(callAnswers, answer) ? T(...callAnswers[answer]) + " · " + when(tx.created_at)
     : T("Ответ на вопрос не зарегистрирован", "Сұраққа жауап тіркелмеген");
   const log = tx.bank_call_evidence;
   return `<section class="paper"><h2>${T("Ответ клиента об этом переводе","Аударым туралы клиенттің жауабы")}</h2>
@@ -1103,8 +1118,8 @@ const inboxActions = {
   FAMILY_APPROVAL_RECORDED: ["transfer", "Проверить статус перевода", "Аударым күйін тексеру"],
 };
 function inboxRow(event) {
-  const action=Object.hasOwn(inboxActions,event.state) ? inboxActions[event.state] : null;
-  const text=Object.hasOwn(statuses,event.state) ? status(event.state) : label(event.state);
+  const action=hasOwn(inboxActions,event.state) ? inboxActions[event.state] : null;
+  const text=hasOwn(statuses,event.state) ? status(event.state) : label(event.state);
   const cta=action?.[0]===event.kind ? '<span class="notice-action">'+T(action[1],action[2])+'</span>' : "";
   const reference=cta ? T(event.kind==="report" ? "Обращение" : "Перевод", event.kind==="report" ? "Өтініш" : "Аударым")+
     " · "+String(event.object_id).slice(-8)+" · " : "";
@@ -1309,12 +1324,14 @@ function callLogView() {
 }
 
 const screens = {
+  cash:()=>cashWindow(data,{T,E,amount,when,button}),
+  brandReports:()=>brandReports(data,T,E),
   staff:()=>desk.staff(data),
   callbacks:()=>desk.callbacks(data),
   analytics:()=>wallet.analytics(data,selectedDay),
   socAnalytics:()=>wallet.soc(data,true),
   incoming:()=>data?'<h1>'+T("Входящий перевод","Кіріс аударым")+'</h1><section class="paper"><h2>+'+amount(data.amount)+'</h2><p>'+E(data.counterparty)+'</p>'+wallet.badge(data.status)+'<p>'+when(data.created_at)+'</p><small>'+E(data.transaction_id)+'</small></section>'+
-    disputeView(dispute,"client",certificate,certificateCheck,T,E,amount,button):"",
+    disputeView(dispute,"client",certificate,certificateCheck,T,E,amount,button)+participantStatements(participantView,T,E,button,juryWallet,interviewHref):"",
   family: () => familyView(data,T,button,when) + secondSettingsView(data?.second,T,button,when,amount,E,webWallet),
   guard: () => checkView(data,T,button,when,label),
   packet: () => data ? packetView(packetContent(data,T,when,status),E)+button("print-packet",T("Скачать пакет инцидента · PDF","Оқиға құжаттарын жүктеу · PDF")) : "",
@@ -1331,7 +1348,7 @@ const screens = {
   detail: () => detailView() + (deviceReceipt?.id === selectedId && deviceReceipt?.verified
     ? '<section class="paper"><strong>' + T("Клиент подтвердил перевод ключом устройства", "Клиент аударымды құрылғы кілтімен растады") + '</strong><p>' +
       E(ledgerTime(deviceReceipt.verified_at)) + " · " + amount(deviceReceipt.amount) + '</p></section>' : "") +
-    (evaluation && gateway?.role === "admin" ? officerCallEvidence(evaluation)+disputeView(dispute,"admin",certificate,certificateCheck,T,E,amount,button) : ""),
+    participantStatements(participantView,T,E,button,juryWallet,interviewHref)+(evaluation && gateway?.role === "admin" ? officerCallEvidence(evaluation)+disputeView(dispute,"admin",certificate,certificateCheck,T,E,amount,button) : ""),
   questionnaire: questionnaireView,
   safety: safetyView,
   scan: scanView,
@@ -1420,8 +1437,9 @@ let socCasesAt="";
 {
   const legacy={...screens};
   const own={
-    home:()=>soc.home({summary,feed:data,filter,query,offset,projector}),
-    detail:()=>evaluation?soc.detail(evaluation,{timer:timerText(),callEvidence:officerCallEvidence(evaluation)}):"",
+    brandReports:()=>brandReports(data,T,E),
+    home:()=>soc.home({summary,feed:data,filter,query,offset,projector})+button("brand-reports",T("Сообщения о подделках","Жалған ресурстар туралы хабарламалар"),"secondary"),
+    detail:()=>evaluation?soc.detail(evaluation,{timer:timerText(),callEvidence:officerCallEvidence(evaluation)})+participantStatements(participantView,T,E,button,juryWallet,interviewHref):"",
     cases:()=>soc.cases({data,queue:queueSnapshot,filter:caseFilter,offset:caseOffset,caseState,states:caseStates,updated:socCasesAt}),
     graph:()=>data?soc.graph(data):"",
     socAnalytics:()=>soc.analytics(data),
@@ -1437,7 +1455,7 @@ let socCasesAt="";
       const linked=caseTransaction && caseTransaction.transaction_id===caseEvidence?.transaction_id;
       return soc.caseView({data,events:caseEvents.map(e=>({...e,outcome:desk.outcomeLabel(e.reason)})),
         tx:linked?caseTransaction:null,evidence:linked?caseEvidence:null,network:linked?caseNetwork:null,
-        actions,closeForm:desk.closeCase(data),callback:desk.officerCallback(data,callbackView)});
+        actions,closeForm:desk.closeCase(data),callback:desk.officerCallback(data,callbackView)})+participantStatements(participantView,T,E,button,juryWallet,interviewHref);
     },
   };
   for(const key of Object.keys(screens)){
@@ -1630,7 +1648,7 @@ function render() {
     }
     if(page==="case" && gateway?.role==="admin" && caseEvidence?.message_signals?.length) {
       root.querySelector("main").insertAdjacentHTML("beforeend",'<section class="paper"><h2>'+T("Категории от клиента","Клиент жіберген санаттар")+
-        '</h2><ul>'+caseEvidence.message_signals.filter(code=>Object.hasOwn(signalText,code)).map(code=>'<li>'+E(T(...signalText[code]))+'</li>').join("")+'</ul></section>');
+        '</h2><ul>'+caseEvidence.message_signals.filter(code=>hasOwn(signalText,code)).map(code=>'<li>'+E(T(...signalText[code]))+'</li>').join("")+'</ul></section>');
     }
   if(page==="case" && gateway?.role==="admin" && !socMode() && data?.id && caseTransaction && caseTransaction.transaction_id===caseEvidence?.transaction_id){
       const panel=document.createElement("section");
@@ -1709,7 +1727,7 @@ root.addEventListener("click", async (event) => {
   }
   if(b.dataset.pref){
     const c=data?.contacts?.find(v=>v.id===b.dataset.pref);
-    if(c){await perform(()=>api("trusted-contacts/"+c.id+"/preferences","PATCH",{alias:c.alias,language:c.language,notifications_enabled:!c.notifications_enabled},crypto.randomUUID()));if(!error)await open("contacts");}
+    if(c){await perform(()=>api("trusted-contacts/"+c.id+"/preferences","PATCH",{alias:c.alias,language:c.language,notifications_enabled:!c.notifications_enabled},newRequestId()));if(!error)await open("contacts");}
     return;
   }
   if (b.dataset.share) {
@@ -1763,7 +1781,7 @@ root.addEventListener("click", async (event) => {
     return;
   }
   if (b.dataset.preset) {
-    draft = structuredClone(presetValues[b.dataset.preset]);
+    draft = copyDraftData(presetValues[b.dataset.preset]);
     render();
     return;
   }
@@ -1798,7 +1816,7 @@ root.addEventListener("click", async (event) => {
       if(product)target=await lookup();
       if(target)return;
       try {
-        target=await api("integrations/guardian/soc/cases","POST",{report_id:reportId},crypto.randomUUID());
+        target=await api("integrations/guardian/soc/cases","POST",{report_id:reportId},newRequestId());
       } catch(failure) {
         if(!product || failure.status!==409)throw failure;
         target=await lookup();
@@ -1814,6 +1832,27 @@ root.addEventListener("click", async (event) => {
     return;
   }
   const act = b.dataset.action;
+  if (act === "cash-open") { await open("cash"); return; }
+  if (page === "cash" && ["cash-confirm","cash-cancel"].includes(act) && data?.id) {
+    const action = act === "cash-confirm" ? "confirm" : "cancel";
+    await perform(async () => { data = await gateway.request("/wallet/cash/"+data.id+"/"+action, "POST"); });
+    return;
+  }
+  if(act==="brand-reports" && gateway.role==="admin"){await open("brandReports");return;}
+  if (act === "jury-interview" && juryWallet && gateway.role==="admin") {
+    const transfer=page==="case"?caseTransaction?.transaction_id:evaluation?.transaction_id;
+    if (!transfer) return;
+    await perform(async()=>{
+      const issue=await gateway.request("/wallet/participant-statements/"+transfer+"/jury-invite","POST",{});
+      const url=new URL(issue.routing ? "/jury/interview/counterparty.html" : "/wallet/counterparty.html",location.origin);
+      url.hash=issue.routing ? issue.routing+"."+issue.fragment : issue.fragment;
+      interviewHref=url.href;
+    });return;
+  }
+  if (act?.startsWith("statement-") && participantView && gateway.role === "client") {
+    const answer=act.slice("statement-".length);
+    await perform(async()=>{participantView=await gateway.request("/wallet/participant-statements/"+lastRead.id,"POST",{answer});}); return;
+  }
   if (act==="callbacks" && gateway?.role==="client") { await open("callbacks"); return; }
   if (b.dataset.staff && page==="staff" && gateway?.role==="platform_admin") {
     const staff=data?.items?.find(s=>s.subject===b.dataset.staff);
@@ -2014,7 +2053,7 @@ root.addEventListener("click", async (event) => {
     return;
   }
   if (act === "transfer" || act === "new-recipient") {
-    presetMode = false; draft = product ? null : structuredClone(presetValues.normal);
+    presetMode = false; draft = product ? null : copyDraftData(presetValues.normal);
     await open("transfer");
     return;
   }
@@ -2054,6 +2093,7 @@ root.addEventListener("click", async (event) => {
         certificateCheck = null;
       } else if (["dispute-report","dispute-appeal"].includes(act) && gateway.role === "client") {
         dispute=await gateway.request(base+"/report","POST",{action:act==="dispute-report"?"report_redirect":"appeal",confirmed:true});
+        participantView=await gateway.request("/wallet/participant-statements/"+id);
         account=await gateway.request("/account"); certificateCheck=null;
       }
     });
@@ -2252,7 +2292,7 @@ root.addEventListener("click", async (event) => {
           reason: "review_started"}),
           expected_version: current.version,
         },
-        crypto.randomUUID(),
+        newRequestId(),
       );
     });
     if(!error)await open("case",current.id,false);
@@ -2281,7 +2321,7 @@ root.addEventListener("submit", async (event) => {
   }
   if(form.id==="ledger-filter"){ledgerFilter={...ledgerFilter,q:String(fields.get("q")||"").trim(),status:String(fields.get("status")||""),direction:String(fields.get("direction")||"")};offset=0;await open("history");return;}
   if(form.id==="case-filter"){caseFilter=String(fields.get("state")||"");caseOffset=0;await open("cases");return;}
-  if(form.id==="request-answer"){const id=data.id;await perform(()=>api("integrations/guardian/reports/"+id+"/information-requests/"+form.dataset.id,"POST",{body:String(fields.get("body")),confirmed_demo_submission:true},crypto.randomUUID()));if(!error)await open("reportDetail",id);return;}
+  if(form.id==="request-answer"){const id=data.id;await perform(()=>api("integrations/guardian/reports/"+id+"/information-requests/"+form.dataset.id,"POST",{body:String(fields.get("body")),confirmed_demo_submission:true},newRequestId()));if(!error)await open("reportDetail",id);return;}
   if (form.id === "login-form") {
     const origin = gatewayOrigin(String(fields.get("origin") ?? ""));
     if (!origin) {
@@ -2312,6 +2352,16 @@ root.addEventListener("submit", async (event) => {
     if (gateway?.token) await open("home");
     return;
   }
+  if (form.id === "cash-window-form" && page === "cash") {
+    const id = form.dataset.operation || (form.dataset.operation = uuidForCash());
+    await perform(async () => {
+      data = await gateway.request("/wallet/cash","POST",{id,amount_kzt:Number(fields.get("cashAmount")),caller_requested_cash:fields.get("cashCall")==="yes"});
+    }); return;
+  }
+  if(form.id==="brand-report-form" && gateway.role==="admin") {
+    await perform(async()=>{data=await gateway.request("/wallet/brand-reports","POST",{indicator:fields.get("indicator"),basis:fields.get("basis")});});
+    return;
+  }
   if (form.id === "transfer-form") {
     draft = readTransferDraft(fields);
     draft.recipient_phone = phoneNumber(draft.recipient_phone);
@@ -2321,7 +2371,7 @@ root.addEventListener("submit", async (event) => {
   }
   if (form.id === "case-note") {
     const id = data.id;
-    await perform(() => api("integrations/guardian/soc/cases/"+id+"/actions","POST",{action:"note",body:fields.get("note"),expected_version:data.version},crypto.randomUUID()));
+    await perform(() => api("integrations/guardian/soc/cases/"+id+"/actions","POST",{action:"note",body:fields.get("note"),expected_version:data.version},newRequestId()));
     if (!error) await open("case",id);
     return;
   }
@@ -2331,7 +2381,7 @@ root.addEventListener("submit", async (event) => {
     if (!desk.outcomeLabel(reason)) return;
     await perform(() => api("integrations/guardian/soc/cases/"+current.id+"/actions","POST",{
       action:"transition", state:"CLOSED", reason, expected_version:current.version,
-    },crypto.randomUUID()));
+    },newRequestId()));
     if (!error) await open("case",current.id,false);
     return;
   }
@@ -2373,7 +2423,7 @@ root.addEventListener("submit", async (event) => {
       description: String(fields.get("description")),
       confirmed_demo_submission: true,
     };
-    const key = reportDraft?.key || crypto.randomUUID();
+    const key = reportDraft?.key || newRequestId();
     reportDraft = {...body, consent: fields.has("consent"), key};
     await perform(async () => {
       if (product) { drafts.byOperation[reportKey(reportTx)]=reportDraft; drafts.last=reportKey(reportTx); await persistDrafts(); }
@@ -2390,7 +2440,7 @@ root.addEventListener("submit", async (event) => {
         "external-checks",
         "POST",
         { identifier: String(fields.get("identifier")) },
-        crypto.randomUUID(),
+        newRequestId(),
       );
     });
     return;
@@ -2461,7 +2511,7 @@ root.addEventListener("change", event => {
     else delete draft.context.payment_requested_after_call;
   }
   if (page === "review" && draft && event.target.name === "call_pressure_answer" &&
-      Object.hasOwn(callAnswers, event.target.value) && needsCallAnswer(draft, data, account?.supports_call_question)) {
+      hasOwn(callAnswers, event.target.value) && needsCallAnswer(draft, data, account?.supports_call_question)) {
     draft.callAnswer = event.target.value;
     render();
     root.querySelector('[name="call_pressure_answer"]:checked')?.focus();
@@ -2474,7 +2524,7 @@ root.addEventListener("input", event => {
   if (!form || !product || !ownerScope) return;
   const fields = new FormData(form);
   const draft = {category: fields.get("category"), description: fields.get("description"),
-    consent: fields.has("consent"), transaction_id: reportTx, key:reportDraft?.key || crypto.randomUUID()};
+    consent: fields.has("consent"), transaction_id: reportTx, key:reportDraft?.key || newRequestId()};
   reportDraft = draft;
   drafts.byOperation[reportKey(reportTx)] = draft; drafts.last=reportKey(reportTx);
   persistDrafts().catch(() => {
@@ -2546,7 +2596,7 @@ async function refreshVisible() {
     analytics:()=>g.request("/wallet/analytics?days="+walletDays),
     socAnalytics:()=>g.request("/wallet/soc?days="+socDays+"&include_policy=true")
   };
-  if(Object.hasOwn(reads,screen))read=async()=>{
+  if(hasOwn(reads,screen))read=async()=>{
     const rows=await reads[screen]();
     if(here() && !same(data,rows)){data=rows;render();}
   };
@@ -2587,6 +2637,6 @@ document.addEventListener("visibilitychange", () => {
 if(webWallet)window.addEventListener("popstate",event=>{
   if(loading || !gateway?.token)return;
   const state=event.state;
-  const route=state?.scope===ownerScope && Object.hasOwn(screens,state.page) ? state.page : "home";
+  const route=state?.scope===ownerScope && hasOwn(screens,state.page) ? state.page : "home";
   void open(route==="review" && !draft ? "transfer" : route,state?.id,false);
 });

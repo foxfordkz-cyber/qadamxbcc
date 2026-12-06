@@ -14,6 +14,20 @@ async function enter(page,baseURL,fixture={}) {
     let status=200, json={};
     if(path==="compatibility")return route.fulfill({json:{api_major:1,minimum_android_build:0}});
     if(path==="auth/login")json={role:"client",subject:"audit-fixture",token:"fixture-session"};
+    else if(path==="wallet/cash" && route.request().method()==="GET")json=fixture.cash || null;
+    else if(path==="wallet/cash"){
+      const body=route.request().postDataJSON();
+      fixture.cash={...body,state:body.caller_requested_cash?"cooling_off":"ready",until:"2026-11-26T10:15:00Z"};
+      json=fixture.cash;
+    }else if(path.endsWith("/cancel") && path.startsWith("wallet/cash/")){
+      fixture.cash={...fixture.cash,state:"cancelled"};json=fixture.cash;
+    }
+    else if(path.startsWith("wallet/participant-statements/")){
+      if(fixture.statementRole){
+        if(route.request().method()==="POST")fixture.statementAnswer=route.request().postDataJSON().answer;
+        json={audience:fixture.statementRole,...(fixture.statementAnswer?{[fixture.statementRole]:{answer:fixture.statementAnswer}}:{})};
+      }else{status=404;json={};}
+    }
     else if(path==="inbox"){
       fixture.inboxReads=(fixture.inboxReads||0)+1;
       if (fixture.inboxGate) await fixture.inboxGate;
@@ -415,4 +429,49 @@ test("a cancelled held transfer keeps the pause explanation open and hides the c
   await expect(why).toHaveAttribute("open","");
   await expect(why).toContainText("Во время перевода идёт телефонный звонок");
   await expect(page.locator("#app")).not.toContainText("Клиент отменил перевод");
+});
+
+test("client reports a cash request during a call and cancels the held instruction",async({page,baseURL})=>{
+  const fixture={};
+  await enter(page,baseURL,fixture);
+  await page.locator('[data-action="cash-open"]').click();
+  const form=page.locator("#cash-window-form");
+  await form.locator("select").selectOption("yes");
+  await form.locator("button").click();
+  await expect(page.locator('[data-action="cash-cancel"]')).toBeVisible();
+  expect(fixture.cash.caller_requested_cash).toBe(true);
+  await page.locator('[data-action="cash-cancel"]').click();
+  await expect(page.getByRole("status")).toContainText("Снятие отменено");
+});
+
+test("the payer can submit only their own structured statement from the transfer",async({page,baseURL})=>{
+  const fixture={statementRole:"sender"};
+  await enter(page,baseURL,fixture);
+  await page.locator('[data-detail="'+ids[0]+'"]').first().click();
+  await page.locator('[data-action="statement-agreed"]').click();
+  await expect(page.locator("#app")).toContainText("Стороны согласовали платёж");
+  expect(fixture.statementAnswer).toBe("agreed");
+  await expect(page.locator("#app")).not.toContainText("Объяснения участников");
+});
+
+for(const routed of [false,true]) test("a jury invitation submits one attributed reply "+(routed?"in a fresh browser":"inside a room"),async({page,context,baseURL})=>{
+  const code="A".repeat(43);
+  let payload;
+  if(routed)await context.addCookies([{name:"unrelated",value:"fixture",url:baseURL}]);
+  await page.route("**/mobile/v1/wallet/jury-interview",async route=>{
+    if(routed){
+      expect(await route.request().headerValue("x-saq-interview")).toBe("room-selector");
+      expect(await route.request().headerValue("cookie")).toBeNull();
+    }
+    payload=route.request().postDataJSON();await route.fulfill({json:{audience:"recipient"}});
+  });
+  await page.goto("/counterparty.html#"+(routed?"room-selector.":"")+ids[0]+"."+code);
+  await expect(page.locator("#title")).toContainText("Екінші қатысушы");
+  expect(new URL(page.url()).hash).toBe("");
+  await page.locator("#language").click();
+  await page.locator('[value="unexpected"]').check();
+  await page.locator("#submit").click();
+  await expect(page.getByRole("status")).toContainText("Ответ добавлен");
+  expect(payload).toEqual({transfer:ids[0],code,answer:"unexpected"});
+  await expect(page.locator("#personal-login")).toHaveCount(0);
 });

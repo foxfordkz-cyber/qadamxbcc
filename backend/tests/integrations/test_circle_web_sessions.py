@@ -96,7 +96,9 @@ async def test_code_expiry_and_owner_enrollment_revocation(iw: IntegrationWorld)
     keys = [key async for key in iw.redis.scan_iter("bcc:circle-web:code:*")]
     assert len(keys) == 1
     assert 0 < await iw.redis.ttl(keys[0]) <= 180
-    await iw.redis.expire(keys[0], 0)
+    # An expiry time in the past, not EXPIRE 0: on a coarse clock fakeredis can read the
+    # key in the same tick and still treat it as alive.
+    await iw.redis.pexpireat(keys[0], 1)
     assert (await iw.client.post(LOGIN, json={"code": code})).status_code == 401
     code = await issue_code(iw.redis, cfg, 123)
     login = await iw.client.post(LOGIN, json={"code": code})

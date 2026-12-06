@@ -9,6 +9,19 @@ export const openBankDialer = () => vault.openBankDialer();
 const utf8 = new TextEncoder();
 const web = !native && typeof document !== "undefined" && document.documentElement.hasAttribute("data-web-wallet");
 const fallback = new Map(); // Browser preview has no durable secret storage.
+// One-tap jury entry: the server already set the HttpOnly session cookie. The fragment
+// carries only the synthetic subject id and the language, never a secret.
+if (web && typeof location !== "undefined") {
+  const entry = /^#saq-enter=([0-9a-f-]{36})(?:&lang=(kk|ru))?$/i.exec(location.hash);
+  if (entry) {
+    try {
+      localStorage.removeItem("qadam.session");
+      sessionStorage.setItem("qadam.session", JSON.stringify({ origin: location.origin, subject: entry[1].toLowerCase(), remember: false }));
+      if (entry[2]) localStorage.setItem("qadam.language", entry[2]);
+    } catch { /* Storage can be disabled; the password form stays available. */ }
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+}
 export const read = async slot => {
   if (slot === "session" && web) {
     const stored = sessionStorage.getItem("qadam.session") || localStorage.getItem("qadam.session");

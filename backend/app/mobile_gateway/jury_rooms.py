@@ -10,11 +10,12 @@ from posixpath import normpath
 from time import monotonic
 
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.mobile_gateway.app import WEB_ASSETS, WEB_COOKIE
+from app.mobile_gateway.jury_entry import Lang, Role, install_demo_entry
 
 Factory = Callable[[int], AbstractAsyncContextManager[ASGIApp]]
 ROOM_COOKIE = "__Host-saq-jury"
@@ -34,7 +35,9 @@ class Room:
     active: int = 0
     trial_forecast: bytes | None = None
     contact_invite: str = field(default_factory=lambda: secrets.token_urlsafe(32))
+    interview_route: str = field(default_factory=lambda: secrets.token_urlsafe(18))
     contact_session: str = field(default_factory=lambda: secrets.token_urlsafe(32))
+    draining: bool = False
 
 
 class RoomPool:
@@ -65,7 +68,7 @@ class RoomPool:
         finally:
             room.last_used = self.clock()
             room.active -= 1
-            if self.stopping:
+            if self.stopping or room.draining:
                 self.changed.set()
 
     async def release(self, room: Room) -> None:
@@ -121,6 +124,54 @@ class RoomPool:
         self.rooms[key] = Room(slot, app, context, self.clock())
         return key
 
+    async def recycle(self, key: str, factory: Factory, *, drain_seconds: float = 5) -> bool:
+        """Rebuild a room from fresh storage under the same key and invitations.
+
+        The room leaves the routing table first, so no new request can enter it while its
+        in-flight requests drain. Signed-in browsers must sign in again afterwards.
+        """
+        room = self.rooms.get(key)
+        if self.stopping or room is None or self.expired(room):
+            return False
+        del self.rooms[key]
+        room.draining = True
+        self.starting += 1
+        try:
+            try:
+                async with asyncio.timeout(drain_seconds):
+                    while room.active:
+                        self.changed.clear()
+                        await self.changed.wait()
+            except TimeoutError:
+                room.draining = False
+                self.rooms[key] = room
+                return False
+            try:
+                await room.context.__aexit__(None, None, None)
+            except Exception:
+                log.error("Could not close jury wallet slot %d", room.slot)
+                return False
+            try:
+                context = factory(room.slot)
+                app = await context.__aenter__()
+            except BaseException:
+                self.free.add(room.slot)
+                raise
+        finally:
+            self.starting -= 1
+            if self.stopping:
+                self.changed.set()
+        self.rooms[key] = Room(
+            room.slot,
+            app,
+            context,
+            self.clock(),
+            contact_invite=room.contact_invite,
+            interview_route=room.interview_route,
+            contact_session=room.contact_session,
+        )
+        return True
+
 
 def bilingual(kk: str, ru: str) -> str:
     return f'<span lang="kk">{kk}</span><span lang="ru">{ru}</span>'
@@ -142,6 +193,28 @@ _PUBLIC_LOGINS = (
         for kk, ru, login, password in _PUBLIC_ROLES
     )
     + "</dl></details>"
+)
+
+
+_ONE_TAP = (
+    '<section class="one-tap" aria-labelledby="one-tap-title"><h2 id="one-tap-title">'
+    + bilingual("Бір батырмамен кіру", "Войти в один клик")
+    + "</h2><p>"
+    + bilingual(
+        "Логин мен құпиясөз қажет емес: жеке бөлме тарихымен ашылады.",
+        "Логин и пароль не нужны: личная комната откроется с историей.",
+    )
+    + '</p><div class="one-tap-roles">'
+    + "".join(
+        f'<form method="post" action="/jury/demo/{role}"><button type="submit">'
+        f"{bilingual(kk, ru)}</button></form>"
+        for role, kk, ru in (
+            ("client", "Клиент", "Клиент"),
+            ("officer", "SOC қызметкері", "Сотрудник SOC"),
+            ("platform", "Платформа әкімшісі", "Администратор платформы"),
+        )
+    )
+    + "</div></section>"
 )
 
 
@@ -222,6 +295,7 @@ def landing(
         + title
         + message
         + intro
+        + _ONE_TAP
         + '<div class="room-actions">'
         + history
         + '<form method="post" action="/jury/start">'
@@ -310,6 +384,19 @@ def create_jury_app(
     app.include_router(router)
     install_trial(app, pool)
     app.mount("/jury/visuals", StaticFiles(directory=WEB_ASSETS / "media", check_dir=False))
+
+    @app.get("/jury/interview/{asset}")
+    async def interview_asset(asset: str) -> Response:
+        if asset not in {"counterparty.html", "counterparty.mjs", "mobile.css"}:
+            return Response(status_code=404)
+        file = WEB_ASSETS / asset
+        if not file.is_file():
+            return Response(status_code=404)
+        return FileResponse(
+            file,
+            media_type="text/javascript" if asset.endswith(".mjs") else None,
+            headers={"Referrer-Policy": "no-referrer"},
+        )
 
     @app.api_route("/health", methods=["GET", "HEAD"])
     async def health() -> JSONResponse:
@@ -415,6 +502,51 @@ def create_jury_app(
             message="<p>Шақырудың мерзімі өтті. / Срок приглашения истёк.</p>", status=404
         )
 
+    async def enter_role(request: Request, role: Role, lang: Lang | None) -> Response:
+        """Reuse the browser's live room or open one with history, then sign in as ``role``."""
+        current = request.cookies.get(ROOM_COOKIE)
+        key: str | None = None
+        with pool.borrow(current) as room:
+            if room and current:
+                key = current
+        if key is None:
+            try:
+                key = await pool.create(factory=history_factory or factory)
+            except Exception:
+                log.error("Jury wallet startup failed")
+        return await enter_room(key, role, lang)
+
+    async def enter_room(key: str | None, role: Role, lang: Lang | None) -> Response:
+        """Sign this browser in to room ``key`` as ``role`` and open the wallet."""
+        session: dict[str, object] | None = None
+        if key is not None:
+            with pool.borrow(key) as room:
+                issue = getattr(getattr(room, "app", None), "state", None)
+                issuer = getattr(issue, "issue_demo_session", None)
+                if room is not None and issuer is not None:
+                    session = await issuer(role)
+        if key is None or session is None:
+            busy = landing(
+                message="<p>Бөлме әзірге қолжетімсіз. / "
+                "Комната пока недоступна. Попробуйте позже.</p>",
+                status=503,
+                history_available=history_factory is not None,
+            )
+            busy.headers["Retry-After"] = "60"
+            return busy
+        language = f"&lang={lang}" if lang else ""
+        response = redirect(f"/wallet/#saq-enter={session['subject']}{language}")
+        response.set_cookie(ROOM_COOKIE, key, secure=True, httponly=True, samesite="lax")
+        response.set_cookie(
+            WEB_COOKIE, str(session["token"]), secure=True, httponly=True, samesite="strict"
+        )
+        return response
+
+    install_demo_entry(app, enter_role, same_origin)
+    from app.mobile_gateway.jury_autopilot import install_autopilot
+
+    install_autopilot(app, pool, factory, enter_room)
+
     async def dispatch(scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "websocket":
             await send({"type": "websocket.close", "code": 1008})
@@ -453,10 +585,40 @@ def create_jury_app(
         ):
             await JSONResponse({"detail": "not_found"}, status_code=404)(scope, receive, send)
             return
-        with pool.borrow(request.cookies.get(ROOM_COOKIE)) as room:
+        room_key = request.cookies.get(ROOM_COOKIE)
+        selector = request.headers.get("x-saq-interview")
+        if selector is not None:
+            # This reference routes a single reply. It cannot open a wallet or create a session.
+            if (
+                path != "/mobile/v1/wallet/jury-interview"
+                or request.method != "POST"
+                or not same_origin(request)
+            ):
+                await JSONResponse({"detail": "invalid_interview"}, 403)(scope, receive, send)
+                return
+            room_key = next(
+                (
+                    key
+                    for key, candidate in pool.rooms.items()
+                    if candidate.interview_route == selector
+                ),
+                None,
+            )
+        with pool.borrow(room_key) as room:
             if room:
+                if path.endswith("/jury-invite") and request.method == "POST":
+                    scope = {
+                        **scope,
+                        "state": {
+                            **scope.get("state", {}),
+                            "jury_interview_route": room.interview_route,
+                        },
+                    }
                 await room.app(scope, receive, send)
                 return
+        if selector is not None:
+            await JSONResponse({"detail": "invalid_interview"}, 403)(scope, receive, send)
+            return
         response: Response = (
             redirect("/jury")
             if is_wallet
