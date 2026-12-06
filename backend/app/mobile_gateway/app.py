@@ -297,6 +297,9 @@ def create_mobile_app(
 
         install_transfer_keys(app, transfer_key_origin)
     install_protection(app, core.state.integration_settings)
+    from app.mobile_gateway.transfer_receipts import install_transfer_receipts
+
+    install_transfer_receipts(app, cfg.receipt_key.get_secret_value())
     install_client_rules(app)
     install_outreach(app)
     install_callbacks(app, cfg, core.state.integration_settings.enabled)

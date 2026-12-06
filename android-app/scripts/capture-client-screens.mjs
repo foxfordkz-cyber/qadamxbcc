@@ -22,6 +22,17 @@ const incoming = [
   { original_id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", received_at: iso(60 * 50), amount: "240000.00", restricted_amount: "0.00", payer: { display_name: "Ерлан Т.", iban_masked: "KZ•• •••• 7731" }, review_state: "none", can_appeal: false },
 ];
 
+// Mirrors GET /mobile/v1/wallet/transfers/{id}/receipt for the paused transfer.
+export function receipt(id) {
+  const tx = operations.find((r) => r.transaction_id === id) ?? operations[0];
+  return {
+    receipt: { v: 1, issuer: "saq-bol", code: "Rc7Qm2Vx9LpT4sKd8NbWfA", operation: tx.transaction_id, amount: "150000.00", currency: "KZT", decision: "hold", decided_at: tx.created_at,
+      reasons: tx.reasons.map((r) => r.code), outcome: "held", actor: "bank", resolution_code: null, resolved_at: null, record: "7f3a91c20b4e5d6a" + "0".repeat(48), key: "0123456789abcdef" },
+    signature: "ab".repeat(64), public_key: "cd".repeat(32), record_short: "7F3A91C20B4E", check_path: "/r/Rc7Qm2Vx9LpT4sKd8NbWfA.7f3a91c20b4e",
+    recipient: { display_name: tx.counterparty, iban_masked: "KZ•• •••• 0002" }, reasons: tx.reasons, resolution: null,
+  };
+}
+
 export async function mock(page, state = {}) {
   await page.route("https://wallet.test/**", async (route) => {
     const u = new URL(route.request().url());
@@ -45,6 +56,7 @@ export async function mock(page, state = {}) {
     } else if (p === "wallet/mule-report" && method === "GET") json = state.mule ? { items: [state.mule] } : { items: [] };
     else if (p.startsWith("protection/")) json = { transaction_id: ids[0], review_report_id: null };
     else if (p.startsWith("api/transfers/")) json = { ...operations.find((r) => r.transaction_id === p.split("/").at(-1)), recipient: { display_name: "Арман Б." } };
+    else if (/^wallet\/transfers\/[^/]+\/receipt$/.test(p)) json = receipt(p.split("/")[2]);
     else if (p.startsWith("wallet/participant-statements/")) status = 404;
     else if (p.endsWith("trusted-contacts")) json = { contacts: [] };
     else if (p.endsWith("/reports")) json = [];

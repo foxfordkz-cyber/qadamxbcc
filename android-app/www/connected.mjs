@@ -16,6 +16,7 @@ import { serviceDesk } from "./service-desk.mjs";
 import { familyView, checkView, packetContent, secondConfirmationView, secondSettingsView } from "./guardian.mjs";
 import { packetView } from "./packet.mjs";
 import { pauseReasons, pauseWhy } from "./pause-why.mjs";
+import { hasReceipt, receiptView } from "./transfer-receipt.mjs";
 import { canConfirmPayee, checkPayee, manualPhoneField, needsCallAnswer, payeeDetailFields, payeeVerdict, phoneNumber, submissionContext } from "./payee-check.mjs";
 import { readScreenshot } from "./screenshot.mjs";
 import { takeShared, onShared, markPhrases } from "./share-inbox.mjs";
@@ -373,6 +374,7 @@ async function open(next, id, remember=true) {
   if (next==="staff" && gateway?.role!=="platform_admin") return;
   if (next==="callbacks" && gateway?.role!=="client") return;
   if (next==="confirmCancel" && (gateway?.role!=="client" || !id)) return;
+  if (next==="receipt" && (gateway?.role!=="client" || !id)) return;
   if(product && remember && page!==next && page!=="login") {
     if(["home","history","analytics","settings","cases","safety","socAnalytics","staff"].includes(next))backStack=[];
     else backStack.push({page,id:page==="case"||page==="reportDetail"?data?.id:selectedId});
@@ -460,6 +462,14 @@ async function open(next, id, remember=true) {
         }),
       ]);
       data = {...family, second};
+    }
+    else if (next === "receipt") {
+      try { data = await gateway.request("/wallet/transfers/"+selectedId+"/receipt"); }
+      catch (e) {
+        if (e.status === 404) data = {unavailable:true};
+        else if (e.status === 409) data = {unverifiable:true};
+        else throw e;
+      }
     }
     else if (next === "guard" || next === "packet") {
       data = await gateway.request("/protection/"+selectedId+(next === "guard"?"/check":"/packet"));
@@ -969,7 +979,8 @@ function detailView() {
          '<p class="why-tip">'+T("Банк никогда не просит переводить деньги на «безопасный счёт» и не спрашивает коды.","Банк ешқашан ақшаны «қауіпсіз шотқа» аударуды сұрамайды және кодтарды сұрамайды.")+'</p></section>'
        :reasons.length?(["cancelled","blocked"].includes(tx.status)?pauseWhy(tx,T,E,lang,true):'<section class="paper why-list"><h2>'+T("Что учла проверка","Тексеруде ескерілген белгілер")+'</h2>'+reasons.map(r=>'<div class="why"><i class="art art-'+reasonArt(r)+'" aria-hidden="true"></i><span>'+E(r[lang==="ru"?"reason_ru":"reason_kk"])+'</span><b class="tick" aria-hidden="true"></b></div>').join("")+'</section>'):"")+hold+
       contact+service+
-      '<p class="op-number"><span>'+T("Номер операции","Операция нөмірі")+'</span><span class="break-id">'+E(tx.transaction_id)+'</span></p>'+button("refresh-detail",T("Обновить статус","Күйін жаңарту"),"secondary")+
+      '<p class="op-number"><span>'+T("Номер операции","Операция нөмірі")+'</span><span class="break-id">'+E(tx.transaction_id)+'</span></p>'+
+      (hasReceipt(tx)?button("receipt",T("Квитанция","Түбіртек"),"secondary"):"")+button("refresh-detail",T("Обновить статус","Күйін жаңарту"),"secondary")+
       (held?'<p class="screen-foot">'+T("Деньги ещё не отправлены · Учебный режим","Ақша әлі жіберілген жоқ · Оқу режимі")+'</p>':"");
   }
   return `${title(status(tx.status), tx[lang === "ru" ? "headline_ru" : "headline_kk"])}<section class="paper"><div class="amount">${amount(tx.amount)}</div><p>${E(tx.recipient?.display_name)} · ${E(tx.recipient?.iban_masked)}</p><div class="risk-meter"><progress max="100" value="${Number(tx.risk_score)}" aria-label="${T("Оценка риска", "Тәуекел бағасы")}"></progress></div><div class="analysis-grid"><dl><dt>${T("Риск", "Тәуекел")}</dt><dd>${Number(tx.risk_score)} / 100</dd></dl><dl><dt>ML</dt><dd>${tx.ml_score == null ? "—" : Number(tx.ml_score).toFixed(1)} / 100</dd></dl></div><p class="fine">${T("Это оценки модели, не вероятность доказанного мошенничества.", "Бұл модель бағасы, дәлелденген алаяқтық ықтималдығы емес.")}</p></section>${tx.status === "cooling_off" ? coolingReceipt(tx, admin) : ""}<section class="paper"><h2>${T("Почему такое решение", "Шешім себептері")}</h2>${reasons.length ? reasons.map((r) => `<div class="reason"><h3>${E(r[lang === "ru" ? "reason_ru" : "reason_kk"])}</h3><p>${E(r.layer)} · ${E(r.code)} · ${Number(r.score_delta) >= 0 ? "+" : ""}${Number(r.score_delta)}</p></div>`).join("") : `<p>${T("Дополнительные правила не сработали.", "Қосымша ережелер іске қосылған жоқ.")}</p>`}</section><section class="paper"><h2>${T("Как объясняет модель", "Модель түсіндірмесі")}</h2><p class="fine">${E(tx.ml_model_version)} · ${E(tx.ml_explanation_method)}</p>${contributors
@@ -1377,6 +1388,7 @@ const screens = {
       E(ledgerTime(deviceReceipt.verified_at)) + " · " + amount(deviceReceipt.amount) + '</p></section>' : "") +
     participantStatements(participantView,T,E,button,juryWallet,interviewHref)+(evaluation && gateway?.role === "admin" ? officerCallEvidence(evaluation)+disputeView(dispute,"admin",certificate,certificateCheck,T,E,amount,button) : ""),
   questionnaire: questionnaireView,
+  receipt: () => receiptView(data, {T, E, amount, lang, button, origin: gateway?.origin || location.origin}),
   safety: safetyView,
   scan: scanView,
   report: reportView,
@@ -2111,6 +2123,10 @@ root.addEventListener("click", async (event) => {
   }
   if (act === "refresh-detail") {
     await open("detail", selectedId);
+    return;
+  }
+  if (act === "receipt") {
+    await open("receipt", selectedId);
     return;
   }
   if (act === "transfer" || act === "new-recipient") {

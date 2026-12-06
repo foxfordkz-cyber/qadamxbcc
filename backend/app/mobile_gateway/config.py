@@ -28,9 +28,14 @@ class MobileSettings(BaseSettings):
     # Zero preserves every existing APK. Raise only after a supported migration window.
     minimum_android_build: int = Field(0, ge=0)
     cors_origins: list[str] = ["https://localhost", "http://127.0.0.1:4173"]
+    # Seed for the Ed25519 key that signs transfer receipts. Empty: a key per process
+    # (and per jury room). Set it on any stand whose database outlives the process.
+    receipt_key: SecretStr = SecretStr("")
 
     @model_validator(mode="after")
     def codes(self) -> Self:
+        if 0 < len(self.receipt_key.get_secret_value()) < 32:
+            raise ValueError("A configured receipt key needs at least 32 characters")
         if self.enabled and len({self.customer_id, self.officer_id, self.platform_id}) != 3:
             raise ValueError("Mobile role subjects must differ")
         if self.enabled and self.auth_mode == "password":

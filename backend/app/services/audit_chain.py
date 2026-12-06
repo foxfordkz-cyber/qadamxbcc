@@ -34,8 +34,11 @@ def link(prev_hash: str, record: dict[str, Any]) -> str:
 
 def append_sync(
     session: Session, source: str, ref_id: uuid.UUID | None, data: dict[str, Any]
-) -> None:
-    """Append under the head-row lock; safe inside a flush, runs in the caller's transaction."""
+) -> str:
+    """Append under the head-row lock; safe inside a flush, runs in the caller's transaction.
+
+    Returns the new record's hash, which callers may keep as a reference to it.
+    """
     head = next((o for o in session.new if isinstance(o, AuditChainHead)), None)
     if head is None:
         head = session.scalar(
@@ -53,12 +56,13 @@ def append_sync(
     digest = link(head.last_hash, record)
     session.add(AuditChain(record=record, prev_hash=head.last_hash, hash=digest))
     head.last_seq, head.last_hash = head.last_seq + 1, digest
+    return digest
 
 
 async def append(
     session: AsyncSession, source: str, ref_id: uuid.UUID | None, data: dict[str, Any]
-) -> None:
-    await session.run_sync(lambda sync: append_sync(sync, source, ref_id, data))
+) -> str:
+    return await session.run_sync(lambda sync: append_sync(sync, source, ref_id, data))
 
 
 @event.listens_for(Session, "before_flush")
@@ -102,3 +106,28 @@ async def verify(session: AsyncSession) -> ChainVerdict:
     if (head.last_hash if head else GENESIS) != prev:
         return ChainVerdict(ok=False, checked=checked, first_broken_id=last_seq + 1)
     return ChainVerdict(ok=True, checked=checked)
+
+
+async def intact_through(session: AsyncSession, seq: int) -> bool:
+    """True when every record from the genesis up to and including ``seq`` links correctly.
+
+    A receipt check needs only its own prefix: records appended later cannot change it.
+    """
+    prev, cursor = GENESIS, 0
+    while cursor < seq:
+        rows = list(
+            await session.scalars(
+                select(AuditChain)
+                .where(AuditChain.seq > cursor, AuditChain.seq <= seq)
+                .order_by(AuditChain.seq)
+                .limit(PAGE)
+            )
+        )
+        if not rows:
+            return False
+        for row in rows:
+            if row.prev_hash != prev or row.hash != link(prev, row.record):
+                return False
+            prev = row.hash
+        cursor = rows[-1].seq
+    return True
