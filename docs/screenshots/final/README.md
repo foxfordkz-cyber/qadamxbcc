@@ -29,9 +29,8 @@ node scripts/record-client-flows.mjs ../docs/screenshots/final
 
 Both videos come from the browser build at 390 px: the share is injected with the same `qadam-share` event the native plugin feeds. **They are not a recording from the Honor.** The share sheet itself (WhatsApp/Telegram → "Saq Bol · Проверить на обман") must be recorded on the phone after building the APK:
 
+Run on the Windows machine with the phone on USB (USB debugging on). The script clones this branch, builds the debug APK, installs it, records the screen while you share a WhatsApp and a Telegram message to "Saq Bol · Проверить на обман", saves `honor-share-whatsapp-telegram.mp4` here and offers to push it:
+
 ```powershell
-cd android-app; npm run sync; cd android; .\gradlew.bat assembleDebug
-adb install -r app\build\outputs\apk\debug\app-debug.apk
-adb shell screenrecord --time-limit 30 /sdcard/share.mp4   # share a WhatsApp message, then a Telegram one
-adb pull /sdcard/share.mp4 ..\..\docs\screenshots\final\honor-share-whatsapp-telegram.mp4
+android-app\scripts\honor-share-record.cmd
 ```
