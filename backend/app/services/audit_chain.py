@@ -35,12 +35,15 @@ def link(prev_hash: str, record: dict[str, Any]) -> str:
 def append_sync(
     session: Session, source: str, ref_id: uuid.UUID | None, data: dict[str, Any]
 ) -> None:
-    """Append under the head-row lock; runs inside the caller's transaction."""
-    head = session.scalar(select(AuditChainHead).where(AuditChainHead.id == 1).with_for_update())
+    """Append under the head-row lock; safe inside a flush, runs in the caller's transaction."""
+    head = next((o for o in session.new if isinstance(o, AuditChainHead)), None)
+    if head is None:
+        head = session.scalar(
+            select(AuditChainHead).where(AuditChainHead.id == 1).with_for_update()
+        )
     if head is None:
         head = AuditChainHead(id=1, last_seq=0, last_hash=GENESIS)
         session.add(head)
-        session.flush()
     record = {
         "source": source,
         "ref_id": str(ref_id) if ref_id else None,
@@ -48,10 +51,8 @@ def append_sync(
         "data": json.loads(json.dumps(data, default=str)),
     }
     digest = link(head.last_hash, record)
-    row = AuditChain(record=record, prev_hash=head.last_hash, hash=digest)
-    session.add(row)
-    session.flush()
-    head.last_seq, head.last_hash = row.seq, digest
+    session.add(AuditChain(record=record, prev_hash=head.last_hash, hash=digest))
+    head.last_seq, head.last_hash = head.last_seq + 1, digest
 
 
 async def append(

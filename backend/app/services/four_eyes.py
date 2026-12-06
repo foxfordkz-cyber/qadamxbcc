@@ -88,6 +88,8 @@ async def propose(
     subject: uuid.UUID,
     payload: dict[str, object],
     actor: str,
+    *,
+    commit: bool = True,
 ) -> SocApproval:
     existing = await pending_for(session, kind, subject)
     if existing is not None:
@@ -108,7 +110,8 @@ async def propose(
         row.id,
         {"event": "PROPOSED", "kind": kind, "subject_id": str(subject), "actor": actor},
     )
-    await session.commit()
+    if commit:
+        await session.commit()
     return row
 
 

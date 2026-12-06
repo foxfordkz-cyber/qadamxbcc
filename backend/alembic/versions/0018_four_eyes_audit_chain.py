@@ -25,7 +25,7 @@ def upgrade() -> None:
         sa.Column("decided_at", sa.DateTime(timezone=True)),
         sa.Column("decision_note", sa.String(200)),
         sa.CheckConstraint("state IN ('pending_approval', 'approved', 'rejected')", name="ck_soc_approvals_state"),
-        sa.CheckConstraint("kind IN ('lift_flag', 'return_clear')", name="ck_soc_approvals_kind"),
+        sa.CheckConstraint("kind IN ('lift_flag', 'return_clear', 'stoplist_add')", name="ck_soc_approvals_kind"),
     )
     op.create_index("ix_soc_approvals_subject_id", "soc_approvals", ["subject_id"])
     op.create_index(

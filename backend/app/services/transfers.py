@@ -47,7 +47,7 @@ from app.schemas.transfers import (
     TransferEvaluateRequest,
     TransferEvaluateResponse,
 )
-from app.services import demo_funds, explain, family_approval
+from app.services import demo_funds, explain, family_approval, stoplist
 from app.services.antifraud import (
     ACTIVE_HOLD_RULE,
     AMOUNT_SPIKE_RATIO,
@@ -594,6 +594,7 @@ class TransferService:
             is_new_device=is_new_device,
             is_new_recipient=req.context.is_new_recipient,
             recipient_flagged=recipient.is_flagged,
+            stoplist_clients=await stoplist.clients_for(self.session, recipient.id),
             active_hold_id=str(active_hold.id) if active_hold is not None else None,
             active_hold_until=active_until,
             active_hold_recipient_changed=(
@@ -1026,6 +1027,7 @@ class TransferService:
             from_deposit=tx.from_deposit,
             is_new_device=tx.is_new_device,
             recipient_flagged=tx.recipient.is_flagged,
+            stoplist_clients=await stoplist.clients_for(self.session, tx.recipient_id),
             pasted_recipient=original.pasted_recipient,
             duress=original.duress,
             typing_duration_ms=original.typing_duration_ms,

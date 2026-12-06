@@ -11,7 +11,7 @@ from app.db.base import utcnow
 from app.db.locks import serialized_identity
 from app.models import Account, RecipientFlagAudit
 from app.schemas.soc import RecipientFlagRequest, RecipientFlagResponse, RecipientFlagState
-from app.services import audit_chain
+from app.services import audit_chain, stoplist
 from app.services.graph import GraphStore
 
 
@@ -120,6 +120,8 @@ async def set_flag(
                 "note": body.note,
             },
         )
+        if body.flagged:
+            await stoplist.feed(session, account_id, "soc_hub", f"soc:{account_id}")
         await session.commit()
         # Every worker also refreshes DB flags at evaluation/graph-read boundaries.
         # A delayed local update must not overwrite a later committed revision.

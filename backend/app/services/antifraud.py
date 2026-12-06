@@ -94,6 +94,8 @@ W_TRANSIT: Final = 15
 W_RECIPIENT_SHARED_DEVICE: Final = 15
 W_SENDER_DEVICE_SHARED: Final = 15
 W_FLAGGED: Final = 40
+# An approved stop-list entry holds a transfer for review; it never blocks on its own.
+W_STOPLIST: Final = 25
 
 # Fan-in alone describes a *collection* (birthday, rent split, small business), not a mule.
 # Collection signals keep full weight only when something says the money is leaving the
@@ -152,6 +154,8 @@ class TransferContext:
     is_new_recipient: bool | None = None  # None → derived from the transfer graph
     # Internal locked SQL snapshot. Never accepted through TransferContextIn.
     recipient_flagged: bool | None = None
+    # Reporters behind an approved, unexpired stop-list entry; 0 when not stop-listed.
+    stoplist_clients: int = 0
     # Server SQL evidence only: a still-unresolved, original sender hold.
     active_hold_id: str | None = None
     active_hold_until: datetime | None = None
@@ -438,6 +442,20 @@ class AntifraudEngine:
             ]
             reasons.sort(key=lambda r: (-r.score_delta, r.code))
             score = BLOCK_THRESHOLD
+        if ctx.stoplist_clients > 0:
+            ceiling = max(score, BLOCK_THRESHOLD - 1)
+            lifted = min(max(score + W_STOPLIST, COOLING_OFF_THRESHOLD), ceiling)
+            reasons.append(
+                _reason(
+                    "RECIPIENT_STOPLISTED",
+                    LAYER_GRAPH,
+                    lifted - score,
+                    n=ctx.stoplist_clients,
+                    window_hours=72,
+                )
+            )
+            reasons.sort(key=lambda r: (-r.score_delta, r.code))
+            score = lifted
         pair = ctx.first_day_payee
         if pair is None:
             recent = snapshot.settled_payee

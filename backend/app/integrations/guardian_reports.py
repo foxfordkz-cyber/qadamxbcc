@@ -18,6 +18,7 @@ from app.integrations.audit import record
 from app.integrations.errors import IntegrationError
 from app.integrations.models import GuardianReport, TrustedContact
 from app.models import Account, Transaction
+from app.services import stoplist
 
 Category = Literal["impersonation", "safe_account", "remote_access", "other"]
 
@@ -149,6 +150,12 @@ async def create_report(
     )
     session.add(row)
     record(session, owner, row.id, row.id, "GUARDIAN_REPORT_SUBMITTED")
+    if body.transaction_id:
+        reported = await session.get(Transaction, body.transaction_id)
+        if reported is not None and reported.recipient_id != owner:
+            await stoplist.feed(
+                session, reported.recipient_id, "victim_complaint", f"client:{owner}"
+            )
     try:
         await session.commit()
     except IntegrityError:

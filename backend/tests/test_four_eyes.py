@@ -54,7 +54,7 @@ async def test_lift_needs_a_named_officer_and_stays_pending(world: World) -> Non
     again = await world.client.post(path, json=command(False, 1), headers=BOB)
     assert again.json()["id"] == body["id"], "one open proposal per recipient"
     pending = (await world.client.get(f"{API}/soc/approvals")).json()
-    assert [row["id"] for row in pending] == [body["id"]]
+    assert [row["id"] for row in pending if row["kind"] == "lift_flag"] == [body["id"]]
 
 
 async def test_self_approval_is_refused_and_second_officer_applies(world: World) -> None:

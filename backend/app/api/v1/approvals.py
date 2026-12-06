@@ -13,7 +13,7 @@ from app.api.v1.transfers import _http
 from app.models.governance import APPROVED, REJECTED, SocApproval
 from app.schemas.returns import ReturnReview
 from app.schemas.soc import RecipientFlagRequest
-from app.services import audit_chain, four_eyes, recipient_flags
+from app.services import audit_chain, four_eyes, recipient_flags, stoplist
 from app.services.transfers import DomainError
 
 router = APIRouter(tags=["four-eyes"])
@@ -59,6 +59,9 @@ async def approve(
 ) -> four_eyes.ApprovalOut:
     try:
         actor = four_eyes.officer(officer)
+        candidate = await session.get(SocApproval, approval_id, populate_existing=True)
+        if candidate and candidate.kind == stoplist.KIND and stoplist.barred(candidate, actor):
+            raise four_eyes.ApprovalError(403, "self_approval_refused")
         row = await four_eyes.claim(session, approval_id, APPROVED, actor, body.note)
         payload = dict(row.payload)
         if row.kind == "lift_flag":
@@ -74,6 +77,9 @@ async def approve(
                 ),
                 actor,
             )
+        elif row.kind == stoplist.KIND:
+            await stoplist.activate(session, row, actor)
+            await session.commit()
         else:
             service = returns.test_client(request, session)
             await service.review(
