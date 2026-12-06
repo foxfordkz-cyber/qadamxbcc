@@ -50,6 +50,7 @@
 - [x] **T32: "Someone asked me to receive or forward money".** Three steps in the app and web wallet: check questions, one tap freezes only the chosen incoming sums (disputed-credit reserve) and opens a SOC case tagged `self_reported`, dated confirmation code; link to 505.
 - [x] **T33: Share to check.** Android share target for text and images; shared WhatsApp/Telegram text or a screenshot (read on the device) opens the message check with the verdict and marked phrases.
 - [x] **Site release at build 26.** The build 26 APK the site already served is now in `frontend/public/downloads/` with matching `current.json` and `team.json`, so the release guard lets the site deploy.
+- [x] **Wallet installer per server.** A wallet service stages the APK pinned to its own API (`downloads/wallet-<host>.json`) when the site promotes a build for another server, so `saq-bol-mobile` and the Railway wallet build again after the site moved to build 26.
 - [ ] **T33 on the Honor.** Record the WhatsApp and Telegram share sheet on the phone (`docs/screenshots/final/README.md`).
 - [x] **Render cold-start navigation.** Open the selected stand in the visitor's browser when the readiness route reports startup or a Render hibernation rate limit.
 - [ ] **Bank acceptance gates (external dependencies).** Customer/account authorization, authoritative device/deposit feeds, payment outbox adapter, real-data ML validation, SSO/MFA, immutable audit, HA/load testing and policy approval. See `docs/PILOT.md`; these require bank systems and sign-off, not synthetic demo credentials.
