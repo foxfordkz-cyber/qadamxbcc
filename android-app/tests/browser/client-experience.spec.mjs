@@ -49,6 +49,39 @@ test("pause screen answers 'Why paused?' first and hides raw service wording", a
   await expect(why.getByRole("heading", { name: "Неге кідіріс?" })).toBeVisible();
 });
 
+test("held transfer opens its receipt with the decision, reasons and a scannable check QR (ru → kk)", async ({ page }) => {
+  const state = {};
+  await mock(page, state);
+  await signIn(page, "ru");
+  await page.locator('[data-detail="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"]').first().click();
+  await page.locator("[data-action=receipt]").click();
+  const paper = page.locator(".transfer-receipt");
+  await expect(page.getByRole("heading", { name: "Квитанция", level: 1 })).toBeVisible();
+  await expect(paper).toContainText("Пауза для проверки");
+  await expect(paper).toContainText("На паузе, деньги на счёте");
+  await expect(paper).toContainText("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+  await expect(page.locator(".receipt-reasons")).toContainText("Перевод во время звонка");
+  await expect(page.locator(".record-code")).toHaveText("7F3A 91C2 0B4E");
+  const qr = page.locator(".qr-box svg.qr");
+  await expect(qr).toBeVisible();
+  await expect(qr).toHaveAttribute("aria-label", "QR-код проверки квитанции");
+  const box = await qr.boundingBox();
+  expect(box.width).toBeGreaterThanOrEqual(160);
+  await expect(page.locator("a.receipt-link")).toHaveAttribute("href", "https://wallet.test/r/Rc7Qm2Vx9LpT4sKd8NbWfA.7f3a91c20b4e");
+  expect(state.calls.some((c) => c.path === "wallet/transfers/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa/receipt")).toBe(true);
+  expect(await tooSmall(page)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.locator("[data-action=language]:visible").first().click();
+  await expect(page.getByRole("heading", { name: "Түбіртек", level: 1 })).toBeVisible();
+  await expect(paper).toContainText("Тексеруге арналған кідіріс");
+  await expect(page.locator(".receipt-reasons")).toContainText("Қоңырау кезіндегі аударым");
+  await expect(qr).toHaveAttribute("aria-label", "Түбіртекті тексеру QR-коды");
+  expect(await tooSmall(page)).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.locator("[data-action=refresh-detail]").last().click();
+  await expect(page.locator(".why-paused")).toBeVisible();
+});
+
 test("someone asked me to receive money: questions, one-tap freeze of chosen credits, dated code", async ({ page }) => {
   const state = { calls: [] };
   await mock(page, state);
