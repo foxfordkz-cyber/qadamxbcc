@@ -285,6 +285,9 @@ def create_mobile_app(
     install_cash_window(app)
     install_brand_inventory(app)
     install_dispute_accounts(app)
+    from app.mobile_gateway.mule_report import install_mule_report
+
+    install_mule_report(app)
     install_staff(app, cfg)
     install_technical_metrics(app)
     install_accounts(app, integrations_enabled=core.state.integration_settings.enabled)

@@ -112,6 +112,7 @@
                 "impersonation",
                 "safe_account",
                 "remote_access",
+                "money_mule",
                 "other",
                 "duress"
               ],
@@ -158,7 +159,8 @@
                 "owner_demo",
                 "trusted_contact",
                 "guardian_timeout",
-                "guardian_signal"
+                "guardian_signal",
+                "self_reported"
               ],
               "title": "Source",
               "type": "string"
@@ -242,6 +244,7 @@
                 "impersonation",
                 "safe_account",
                 "remote_access",
+                "money_mule",
                 "other",
                 "duress"
               ],
@@ -1097,6 +1100,7 @@
                 "impersonation",
                 "safe_account",
                 "remote_access",
+                "money_mule",
                 "other",
                 "duress"
               ],
@@ -1133,7 +1137,8 @@
                 "owner_demo",
                 "trusted_contact",
                 "guardian_timeout",
-                "guardian_signal"
+                "guardian_signal",
+                "self_reported"
               ],
               "title": "Source",
               "type": "string"
@@ -1180,6 +1185,7 @@
                 "impersonation",
                 "safe_account",
                 "remote_access",
+                "money_mule",
                 "other",
                 "duress"
               ],

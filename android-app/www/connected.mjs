@@ -10,6 +10,7 @@ import { canUseTransferKey, verifyWithDevice } from "./transfer-key.mjs";
 import { brandReports } from "./brand-reports.mjs";
 import { participantStatements } from "./participant-statements.mjs";
 import { disputeView } from "./dispute.mjs";
+import { emptyMule, muleView, requestBody as muleBody } from "./mule.mjs";
 import { walletUI, icon, cardThumbnail, formatTenge as amount } from "./wallet.mjs";
 import { serviceDesk } from "./service-desk.mjs";
 import { familyView, checkView, packetContent, secondConfirmationView, secondSettingsView } from "./guardian.mjs";
@@ -17,6 +18,7 @@ import { packetView } from "./packet.mjs";
 import { pauseReasons, pauseWhy } from "./pause-why.mjs";
 import { canConfirmPayee, checkPayee, manualPhoneField, needsCallAnswer, payeeDetailFields, payeeVerdict, phoneNumber, submissionContext } from "./payee-check.mjs";
 import { readScreenshot } from "./screenshot.mjs";
+import { takeShared, onShared, markPhrases } from "./share-inbox.mjs";
 import * as identity from "./identity.mjs";
 import { PUBLIC_DEMO, openExternal, installedBuild } from "./native.mjs";
 const product = document.documentElement.hasAttribute("data-product");
@@ -30,7 +32,9 @@ let participantView = null, interviewHref = "";
 let dispute = null, certificate = null, certificateCheck = null, disputeQueue = null;
 let ownerScope = "", account = null, reportDraft = null, invitation = null, caseEvents = [];
 const defaultLedger=()=>({q:"",status:"",direction:"",day:"",through:"",days:""});
-let ledgerFilter=defaultLedger(),summary=null,circle=null,reportHistory=[],requests=[],caseEvidence=null;
+let mule=emptyMule();
+let sharedItem=null, sharedScan=null;
+let ledgerFilter=defaultLedger(),summary=null,circle=null,reportHistory=[],requests=[],caseEvidence=null,selfReport=null;
 let callbackView=null, queueSnapshot=null, callbackAttempt=null;
 let awaitingReplyCount=0, nextCallbackCheck=0;
 let homeNotices=[], homeInboxUnavailable=false, nextHomeInboxRead=0;
@@ -127,11 +131,12 @@ async function loadOwner(g, subject) {
   }
   await open("home");
   if(target && g.role!=="platform_admin")await open(...target);
+  if(sharedItem && g.role==="client")await deliverShared();
 }
 function clearVisible() {
   viewRevision++;pollBackoff=new PollBackoff();pollFailure="";projector=false;loginName="";
   if(webWallet)history.replaceState({wallet:true},"",location.pathname);
-  scanText=""; privateMatches=null; signalChoices=[]; attachedTo=null; reportChoice=false; drafts=readDrafts(null);
+  mule=emptyMule(); scanText=""; privateMatches=null; signalChoices=[]; attachedTo=null; reportChoice=false; drafts=readDrafts(null);
   workspaceRead=null; lastRead=null;
   deviceReceipt = partnerSignal = graphAnchor = null;
   participantView = null; interviewHref = "";
@@ -234,12 +239,12 @@ document.addEventListener("change", async event => {
 const errText = (code) =>
   ({
     0: T(
-      "Сервер не ответил. Результат отправки неизвестен: проверь историю, не отправляй перевод повторно.",
-      "Сервер жауап бермеді. Нәтиже белгісіз: тарихты тексер, аударымды қайта жіберме.",
+      "Сервер не ответил. Результат неизвестен: проверьте историю и не отправляйте перевод повторно.",
+      "Сервер жауап бермеді. Нәтиже белгісіз: тарихты тексеріңіз, аударымды қайта жібермеңіз.",
     ),
     401: T(
-      "Сессия истекла. Войди снова.",
-      "Сессия аяқталды. Қайта кір.",
+      "Сессия истекла. Войдите снова.",
+      "Сессия аяқталды. Қайта кіріңіз.",
     ),
     426: T("Версия приложения несовместима с сервером. Скачайте обновление с сайта Saq Bol.","Қолданба нұсқасы сервермен үйлеспейді. Жаңартуды Saq Bol сайтынан жүктеңіз."),
     403: T(
@@ -251,12 +256,12 @@ const errText = (code) =>
       "Жазба табылмады немесе осы пайдаланушыға қолжетімсіз.",
     ),
     409: T(
-      "Состояние уже изменилось. Обнови данные перед следующим действием.",
-      "Күй өзгерген. Келесі әрекетке дейін деректерді жаңарт.",
+      "Данные уже изменились. Обновите экран и повторите.",
+      "Деректер өзгерген. Экранды жаңартып, қайталаңыз.",
     ),
     422: T(
-      "Проверь поля. Не вводи настоящие банковские данные или секреты.",
-      "Өрістерді тексер. Нақты банк деректері мен құпияларды енгізбе.",
+      "Проверьте поля. Не вводите настоящие банковские данные и коды.",
+      "Өрістерді тексеріңіз. Нақты банк деректері мен кодтарды енгізбеңіз.",
     ),
     428: T(
       "Ключ не подтвердил перевод. Проверьте сумму и получателя и повторите в браузере, где подключили ключ.",
@@ -275,14 +280,14 @@ let failureState = null;
 function failureText({status,login,offline,mutation,report,code}) {
   if (code === "disputed_amount_reserved") return T("Эта сумма затрагивает спорное зачисление. Проверьте доступный остаток.",
     "Бұл сома даулы түсімді қамтиды. Қолжетімді қалдықты тексеріңіз.");
-  return offline ? T("Нет интернета. Подключись и попробуй снова.", "Интернет жоқ. Қосылып, қайта көр.")
+  return offline ? T("Нет интернета. Подключитесь и повторите.", "Интернет жоқ. Қосылып, қайталаңыз.")
       : login && status === 401 ? (juryWallet
         ? T("Неверный логин или пароль. Сверьте данные своей роли в комнате жюри.", "Логин немесе құпиясөз қате. Қазылар бөлмесінен өз рөліңіздің деректерін тексеріңіз.")
         : T("Неверный логин или пароль. Здесь нужен пароль команды. Для данных жюри откройте вход для жюри.", "Логин немесе құпиясөз қате. Мұнда команданың құпиясөзі қажет. Қазыларға берілген құпиясөзбен қазылар бөлмесіне кіріңіз."))
       : report && status === 429 ? T("Обращение не отправлено. Попробуйте позже. За 24 часа можно отправить до пяти обращений.", "Өтініш жіберілмеді. Кейінірек қайталап көріңіз. 24 сағат ішінде бес өтінішке дейін жіберуге болады.")
       : status === 499 ? T("Вход отменён. Можно выбрать другой способ.", "Кіру тоқтатылды. Басқа тәсілді таңда.")
       : login && (status === 0 || status >= 500) ? T("Сервис входа пока недоступен. Попробуйте ещё раз чуть позже.", "Кіру қызметі әзірге қолжетімсіз. Сәл кейінірек қайталап көріңіз.")
-      : status === 0 && !mutation ? T("Сервис не ответил. Попробуй обновить данные.", "Қызмет жауап бермеді. Деректерді жаңартып көр.")
+      : status === 0 && !mutation ? T("Сервис не ответил. Обновите экран.", "Қызмет жауап бермеді. Экранды жаңартыңыз.")
       : errText(status);
 }
 async function perform(task) {
@@ -379,6 +384,7 @@ async function open(next, id, remember=true) {
     history.pushState({wallet:true,page:next,id:id||null,scope:ownerScope,depth:(history.state?.depth||0)+1}, "", url);
   }
   const samePage=page===next;
+  if(next==="mule" && !samePage)mule=emptyMule();
   workspaceRead=null;
   receiptPacket=null;
   participantView = null; interviewHref = "";
@@ -386,7 +392,7 @@ async function open(next, id, remember=true) {
   lastRead={page:next,id};
   if (next==="confirmCancel") evaluation = null;
   page = next;
-  privateMatches=null; attachedTo=null;
+  privateMatches=null; attachedTo=null; sharedScan=null;
   if (!["reports","reportDetail"].includes(next)) signalChoices=[];
   if(!samePage || !["home","cases","staff"].includes(next))data=null;
   if(next==="home" && !samePage)summary=null;
@@ -411,6 +417,11 @@ async function open(next, id, remember=true) {
   }
   await perform(async () => {
     if (next==="cash") data=await gateway.request("/wallet/cash");
+    else if (next==="mule") {
+      const [incoming,mine]=await Promise.all([gateway.request("/wallet/mule-report/incoming"),
+        gateway.request("/wallet/mule-report").catch(e=>{if(e.status===401)throw e;return {items:[]};})]);
+      data={incoming:incoming.items||[],mine:mine.items||[]};
+    }
     else if (next==="brandReports") data=await gateway.request("/wallet/brand-reports");
     else if (next==="home" && gateway.role==="platform_admin") data=await gateway.request("/admin/metrics");
     else if (next==="staff") data=await gateway.request("/admin/staff");
@@ -515,7 +526,7 @@ async function open(next, id, remember=true) {
         `integrations/guardian/soc/cases?limit=20${casePageCursor ? `&cursor=${encodeURIComponent(casePageCursor)}` : ""}`,
       );
     else if (next === "case") {
-      caseEvidence=null;caseEvents=[];caseTransaction=null;caseNetwork=null;
+      caseEvidence=null;caseEvents=[];caseTransaction=null;caseNetwork=null;selfReport=null;
       const g=gateway, rev=viewRevision;
       const current=()=>gateway===g && g.role==="admin" && viewRevision===rev && page==="case" && lastRead?.id===id;
       const record=await g.api(`integrations/guardian/soc/cases/${id}`);
@@ -523,10 +534,12 @@ async function open(next, id, remember=true) {
       data=record;
       render();
       const path="integrations/guardian/soc/cases/"+id;
-      const [historyRows,evidence,callback]=await Promise.all([
+      const [historyRows,evidence,callback,own]=await Promise.all([
         g.api(path+"/history"), product ? g.api(path+"/evidence") : null,
-        product && ["owner_demo","guardian_timeout","guardian_signal"].includes(record.source) ? readCallback(g,"/cases/"+id+"/callback") : null
+        product && ["owner_demo","guardian_timeout","guardian_signal","self_reported"].includes(record.source) ? readCallback(g,"/cases/"+id+"/callback") : null,
+        record.source==="self_reported" ? g.request("/self-reports/"+id).catch(e=>{if(e.status===401)throw e;return null;}) : null
       ]);
+      selfReport=own;
       if(!current() || (evidence?.case_id && evidence.case_id!==id))return;
       caseEvents=historyRows.items;
       if(product){
@@ -722,7 +735,7 @@ function pressAmountKey(key) {
 }
 function transferView() {
   if (pending)
-    return `${title(T("Сначала проверь предыдущий запрос", "Алдыңғы сұрауды тексер"))}${button("recover", T("Проверить статус", "Күйін тексеру"))}${button("abandon", T("Безопасно закрыть запрос", "Сұрауды қауіпсіз жабу"), "secondary")}`;
+    return `${title(T("Сначала проверьте предыдущий запрос", "Алдымен алдыңғы сұрауды тексеріңіз"))}${button("recover", T("Проверить статус", "Күйін тексеру"))}${button("abandon", T("Безопасно закрыть запрос", "Сұрауды қауіпсіз жабу"), "secondary")}`;
   const hidden = balanceHidden();
   if (product && !presetMode) {
     const chosen = account?.recipients?.find(r => !draft?.payee?.manual && r.phone === draft?.recipient_phone);
@@ -730,7 +743,7 @@ function transferView() {
     // Keys are input buttons so the form keeps a single submit button.
     const keys = ["1","2","3","4","5","6","7","8","9",",","0","⌫"].map(k => `<input type="button" data-key="${k === "," ? "." : k === "⌫" ? "back" : k}" value="${k}" aria-label="${k === "⌫" ? T("Стереть","Өшіру") : k === "," ? T("Запятая","Үтір") : k}">`).join("");
     return title(T("Новый перевод","Жаңа аударым")) + transferSteps() + `<form id="transfer-form" class="form-stack transfer-sheet">
-    <div class="recipient-card"><i class="person" aria-hidden="true">${E(letters)}</i><label>${T("Получатель","Алушы")}<select required name="recipient_phone"><option value="">${T("Выбери получателя","Алушыны таңда")}</option>
+    <div class="recipient-card"><i class="person" aria-hidden="true">${E(letters)}</i><label>${T("Получатель","Алушы")}<select required name="recipient_phone"><option value="">${T("Выберите получателя","Алушыны таңдаңыз")}</option>
     ${(account?.recipients ?? []).map(r => `<option value="${E(r.phone)}" ${!draft?.payee?.manual && draft?.recipient_phone === r.phone ? "selected" : ""}>${E(r.name)}</option>`).join("")}
     <option value="manual" ${draft?.payee?.manual ? "selected" : ""}>${T("Ввести номер телефона", "Телефон нөмірін енгізу")}</option></select></label></div>
     ${manualPhoneField(draft,T,E)}
@@ -835,13 +848,13 @@ const questions = [
   ],
   [
     "initiated_by_customer",
-    "Ты самостоятельно решил сделать перевод?",
-    "Аударымды өзің жасауды шештің бе?",
+    "Вы сами решили сделать этот перевод?",
+    "Бұл аударымды өзіңіз жасауды шештіңіз бе?",
   ],
   [
     "knows_recipient_personally",
-    "Ты лично знаешь получателя?",
-    "Алушыны жеке танисың ба?",
+    "Вы лично знаете получателя?",
+    "Алушыны жеке танисыз ба?",
   ],
 ];
 function savedAnswers(tx) {
@@ -878,7 +891,7 @@ function questionnaireView() {
   }
   return `${title(T("Проверка во время паузы", "Үзіліс кезіндегі тексеру"))}<div class="progress">${questions.map((_, i) => `<span class="${i <= step ? "filled" : ""}"></span>`).join("")}</div><span class="eyebrow">${step + 1} / 5</span><div class="question-card"><h2>${T(questions[step][1], questions[step][2])}</h2></div><div class="answer-grid">${button("answer-yes", T("Да", "Иә"))}${button("answer-no", T("Нет", "Жоқ"), "secondary")}</div>`;
 }
-function coolingReceipt(tx, admin) {
+function coolingReceipt(tx, admin, explain = true) {
   const saved = savedAnswers(tx);
   const family = familyCheck(tx);
   const canConfirm = readyToConfirm(tx) && (!family || family.state === "confirmed");
@@ -891,7 +904,7 @@ function coolingReceipt(tx, admin) {
     ${product && !admin && data?.transaction_id===tx.transaction_id && data?.review_report_id ? `<button class="secondary" data-object="report" data-object-id="${E(data.review_report_id)}">${T("Открыть дело и переписку","Іс пен хат алмасуды ашу")}</button>` : product && !admin ? button("request-review",T("Это мой перевод · запросить проверку","Бұл менің аударымым · тексеруді сұрау"),"secondary") : ""}
     ${family?.state==="expired" ? "<p>"+T("Контакт не ответил вовремя. Деньги на счёте. Откройте обращение, чтобы увидеть ответ сотрудника.", "Сенімді адам уақытында жауап бермеді. Ақша шотта. Қызметкердің жауабын көру үшін өтінішті ашыңыз.")+"</p>" : ""}
     <div class="pause-next"><p class="pause-calm">${T("Не спешите. Мошенники всегда торопят", "Асықпаңыз. Алаяқтар әрқашан асықтырады")}</p><p>${T("По истечении таймера деньги останутся на счёте. Для перевода потребуется ваше подтверждение.", "Таймер аяқталғанда ақша шотта қалады. Аудару үшін сіздің растауыңыз қажет.")}</p>
-    ${admin ? "" : pauseWhy(tx, T, E, lang)}
+    ${admin || !explain ? "" : pauseWhy(tx, T, E, lang)}
     ${saved && !admin ? `<details><summary>${T("Сохранённые ответы", "Сақталған жауаптар")}</summary>${questions.map(([key, ru, kk]) => `<p>${T(ru,kk)} <strong>${saved[key] ? T("Да","Иә") : T("Нет","Жоқ")}</strong></p>`).join("")}</details>` : ""}
     ${coSign}${admin ? "" : `<div class="inline-actions">${button("questionnaire",reviewLabel)}${button("cancel-confirm",T("Отменить перевод","Аударымды тоқтату"),"secondary")}</div>`}</div></section>`;
 }
@@ -939,18 +952,24 @@ function detailView() {
     contributors = tx.ml_contributors ?? [];
   if(product && !admin) {
     const held=tx.status==="cooling_off";
-    const hold=held?coolingReceipt(tx, admin):"";
+    const hold=held?coolingReceipt(tx, admin, false):"";
     const contact=held?'<section class="paper"><h2>'+T("Доверенный контакт в Telegram","Telegram-дағы сенімді адам")+'</h2><p>'+(!data||data.transaction_id!==tx.transaction_id?T("Обновите статус для проверки доставки.","Жеткізу күйін жаңартыңыз."):data.contact_state?E(label(data.contact_state)):T("Уведомление для этой операции пока не зарегистрировано.","Бұл операцияның хабарламасы әлі тіркелмеген."))+'</p>'+button("notifications",T("История уведомлений","Хабарлама тарихы"),"secondary")+'</section>':"";
     const serviceState = receiptPacket?.unavailable ? T("Не удалось загрузить сведения об обращении.","Өтініш дерегін жүктеу мүмкін болмады.")
       : !receiptPacket ? T("Запрашиваем сведения об обращении…","Өтініш дерегі жүктелуде…")
-      : !Array.isArray(receiptPacket.reports) ? T("Стенд не передал статус обращения.","Стенд өтініш күйін жібермеді.")
-      : receiptPacket.reports.length ? receiptPacket.reports.map(r=>r.id+" · "+label(r.state)).join(", ")
-      : T("Связанных обращений нет.","Байланысты өтініш жоқ.");
-    const service = '<section class="paper"><h2>'+T("Обращение в SOC","SOC-қа өтініш")+'</h2><p>'+E(serviceState)+'</p></section>';
+      : !Array.isArray(receiptPacket.reports) ? T("Статус пока не получен. Обновите позже.","Күйі әлі алынған жоқ. Кейінірек жаңартыңыз.")
+      : receiptPacket.reports.length ? receiptPacket.reports.map(r=>label(r.state)+" · №"+String(r.id).slice(0,8).toUpperCase()).join(", ")
+      : T("Обращений по этому переводу нет.","Бұл аударым бойынша өтініш жоқ.");
+    const service = '<section class="paper"><h2>'+T("Проверка в банке","Банктегі тексеру")+'</h2><p>'+E(serviceState)+'</p></section>';
     return '<section class="detail-hero">'+title(status(tx.status),tx[lang==="ru"?"headline_ru":"headline_kk"])+
-      `<section class="paper receipt"><div class="receipt-status">${wallet.badge(tx.status)}</div><div class="amount">${amount(tx.amount)}</div><p class="receipt-to">${E(tx.recipient?.display_name)}</p><dl class="receipt-party"><dt>${T("Создан","Жасалған уақыты")}</dt><dd>${E(when(tx.created_at))}</dd><dt>${T("Получатель", "Алушы")}</dt><dd><strong>${E(tx.recipient?.display_name)}</strong><span>${E(tx.recipient?.iban_masked)}</span></dd></dl><p class="funds-outcome"><strong>${T("Состояние денег","Қаражат күйі")}</strong><br>${E(moneyOutcome(tx.status))}</p></section></section>`+hold+
-      (reasons.length?(["cancelled","blocked"].includes(tx.status)?pauseWhy(tx,T,E,lang,true):'<section class="paper why-list"><h2>'+(held?T("Почему сработала защита","Қорғаныс неге іске қосылды"):T("Что учла проверка","Тексеруде ескерілген белгілер"))+'</h2>'+reasons.map(r=>'<div class="why"><i class="art art-'+reasonArt(r)+'" aria-hidden="true"></i><span>'+E(r[lang==="ru"?"reason_ru":"reason_kk"])+'</span><b class="tick" aria-hidden="true"></b></div>').join("")+'</section>'):"")+contact+service+
-      '<p class="break-id">'+E(tx.transaction_id)+'</p>'+button("refresh-detail",T("Обновить статус","Күйін жаңарту"),"secondary")+
+      `<section class="paper receipt"><div class="receipt-status">${wallet.badge(tx.status)}</div><div class="amount">${amount(tx.amount)}</div><p class="receipt-to">${E(tx.recipient?.display_name)}</p><dl class="receipt-party"><dt>${T("Создан","Жасалған уақыты")}</dt><dd>${E(when(tx.created_at))}</dd><dt>${T("Получатель", "Алушы")}</dt><dd><strong>${E(tx.recipient?.display_name)}</strong><span>${E(tx.recipient?.iban_masked)}</span></dd></dl><p class="funds-outcome"><strong>${T("Состояние денег","Қаражат күйі")}</strong><br>${E(moneyOutcome(tx.status))}</p></section></section>`+
+      (held?'<section class="paper why-list why-paused"><h2>'+T("Почему пауза?","Неге кідіріс?")+'</h2>'+
+         '<p class="why-lead">'+T("Мы остановили перевод, чтобы вы спокойно всё проверили. Деньги на вашем счёте.","Бәрін асықпай тексеруіңіз үшін аударымды тоқтаттық. Ақша шотыңызда.")+'</p>'+
+         reasons.map(r=>'<div class="why"><i class="art art-'+reasonArt(r)+'" aria-hidden="true"></i><span>'+E(r[lang==="ru"?"reason_ru":"reason_kk"])+'</span><b class="tick" aria-hidden="true"></b></div>').join("")+
+         pauseWhy(tx,T,E,lang,false,T("Оценка и сравнение","Баға және салыстыру"))+
+         '<p class="why-tip">'+T("Банк никогда не просит переводить деньги на «безопасный счёт» и не спрашивает коды.","Банк ешқашан ақшаны «қауіпсіз шотқа» аударуды сұрамайды және кодтарды сұрамайды.")+'</p></section>'
+       :reasons.length?(["cancelled","blocked"].includes(tx.status)?pauseWhy(tx,T,E,lang,true):'<section class="paper why-list"><h2>'+T("Что учла проверка","Тексеруде ескерілген белгілер")+'</h2>'+reasons.map(r=>'<div class="why"><i class="art art-'+reasonArt(r)+'" aria-hidden="true"></i><span>'+E(r[lang==="ru"?"reason_ru":"reason_kk"])+'</span><b class="tick" aria-hidden="true"></b></div>').join("")+'</section>'):"")+hold+
+      contact+service+
+      '<p class="op-number"><span>'+T("Номер операции","Операция нөмірі")+'</span><span class="break-id">'+E(tx.transaction_id)+'</span></p>'+button("refresh-detail",T("Обновить статус","Күйін жаңарту"),"secondary")+
       (held?'<p class="screen-foot">'+T("Деньги ещё не отправлены · Учебный режим","Ақша әлі жіберілген жоқ · Оқу режимі")+'</p>':"");
   }
   return `${title(status(tx.status), tx[lang === "ru" ? "headline_ru" : "headline_kk"])}<section class="paper"><div class="amount">${amount(tx.amount)}</div><p>${E(tx.recipient?.display_name)} · ${E(tx.recipient?.iban_masked)}</p><div class="risk-meter"><progress max="100" value="${Number(tx.risk_score)}" aria-label="${T("Оценка риска", "Тәуекел бағасы")}"></progress></div><div class="analysis-grid"><dl><dt>${T("Риск", "Тәуекел")}</dt><dd>${Number(tx.risk_score)} / 100</dd></dl><dl><dt>ML</dt><dd>${tx.ml_score == null ? "—" : Number(tx.ml_score).toFixed(1)} / 100</dd></dl></div><p class="fine">${T("Это оценки модели, не вероятность доказанного мошенничества.", "Бұл модель бағасы, дәлелденген алаяқтық ықтималдығы емес.")}</p></section>${tx.status === "cooling_off" ? coolingReceipt(tx, admin) : ""}<section class="paper"><h2>${T("Почему такое решение", "Шешім себептері")}</h2>${reasons.length ? reasons.map((r) => `<div class="reason"><h3>${E(r[lang === "ru" ? "reason_ru" : "reason_kk"])}</h3><p>${E(r.layer)} · ${E(r.code)} · ${Number(r.score_delta) >= 0 ? "+" : ""}${Number(r.score_delta)}</p></div>`).join("") : `<p>${T("Дополнительные правила не сработали.", "Қосымша ережелер іске қосылған жоқ.")}</p>`}</section><section class="paper"><h2>${T("Как объясняет модель", "Модель түсіндірмесі")}</h2><p class="fine">${E(tx.ml_model_version)} · ${E(tx.ml_explanation_method)}</p>${contributors
@@ -1029,6 +1048,7 @@ function safetyView() {
       ["family", "family", T("Семейный щит","Отбасы қорғанысы"), T("Поддержка близких в один шаг","Жақындардың қолдауы бір қадамда")],
       ["contacts", "plane", "Telegram", T("Круг доверия","Сенім шеңбері") + (circle ? " · " + verified + " / " + (account?.contact_limit ?? "—") : "")],
       ["report", "warning", T("Сообщить об обмане","Алаяқтықты хабарлау"), T("Расскажите, что произошло","Не болғанын айтыңыз")],
+      ["mule", "coins", T("Просят принять деньги?","Ақша қабылдауды сұрай ма?"), T("Заморозить и сообщить","Тоқтатып, хабарлау")],
     ];
     const service = [
       ["callbacks", "phone", T("Связь с сотрудником","Қызметкермен байланыс"), T("Приглашения по вашим делам","Істеріңіз бойынша шақырулар")],
@@ -1055,7 +1075,13 @@ function safetyView() {
 }
 function scanView() {
   const review = scanResult?.alternate?.language === lang ? scanResult.alternate : scanResult;
-  return `${title(T("Проверка сообщения","Хабарламаны тексеру"), T("Вставьте учебное сообщение или выберите скриншот. Уберите коды и реквизиты.", "Оқу хабарламасын енгізіңіз немесе скриншотты таңдаңыз. Кодтар мен деректемелерді алып тастаңыз."))}<section class="paper"><form id="scan-form" class="form-stack"><label>${T("Текст сообщения", "Хабарлама мәтіні")}<textarea name="text" minlength="1" maxlength="2000" required autocomplete="off">${E(scanText)}</textarea></label><button class="primary" type="submit">${T("Проверить", "Тексеру")} →</button></form></section>${button("clear-scan",T("Очистить текст","Мәтінді тазарту"),"text-button")}${review ? `<section class="paper"><h2>${T("Результат", "Нәтиже")}</h2><p>${E(review.guidance)}</p>${(review.signals ?? []).map((s) => `<div class="reason"><p>${E(s.explanation)}</p></div>`).join("")}<p class="fine">${E(review.limitation)}</p></section>` : ""}`;
+  const verdict = scanResult?.status==="signals_detected" ? ["danger",T("Похоже на мошенничество","Алаяқтыққа ұқсайды")]
+    : scanResult?.status==="no_known_signals" ? ["ok",T("Явных признаков обмана нет","Алаяқтықтың анық белгісі жоқ")]
+    : scanResult?.status==="insufficient_context" ? ["",T("Мало текста для вывода","Қорытынды үшін мәтін аз")] : null;
+  const marked = sharedScan && privateMatches?.length && sharedScan.text===scanText
+    ? '<p class="marked-text" aria-label="'+T("Текст с отмеченными фразами","Белгіленген сөздері бар мәтін")+'">'+markPhrases(scanText,privateMatches.map(m=>m.phrase)).map(p=>p.marked?"<mark>"+E(p.text)+"</mark>":E(p.text)).join("")+"</p>" : "";
+  const note = sharedScan ? '<p class="shared-note" role="status" id="share-status">'+E(sharedScan.status||T("Сообщение получено через «Поделиться». Проверяем…","Хабарлама «Бөлісу» арқылы алынды. Тексерілуде…"))+'</p>' : "";
+  return `${title(T("Проверка сообщения","Хабарламаны тексеру"), T("Вставьте сообщение или выберите скриншот. Можно поделиться им из WhatsApp или Telegram.", "Хабарламаны енгізіңіз не скриншотты таңдаңыз. Оны WhatsApp не Telegram-нан бөлісуге болады."))}${note}${review||marked ? `<section class="paper scan-verdict ${verdict?.[0]||""}">${verdict?'<h3 class="verdict-title">'+E(verdict[1])+'</h3>':""}${marked}</section>`:""}<section class="paper"><form id="scan-form" class="form-stack"><label>${T("Текст сообщения", "Хабарлама мәтіні")}<textarea name="text" minlength="1" maxlength="2000" required autocomplete="off">${E(scanText)}</textarea></label><button class="primary" type="submit">${T("Проверить", "Тексеру")} →</button></form></section>${button("clear-scan",T("Очистить текст","Мәтінді тазарту"),"text-button")}${review ? `<section class="paper"><h2>${T("Результат", "Нәтиже")}</h2><p>${E(review.guidance)}</p>${(review.signals ?? []).map((s) => `<div class="reason"><p>${E(s.explanation)}</p></div>`).join("")}<p class="fine">${E(review.limitation)}</p></section>` : ""}`;
 }
 function privateFragments() {
   if (privateMatches === null) return "";
@@ -1108,7 +1134,7 @@ const labels = {
   SUSPICION_REPORTED:["Сообщено о подозрении","Күдік туралы хабарланды"],DELIVERY_FAILED:["Ошибка доставки","Жеткізу қатесі"],
   NOTIFICATION_EXPIRED:["Срок истёк","Мерзімі өтті"],SUBMITTED:["Передано на рассмотрение","Қарауға берілді"],
   DEMO_ACKNOWLEDGED:["Отмечено оператором","Оператор белгіледі"],impersonation:["Выдача себя за другого","Басқа адам болып танысу"],
-  safe_account:["Безопасный счёт","Қауіпсіз шот"],remote_access:["Удалённый доступ","Қашықтан кіру"],other:["Другое","Басқа"]
+  safe_account:["Безопасный счёт","Қауіпсіз шот"],remote_access:["Удалённый доступ","Қашықтан кіру"],money_mule:["Просили принять или переслать деньги","Ақша қабылдауды не аударуды сұрады"],duress:["Перевод под давлением (тревожный PIN)","Қысыммен аударым (дабыл PIN)"],self_reported:["Клиент сообщил сам","Клиент өзі хабарлады"],other:["Другое","Басқа"]
 };
 const label = key => labels[key] ? T(...labels[key]) : T("Статус уточняется","Күйі нақтылануда");
 const inboxActions = {
@@ -1324,6 +1350,7 @@ function callLogView() {
 }
 
 const screens = {
+  mule:()=>muleView(mule,data,{T,E,amount,when,button}),
   cash:()=>cashWindow(data,{T,E,amount,when,button}),
   brandReports:()=>brandReports(data,T,E),
   staff:()=>desk.staff(data),
@@ -1449,13 +1476,13 @@ let socCasesAt="";
       if(!data)return "";
       const open=!["RESOLVED","CLOSED"].includes(data.state);
       const actions=(open?`<form id="case-note" class="form-stack"><label>${T("Заметка аналитика","Талдаушы жазбасы")}<textarea name="note" required minlength="10" maxlength="500"></textarea></label><button>${T("Сохранить заметку","Жазбаны сақтау")}</button></form>`:"")+
-        (["owner_demo","guardian_timeout","guardian_signal"].includes(data.source) && ["IN_REVIEW","ESCALATED"].includes(data.state)?button("case-information",T("Спросить, что требовал звонящий","Қоңырау шалушының талабын сұрау"),"secondary"):"")+
+        (["owner_demo","guardian_timeout","guardian_signal","self_reported"].includes(data.source) && ["IN_REVIEW","ESCALATED"].includes(data.state)?button("case-information",T("Спросить, что требовал звонящий","Қоңырау шалушының талабын сұрау"),"secondary"):"")+
         (data.assignee!=="demo_analyst_a" && open?button("case-assign",T("Назначить на себя","Өзіме тағайындау"),"secondary"):"")+
         (caseEvidence?.transaction_id && !(caseTransaction && caseTransaction.transaction_id===caseEvidence.transaction_id)?'<button class="secondary" data-detail="'+E(caseEvidence.transaction_id)+'">'+T("Связанная операция","Байланысты операция")+'</button>':"");
       const linked=caseTransaction && caseTransaction.transaction_id===caseEvidence?.transaction_id;
       return soc.caseView({data,events:caseEvents.map(e=>({...e,outcome:desk.outcomeLabel(e.reason)})),
         tx:linked?caseTransaction:null,evidence:linked?caseEvidence:null,network:linked?caseNetwork:null,
-        actions,closeForm:desk.closeCase(data),callback:desk.officerCallback(data,callbackView)})+participantStatements(participantView,T,E,button,juryWallet,interviewHref);
+        actions,closeForm:desk.closeCase(data),callback:desk.officerCallback(data,callbackView),selfReport:selfReport?.case_id===data.id?selfReport:null})+participantStatements(participantView,T,E,button,juryWallet,interviewHref);
     },
   };
   for(const key of Object.keys(screens)){
@@ -1496,7 +1523,7 @@ function render() {
   if (gateway?.role === "platform_admin") nav.splice(0, nav.length,["home","",T("Нагрузка","Жүктеме")],["staff","",T("Доступ","Рұқсат")],["settings","",T("Профиль","Профиль")]);
   const navPage=nav.some(([key])=>key===page)?page:
     (gateway?.role==="admin"?({case:"cases",reports:"cases",reportDetail:"cases",gateway:"system"}[page]||"home"):
-    ({detail:"history",incoming:"history",callbacks:"safety",contacts:"safety",scan:"safety",call:"safety",family:"safety",guard:"safety",report:"safety",reports:"safety",reportDetail:"safety",invite:"safety",questionnaire:"history",confirmCancel:"history"}[page]||"home"));
+    ({detail:"history",incoming:"history",callbacks:"safety",contacts:"safety",scan:"safety",call:"safety",family:"safety",guard:"safety",report:"safety",reports:"safety",reportDetail:"safety",invite:"safety",questionnaire:"history",confirmCancel:"history",mule:"safety"}[page]||"home"));
   if(socMode()){
     const cs=summary?.case_states||{};
     const openCases=platformMode()?0:page==="cases"&&queueSnapshot?.by_state?["NEW","IN_REVIEW","NEEDS_INFORMATION","ESCALATED"].reduce((a,k)=>a+(queueSnapshot.by_state[k]||0),0):
@@ -1506,6 +1533,8 @@ function render() {
   } else
   root.innerHTML = `<div class="shell"><header class="topbar"><button class="back" data-action="back" aria-label="${T("Назад", "Артқа")}">←</button><div class="wordmark"><img src="mark.svg" alt=""><span>${product && page === "login" ? "Saq Bol × BCC" : "saq bol"}</span></div><span class="role-tag">${gateway?.role ? roleTitle() : "Android"}</span><button class="text-button" data-action="language">${lang === "ru" ? "ҚАЗ" : "РУС"}</button></header><div class="demo-strip ${gateway?.token ? "connected-strip" : ""}">${gateway?.token ? T("Учебный сервер · синтетические данные", "Оқу сервері · синтетикалық деректер") : T("Saq Bol × BCC · Клиент и SOC","Saq Bol × BCC · Клиент және SOC")}</div><main>${gateway?.ephemeralStore && page === "settings" ? `<p class="hint">${T("После перезапуска учебного сервера история и сеансы сбрасываются.", "Оқу сервері қайта іске қосылғанда тарих пен кіру сеанстары тазартылады.")}</p>` : ""}${product && page === "login" ? "" : feedbackView()}${(screens[page] ?? loginView)()}</main>${gateway?.token ? `<nav class="bottom-nav connected-nav" aria-label="${T("Навигация", "Навигация")}">${nav.map(([key, mark, label]) => `<button data-nav="${key}" aria-current="${(product?navPage:page) === key ? "page" : "false"}" ${loading ? "disabled" : ""}><b aria-hidden="true">${product ? icon(key==="socAnalytics"?"analytics":key==="history"&&gateway?.role==="client"?"transfer":key) : mark}</b><span>${label}</span></button>`).join("")}</nav>` : ""}</div>`;
   paintPauseRing();
+  if (page === "login" && sharedItem) root.querySelector("main")?.insertAdjacentHTML("afterbegin",
+    '<p class="shared-note" role="status">'+T("Войдите, и мы проверим сообщение, которым вы поделились.","Кіріңіз — бөліскен хабарламаңызды тексереміз.")+'</p>');
   if (product) {
     if(workspaceRead?.pending.size && ["home","staff","cases"].includes(page)) {
       const marker=document.createElement("p");
@@ -1569,7 +1598,7 @@ function render() {
         if (saved && c.state === "CONTACT_PENDING_CONSENT") {
           const el = root.querySelectorAll(".contact")[i];
           const active = Date.parse(saved.expires) > Date.now();
-          el.insertAdjacentHTML("beforeend", `<p>${active ? T("Действует до","Жарамды мерзімі") + " " + when(saved.expires) : T("Приглашение истекло. Отзови его и создай новое.","Шақыру мерзімі өтті. Оны қайтарып, жаңасын жаса.")}</p>`);
+          el.insertAdjacentHTML("beforeend", `<p>${active ? T("Действует до","Жарамды мерзімі") + " " + when(saved.expires) : T("Приглашение истекло. Отзовите его и создайте новое.","Шақыру мерзімі өтті. Оны қайтарып алып, жаңасын жасаңыз.")}</p>`);
           if(active && !account?.telegram_bot)el.insertAdjacentHTML("beforeend",'<button class="secondary" data-copy-invite="'+E(c.id)+'">'+T("Скопировать код для тестового адаптера","Тест адаптері үшін кодты көшіру")+'</button>');
           if (active && account?.telegram_bot) el.insertAdjacentHTML("beforeend", `<button class="secondary" data-share="${E(c.id)}">${T("Поделиться приглашением","Шақыруды бөлісу")}</button>`);
         }
@@ -1667,7 +1696,7 @@ function render() {
       `<section class="paper case-rail"><h2>${T("История дела","Іс тарихы")}</h2>${caseEvents.map(e => `<p>${E(e[lang === "ru" ? "description_ru" : "description_kk"])} · ${when(e.timestamp)} ${desk.outcomeLabel(e.reason)}</p>`).join("")}</section>` +
       (!["RESOLVED","CLOSED"].includes(data.state) ? `<form id="case-note" class="form-stack paper"><label>${T("Заметка аналитика","Талдаушы жазбасы")}<textarea name="note" required minlength="10" maxlength="500"></textarea></label><button>${T("Сохранить","Сақтау")}</button></form>` : "") +
       (caseEvidence?.transaction_id?'<button class="secondary" data-detail="'+E(caseEvidence.transaction_id)+'">'+T("Связанная операция","Байланысты операция")+'</button>':"") +
-      (["owner_demo","guardian_timeout","guardian_signal"].includes(data.source) && ["IN_REVIEW","ESCALATED"].includes(data.state)?button("case-information",T("Спросить, что требовал звонящий","Қоңырау шалушының талабын сұрау"),"secondary"):"") +
+      (["owner_demo","guardian_timeout","guardian_signal","self_reported"].includes(data.source) && ["IN_REVIEW","ESCALATED"].includes(data.state)?button("case-information",T("Спросить, что требовал звонящий","Қоңырау шалушының талабын сұрау"),"secondary"):"") +
       (data.assignee!=="demo_analyst_a" && !["RESOLVED","CLOSED"].includes(data.state) ? button("case-assign",T("Назначить на себя","Өзіме тағайындау"),"secondary") : "")+desk.officerCallback(data,callbackView));
     if (page === "detail" && gateway?.role === "client" && evaluation) {
       root.querySelector(".paper")?.insertAdjacentHTML("afterbegin", `<small>${accountLabel()}</small>`);
@@ -1832,6 +1861,22 @@ root.addEventListener("click", async (event) => {
     return;
   }
   const act = b.dataset.action;
+  if (act === "mule") { await open("mule"); window.scrollTo(0,0); return; }
+  if (act === "mule-back") { mule={...mule,step:1}; render(); window.scrollTo(0,0); return; }
+  if (act === "mule-freeze" && page==="mule" && mule.selected.length) {
+    mule.requestId ||= newRequestId();
+    await perform(async()=>{
+      const receipt=await gateway.request("/wallet/mule-report","POST",muleBody(mule),mule.requestId);
+      mule={...mule,step:3,receipt};
+    });
+    window.scrollTo(0,0);
+    return;
+  }
+  if (act === "mule-copy" && mule.receipt?.code) {
+    try { await navigator.clipboard.writeText(mule.receipt.code); b.textContent=T("Код скопирован","Код көшірілді"); }
+    catch { b.textContent=mule.receipt.code; }
+    return;
+  }
   if (act === "cash-open") { await open("cash"); return; }
   if (page === "cash" && ["cash-confirm","cash-cancel"].includes(act) && data?.id) {
     const action = act === "cash-confirm" ? "confirm" : "cancel";
@@ -1953,7 +1998,7 @@ root.addEventListener("click", async (event) => {
     signalChoices=privateMatches.map(item=>item.code);
     scanText=""; scanResult=null; error=""; render(); return;
   }
-  if (act === "clear-scan") { scanText=""; scanResult=null; privateMatches=null; signalChoices=[]; error=""; render(); return; }
+  if (act === "clear-scan") { scanText=""; scanResult=null; privateMatches=null; signalChoices=[]; sharedScan=null; error=""; render(); return; }
   if (act === "edit-transfer") { await back(); return; }
   if (act === "presets") { presetMode = true; render(); return; }
   if (
@@ -2304,6 +2349,7 @@ root.addEventListener("submit", async (event) => {
   if (loading) return;
   const form = event.target,
     fields = new FormData(form);
+  if (form.id === "mule-form") { mule={...mule,step:2}; render(); window.scrollTo(0,0); return; }
   if (form.id === "personal-login") {
     if(initializingAccount)return;
     loginName=String(fields.get("login")).trim();
@@ -2485,13 +2531,61 @@ async function restoreSession() {
   return identity.initialize(loadOwner, e => {
   restoreFailed=e.status!==401 && e.status!==403;
   error = e.status === 499 ? T("Вход отменён.","Кіру тоқтатылды.") : e.status === 401 ?
-    T("Войди заново, чтобы продолжить.","Жалғастыру үшін қайта кір.") : T("Сервис входа недоступен. Попробуй позже.","Кіру қызметі қолжетімсіз. Кейін қайтала.");
+    T("Войдите снова, чтобы продолжить.","Жалғастыру үшін қайта кіріңіз.") : T("Сервис входа недоступен. Попробуйте позже.","Кіру қызметі қолжетімсіз. Кейінірек қайталаңыз.");
   render();
 }).catch(() => { error = T("Защищённое хранилище недоступно.","Қорғалған қойма қолжетімсіз."); render(); }).finally(() => { initializingAccount=false;render(); });
 
 }
 if (product) void restoreSession();
+// Share target: text, links and screenshots shared to Saq Bol open the message check.
+async function deliverShared() {
+  const item = sharedItem;
+  if (!item || gateway?.role !== "client" || !gateway?.token) { if (item) render(); return; }
+  sharedItem = null;
+  await open("scan");
+  sharedScan = {status:"", text:""};
+  let text = "";
+  if (item.kind === "image") {
+    sharedScan.status = T("Читаем текст со скриншота на телефоне…","Скриншот мәтіні телефонда оқылуда…");
+    render();
+    try { text = await readScreenshot(item.file); }
+    catch { text = ""; }
+    if (!text) { sharedScan.status = T("Не удалось прочитать текст. Вставьте его вручную.","Мәтін оқылмады. Оны қолмен енгізіңіз."); render(); return; }
+  } else text = item.text;
+  scanText = text.slice(0, 2000);
+  sharedScan = {text:scanText, status:item.kind==="image"
+    ? T("Текст прочитан на телефоне. Скриншот никуда не отправлялся.","Мәтін телефонда оқылды. Скриншот ешқайда жіберілмеді.")
+    : T("Сообщение получено через «Поделиться».","Хабарлама «Бөлісу» арқылы алынды.")};
+  privateMatches = messageMatches(scanText);
+  signalChoices = privateMatches.map(item => item.code);
+  scanResult = null;
+  if (page !== "scan") return;
+  await perform(async () => {
+    scanResult = await api("integrations/guardian/scam-check", "POST", { text: scanText, language: lang });
+  });
+}
+function receiveShared(item) {
+  if (!item) return;
+  sharedItem = item;
+  void deliverShared();
+}
+onShared(receiveShared);
+void takeShared().then(receiveShared);
 root.addEventListener("change", event => {
+  if (page === "mule" && event.target.closest("#mule-form") && event.target.type === "radio") {
+    mule={...mule,answers:{...mule.answers,[event.target.name]:event.target.value==="yes"}};
+    const name=event.target.name, value=event.target.value;
+    render();
+    root.querySelector('#mule-form [name="'+name+'"][value="'+value+'"]')?.focus();
+    return;
+  }
+  if (page === "mule" && event.target.name === "mule-payment") {
+    const id=event.target.value, rest=mule.selected.filter(v=>v!==id);
+    mule={...mule,selected:event.target.checked?rest.concat(id):rest};
+    render();
+    root.querySelector('[name="mule-payment"][value="'+CSS.escape(id)+'"]')?.focus();
+    return;
+  }
 
   if (event.target.name === "remember") rememberLogin=event.target.checked;
   if (event.target.name === "direction" && event.target.form?.id === "ledger-filter") event.target.form.requestSubmit();
@@ -2604,7 +2698,7 @@ async function refreshVisible() {
     const metrics=await g.request("/admin/metrics");
     if(here() && !same(data,metrics)){data=metrics;render();}
   };
-  if(screen==="case" && g.role==="admin" && ["owner_demo","guardian_timeout","guardian_signal"].includes(data?.source))read=async()=>{
+  if(screen==="case" && g.role==="admin" && ["owner_demo","guardian_timeout","guardian_signal","self_reported"].includes(data?.source))read=async()=>{
     const casePath="integrations/guardian/soc/cases/"+data.id;
     const [state,current]=await Promise.all([readCallback(g,"/cases/"+data.id+"/callback"),g.api(casePath)]);
     if (!here() || Number(current.version)<Number(data.version) || same(callbackView,state) && same(current,data)) return;

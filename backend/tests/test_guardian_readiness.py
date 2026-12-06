@@ -5,6 +5,7 @@ from decimal import Decimal
 
 import pytest
 from httpx import AsyncClient
+from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -36,7 +37,7 @@ def test_status_matrix_names_the_missing_piece() -> None:
     off = IntegrationSettings(enabled=False)
     assert off.guardian_status() == "integrations_disabled"
     assert off.approval_channel_status(owner, 1) == "integrations_disabled"
-    fake = IntegrationSettings(enabled=True, signing_key=key, telegram_mode="fake")
+    fake = IntegrationSettings(enabled=True, signing_key=SecretStr(key), telegram_mode="fake")
     assert fake.guardian_status() == fake.approval_channel_status(owner, 7) == "ready"
     live = IntegrationSettings.model_construct(
         enabled=True,
@@ -174,8 +175,8 @@ async def test_every_jury_room_gets_exactly_one_consented_synthetic_guardian(
     cfg = IntegrationSettings(
         enabled=True,
         environment="test",
-        signing_key="x" * 40,
-        telegram_mode="fake",  # type: ignore[arg-type]
+        signing_key=SecretStr("x" * 40),
+        telegram_mode="fake",
     )
     app = FastAPI()
     await install_jury_contact(app, session_factory, cfg, owner)

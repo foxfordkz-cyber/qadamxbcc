@@ -80,7 +80,9 @@ class CaseOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
     report_id: uuid.UUID
-    source: Literal["owner_demo", "trusted_contact", "guardian_timeout", "guardian_signal"]
+    source: Literal[
+        "owner_demo", "trusted_contact", "guardian_timeout", "guardian_signal", "self_reported"
+    ]
     category: Category
     state: State
     assignee: Staff | None
@@ -200,7 +202,9 @@ class ExportEvent(BaseModel):
 class CaseExport(BaseModel):
     category: Category
     state: State
-    source: Literal["owner_demo", "trusted_contact", "guardian_timeout", "guardian_signal"]
+    source: Literal[
+        "owner_demo", "trusted_contact", "guardian_timeout", "guardian_signal", "self_reported"
+    ]
     created_at: datetime
     events: list[ExportEvent]
     demonstration_only: Literal[True] = True

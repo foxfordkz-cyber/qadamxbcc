@@ -408,8 +408,9 @@ test("a held transfer explains the pause from server reasons and labels the comp
   await page.locator(`[data-detail="${ids[0]}"]`).first().click();
   const why=page.locator("[data-why-pause]");
   await expect(why).toBeVisible();
+  await expect(page.locator(".why-paused h2")).toHaveText("Почему пауза?");
   await why.locator("summary").click();
-  await expect(why).toContainText("Почему пауза?");
+  await expect(why).toContainText("Оценка и сравнение");
   await expect(why).toContainText("Во время перевода идёт телефонный звонок");
   await expect(why).toContainText("+25");
   await expect(why).toContainText("74/100");
