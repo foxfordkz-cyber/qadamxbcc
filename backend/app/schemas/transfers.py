@@ -1,9 +1,18 @@
+import re
 import uuid
 from datetime import datetime
 from decimal import Decimal
 from typing import Any, Literal, Self
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    SecretStr,
+    field_validator,
+    model_validator,
+)
 
 from app.ml.features import ExplanationMethod
 from app.models import TransactionStatus
@@ -19,6 +28,13 @@ class BankSessionObservation(BaseModel):
     country: str = Field(pattern=r"^[A-Z]{2}$")
     city: str | None = Field(default=None, pattern=r"^[A-Z][A-Z0-9_-]{0,31}$")
     observed_at: AwareDatetime
+
+
+def check_pin_format(value: SecretStr | None) -> SecretStr | None:
+    """4 to 8 digits. The error never contains the value."""
+    if value is not None and not re.fullmatch(r"\d{4,8}", value.get_secret_value()):
+        raise ValueError("pin_format")
+    return value
 
 
 class TransferContextIn(BaseModel):
@@ -95,7 +111,7 @@ class CancelTransferRequest(BaseModel):
 
 
 class TransferEvaluateRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
 
     request_id: uuid.UUID | None = None
     sender_id: uuid.UUID
@@ -104,11 +120,20 @@ class TransferEvaluateRequest(BaseModel):
     recipient_iban: str | None = Field(None, pattern=r"^KZ[0-9A-Z]{18}$")
     amount: Decimal = Field(gt=0, le=Decimal("1000000000"), decimal_places=2)
     currency: str = Field("KZT", pattern=r"^KZT$")
+    pin: SecretStr | None = Field(
+        None,
+        description="Confirmation PIN. Required once the client has set PINs; never stored.",
+    )
     device_id: str | None = Field(None, min_length=1, max_length=64)
     context: TransferContextIn = Field(default_factory=TransferContextIn)
     occurred_at: AwareDatetime | None = Field(
         None, description="Event time (demo presets use it to replay night transfers)"
     )
+
+    @field_validator("pin")
+    @classmethod
+    def _pin_format(cls, value: SecretStr | None) -> SecretStr | None:
+        return check_pin_format(value)
 
     @model_validator(mode="after")
     def _exactly_one_recipient(self) -> Self:

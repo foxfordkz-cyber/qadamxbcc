@@ -3,7 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
 from app.integrations.guardian_reports import Category, ReportRequest
 
@@ -89,6 +89,11 @@ class CaseOut(BaseModel):
     status_since: datetime
     expires_at: datetime
     demonstration_only: Literal[True] = True
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def priority(self) -> Literal["urgent", "normal"]:
+        return "urgent" if self.category == "duress" else "normal"
 
 
 class CasePage(BaseModel):

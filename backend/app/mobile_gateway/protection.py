@@ -178,7 +178,7 @@ async def snapshot(db: AsyncSession, tx: Transaction) -> dict[str, Any]:
         "contact_state": notice.state if notice else None,
         "family_enabled": enabled(policy, now),
         "second_confirmation": second,
-        "review_report_id": review_id,
+        "review_report_id": None if tx.duress_state else review_id,
     }
 
 

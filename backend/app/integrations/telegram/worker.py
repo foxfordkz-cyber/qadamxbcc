@@ -69,6 +69,19 @@ async def send_notice(
             "Кідірістен кейін шот иесі жіберуді өзі растайды."
         )
         return await adapter.send_approval(int(contact.telegram_chat_id), text, row.id, lang)
+    if tx.duress_state == "held":
+        # Quiet alert: no buttons, nothing the client has to do, nothing on the client's screen.
+        quiet = (
+            "Saq Bol · Тихая тревога\nВаш близкий подал сигнал тревоги. Деньги задержаны и "
+            "вернутся сами через 60 минут. Сотрудник банка уже занимается этим. "
+            "Не пишите и не звоните ему при посторонних; если можно, свяжитесь аккуратно."
+            if lang == "ru"
+            else "Saq Bol · Үнсіз дабыл\nЖақыныңыз дабыл белгісін берді. Ақша ұсталды, 60 минуттан "
+            "кейін өзі қайтады. Банк қызметкері бұл істі қарап жатыр. "
+            "Бөтен адамдар жанында жазбаңыз да, қоңырау шалмаңыз; "
+            "мүмкін болса, сақтықпен хабарласыңыз."
+        )
+        return await adapter.send(int(contact.telegram_chat_id), quiet, row.id, lang)
     text = ALERTS[lang]
     if tx.active_call:
         text += (
@@ -155,7 +168,11 @@ async def _deliver(
         elif not contact.notifications_enabled:
             row.state = NotificationState.FAILED
             row.error_code = "notifications_disabled"
-        elif row.expires_at <= utcnow() or tx is None or tx.status != TransactionStatus.COOLING_OFF:
+        elif (
+            row.expires_at <= utcnow()
+            or tx is None
+            or (tx.status != TransactionStatus.COOLING_OFF and tx.duress_state != "held")
+        ):
             row.state = NotificationState.EXPIRED
         else:
             approval = await session.get(FamilyApproval, tx.id)

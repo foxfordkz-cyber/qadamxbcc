@@ -164,6 +164,9 @@ class Transaction(Base):
     is_new_recipient: Mapped[bool] = mapped_column(Boolean, default=False)
     cooling_until: Mapped[datetime | None] = mapped_column()
     resolved_at: Mapped[datetime | None] = mapped_column()
+    # Silent duress hold: 'held' until the money is returned. Never exposed to the client.
+    duress_state: Mapped[str | None] = mapped_column(String(10))
+    duress_return_at: Mapped[datetime | None] = mapped_column()
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow, index=True)
 

@@ -23,12 +23,16 @@ from app.models import Transaction, TransactionStatus
 
 SYSTEM = uuid.uuid5(uuid.NAMESPACE_URL, "saqbol:guardian-deadline")
 
-Trigger = Literal["appeal", "deadline", "suspicion", "approval_unavailable"]
+Trigger = Literal["appeal", "deadline", "suspicion", "approval_unavailable", "duress"]
 
 DESCRIPTIONS: dict[str, str] = {
     "deadline": "Истёк срок ожидания доверенного контакта. Ответ не зарегистрирован.",
     "suspicion": "Доверенный контакт отметил перевод как подозрительный.",
     "appeal": "Клиент сообщает, что сам инициировал перевод и просит проверить задержку.",
+    "duress": (
+        "ТРЕВОГА: клиент подтвердил перевод тревожным PIN. Клиенту показан обычный успех. "
+        "Деньги удержаны, возврат автоматически через 60 минут. Связывайтесь осторожно."
+    ),
     "approval_unavailable": (
         "Второе подтверждение недоступно: канал доверенного контакта не настроен. "
         "Перевод удержан, дело передано сотруднику."
@@ -39,6 +43,7 @@ AUDIT_EVENTS: dict[str, str] = {
     "suspicion": "GUARDIAN_SUSPICION_ESCALATED",
     "appeal": "CLIENT_REVIEW_REQUESTED",
     "approval_unavailable": "GUARDIAN_APPROVAL_UNAVAILABLE_ESCALATED",
+    "duress": "DURESS_INCIDENT_OPENED",
 }
 
 
@@ -54,7 +59,9 @@ async def open_hold_case(db: AsyncSession, tx: Transaction, *, trigger: Trigger)
         if prior.expires_at <= now:
             raise HTTPException(410, "case_expired")
         return prior.report_id
-    if tx.status != TransactionStatus.COOLING_OFF:
+    if tx.status != (
+        TransactionStatus.BLOCKED if trigger == "duress" else TransactionStatus.COOLING_OFF
+    ):
         raise HTTPException(409, "transfer_not_held")
     automated = trigger != "appeal"
     digest = hashlib.sha256(key.bytes).hexdigest()
@@ -64,7 +71,7 @@ async def open_hold_case(db: AsyncSession, tx: Transaction, *, trigger: Trigger)
         transaction_id=tx.id,
         idempotency_key=uuid.uuid5(key, trigger),
         content_hash=digest,
-        category="other",
+        category="duress" if trigger == "duress" else "other",
         state="SUBMITTED",
         description=DESCRIPTIONS[trigger],
         expires_at=now + timedelta(days=7),
@@ -73,7 +80,7 @@ async def open_hold_case(db: AsyncSession, tx: Transaction, *, trigger: Trigger)
         id=key,
         report_id=key,
         source=report.source,
-        category="other",
+        category="duress" if trigger == "duress" else "other",
         state="NEW",
         version=1,
         created_at=now,

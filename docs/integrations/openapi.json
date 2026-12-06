@@ -1647,6 +1647,144 @@
         }
       }
     },
+    "/api/v1/soc/duress": {
+      "get": {
+        "tags": [
+          "soc"
+        ],
+        "summary": "Duress Holds",
+        "description": "Silent duress holds waiting for an officer or for the automatic return.",
+        "operationId": "duress_holds_api_v1_soc_duress_get",
+        "parameters": [
+          {
+            "name": "X-BCC-SOC-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Bcc-Soc-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  },
+                  "title": "Response Duress Holds Api V1 Soc Duress Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/soc/duress/{transaction_id}/return": {
+      "post": {
+        "tags": [
+          "soc"
+        ],
+        "summary": "Return Duress Hold",
+        "description": "Return the money now. The client's screen is not touched: the transfer simply reverses.",
+        "operationId": "return_duress_hold_api_v1_soc_duress__transaction_id__return_post",
+        "parameters": [
+          {
+            "name": "transaction_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Transaction Id"
+            }
+          },
+          {
+            "name": "X-SOC-Officer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Soc-Officer"
+            }
+          },
+          {
+            "name": "X-BCC-SOC-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Bcc-Soc-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Return Duress Hold Api V1 Soc Duress  Transaction Id  Return Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/soc/recipients/{account_id}/prior-receipts": {
       "get": {
         "tags": [
@@ -5555,7 +5693,8 @@
               "impersonation",
               "safe_account",
               "remote_access",
-              "other"
+              "other",
+              "duress"
             ],
             "title": "Category"
           },
@@ -5638,7 +5777,8 @@
               "impersonation",
               "safe_account",
               "remote_access",
-              "other"
+              "other",
+              "duress"
             ],
             "title": "Category"
           },
@@ -5693,6 +5833,15 @@
             "const": true,
             "title": "Demonstration Only",
             "default": true
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "urgent",
+              "normal"
+            ],
+            "title": "Priority",
+            "readOnly": true
           }
         },
         "type": "object",
@@ -5706,7 +5855,8 @@
           "version",
           "created_at",
           "status_since",
-          "expires_at"
+          "expires_at",
+          "priority"
         ],
         "title": "CaseOut"
       },
@@ -5756,7 +5906,8 @@
               "impersonation",
               "safe_account",
               "remote_access",
-              "other"
+              "other",
+              "duress"
             ],
             "title": "Category"
           }
@@ -6472,7 +6623,8 @@
               "impersonation",
               "safe_account",
               "remote_access",
-              "other"
+              "other",
+              "duress"
             ],
             "title": "Category"
           },
@@ -9701,7 +9853,8 @@
               "impersonation",
               "safe_account",
               "remote_access",
-              "other"
+              "other",
+              "duress"
             ],
             "title": "Category"
           },
@@ -9767,7 +9920,8 @@
               "impersonation",
               "safe_account",
               "remote_access",
-              "other"
+              "other",
+              "duress"
             ],
             "title": "Category"
           },
@@ -10856,6 +11010,20 @@
             "pattern": "^KZT$",
             "title": "Currency",
             "default": "KZT"
+          },
+          "pin": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "password",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pin",
+            "description": "Confirmation PIN. Required once the client has set PINs; never stored."
           },
           "device_id": {
             "anyOf": [

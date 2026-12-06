@@ -57,6 +57,8 @@ from app.services import (
     network_context,
     stoplist,
 )
+from app.services import duress as duress_hold
+from app.services import duress_pin as duress_pin_service
 from app.services.antifraud import (
     ACTIVE_HOLD_RULE,
     AMOUNT_SPIKE_RATIO,
@@ -246,6 +248,11 @@ def risk_reasons(tx: Transaction) -> list[RiskReasonOut]:
     ]
 
 
+def shown_status(tx: Transaction) -> str:
+    """The status a client may be told. A silent duress hold reads as an ordinary success."""
+    return "approved" if tx.duress_state == "held" else tx.status.value
+
+
 def transfer_detail(
     tx: Transaction, recipient: Account, *, minutes: int = 15
 ) -> TransferEvaluateResponse:
@@ -303,7 +310,17 @@ def transfer_detail(
     snapshot.setdefault("ml_contributors", [])
     if not tx.evaluation_snapshot:
         snapshot["ml_explanation_method"] = None
-    return TransferEvaluateResponse.model_validate(snapshot)
+    response = TransferEvaluateResponse.model_validate(snapshot)
+    if tx.duress_state == "held":
+        response = duress_hold.calm_response(response)
+        response.updated_at = tx.created_at
+    elif tx.duress_state is not None:
+        # Returned: the money is back. The alarm itself is still never shown.
+        hidden = duress_hold.HIDDEN_CODES
+        response.reasons = [r for r in response.reasons if r.code not in hidden]
+        response.reasons_kk = [r.reason_kk for r in response.reasons]
+        response.reasons_ru = [r.reason_ru for r in response.reasons]
+    return response
 
 
 class TransferService:
@@ -546,7 +563,7 @@ class TransferService:
             scoring_error = exc
         identity = req.request_id or uuid.uuid4()
         async with self._serialized(identity):
-            payload = req.model_dump(mode="json", exclude={"request_id"})
+            payload = req.model_dump(mode="json", exclude={"request_id", "pin"})
             if not req.context.payment_requested_after_call:
                 # Preserve request IDs hashed before this optional signal was introduced.
                 payload["context"].pop("payment_requested_after_call", None)
@@ -581,7 +598,12 @@ class TransferService:
             if scoring_error is not None:
                 raise scoring_error
             await serialize_sender(self.session, req.sender_id)
-            return await self._evaluate(req, identity, request_hash)
+            pin_kind = await duress_pin_service.verify(
+                self.session, req.sender_id, req.pin.get_secret_value() if req.pin else None
+            )
+            return await self._evaluate(
+                req, identity, request_hash, duress_pin=pin_kind == "duress"
+            )
 
     async def _active_hold(
         self, sender_id: uuid.UUID, recipient_id: uuid.UUID, now: datetime
@@ -754,9 +776,12 @@ class TransferService:
         request_hash: str | None,
         *,
         refund: PaymentReturn | None = None,
+        duress_pin: bool = False,
     ) -> TransferEvaluateResponse:
         sender = await self._get_account(req.sender_id)
         recipient, ctx, bank_check = await self._scoring_context(req, tx_id, sender)
+        if duress_pin:
+            ctx = replace(ctx, duress=True)
         await self._check_disputed_funds(sender, req.amount)
 
         evaluation = await self.engine.evaluate(ctx)
@@ -824,7 +849,8 @@ class TransferService:
             is_new_device=ctx.is_new_device,
             is_new_recipient=evaluation.is_new_recipient,
             pasted_recipient=ctx.pasted_recipient,
-            duress=ctx.duress,
+            # A duress PIN is recorded on the transaction, never in the client-visible context.
+            duress=ctx.duress and not duress_pin,
             typing_duration_ms=ctx.typing_duration_ms,
             hesitation_count=ctx.hesitation_count,
             recipient_input_length=ctx.recipient_input_length,
@@ -832,6 +858,10 @@ class TransferService:
             bank_call_check_id=req.context.bank_call_check_id,
         ).model_dump(mode="json")
         response = self.evaluation_response(tx, evaluation, recipient)
+        if duress_pin:
+            response = duress_hold.calm_response(response)
+            tx.duress_state = "held"
+            tx.duress_return_at = received_at + duress_hold.RETURN_AFTER
         if bank_check is not None:
             response.bank_call_evidence = BankCallEvidence(
                 outbound_call_listed=bank_check.verified,
@@ -875,11 +905,20 @@ class TransferService:
             refund.refund_transaction_id = tx.id
             self.session.add(refund)
         await self.session.commit()
+        if duress_pin:
+            await self._open_duress_incident(tx.id)
         if approval_handoff:
             await self._hand_off_unavailable_approval(tx.id)
         if evaluation.decision is TransactionStatus.APPROVED:
             await self.engine.ensure_consistent()
         return response
+
+    async def _open_duress_incident(self, tx_id: uuid.UUID) -> None:
+        """The hold is committed; the SOC case and quiet alert are retried by the monitor."""
+        try:
+            await duress_hold.open_incident(self.session, tx_id)
+        except Exception:  # isolation boundary: the client response must stay normal
+            logging.getLogger(__name__).warning("Duress incident deferred to the monitor")
 
     async def _hand_off_unavailable_approval(self, tx_id: uuid.UUID) -> None:
         """Open the single SOC case for a hold whose second confirmation cannot be delivered.
@@ -972,7 +1011,7 @@ class TransferService:
             if tx.status is not TransactionStatus.COOLING_OFF:
                 if tx.resolution_action == "resolve" and tx.verification_answers == saved:
                     return transfer_detail(tx, tx.recipient)
-                raise ConflictError(f"transaction is {tx.status.value}, not cooling_off")
+                raise ConflictError(f"transaction is {shown_status(tx)}, not cooling_off")
 
             contact_suspicion = await self.session.scalar(
                 select(
@@ -1223,7 +1262,7 @@ class TransferService:
                     raise ConflictError("transaction_already_cancelled")
                 return transfer_detail(tx, tx.recipient)
             if tx.status is not TransactionStatus.COOLING_OFF:
-                raise ConflictError(f"transaction is {tx.status.value}, not cooling_off")
+                raise ConflictError(f"transaction is {shown_status(tx)}, not cooling_off")
             now = datetime.now(UTC)
             tx.status = TransactionStatus.CANCELLED
             tx.resolution_action = "cancel"

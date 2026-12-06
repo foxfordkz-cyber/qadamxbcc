@@ -112,7 +112,8 @@
                 "impersonation",
                 "safe_account",
                 "remote_access",
-                "other"
+                "other",
+                "duress"
               ],
               "title": "Category",
               "type": "string"
@@ -136,6 +137,15 @@
             "id": {
               "format": "uuid",
               "title": "Id",
+              "type": "string"
+            },
+            "priority": {
+              "enum": [
+                "urgent",
+                "normal"
+              ],
+              "readOnly": true,
+              "title": "Priority",
               "type": "string"
             },
             "report_id": {
@@ -185,7 +195,8 @@
             "version",
             "created_at",
             "status_since",
-            "expires_at"
+            "expires_at",
+            "priority"
           ],
           "title": "CaseOut",
           "type": "object"
@@ -231,7 +242,8 @@
                 "impersonation",
                 "safe_account",
                 "remote_access",
-                "other"
+                "other",
+                "duress"
               ],
               "title": "Category",
               "type": "string"
@@ -1085,7 +1097,8 @@
                 "impersonation",
                 "safe_account",
                 "remote_access",
-                "other"
+                "other",
+                "duress"
               ],
               "title": "Category",
               "type": "string"
@@ -1167,7 +1180,8 @@
                 "impersonation",
                 "safe_account",
                 "remote_access",
-                "other"
+                "other",
+                "duress"
               ],
               "title": "Category",
               "type": "string"
@@ -1677,6 +1691,20 @@
               ],
               "description": "Event time (demo presets use it to replay night transfers)",
               "title": "Occurred At"
+            },
+            "pin": {
+              "anyOf": [
+                {
+                  "format": "password",
+                  "type": "string",
+                  "writeOnly": true
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Confirmation PIN. Required once the client has set PINs; never stored.",
+              "title": "Pin"
             },
             "recipient_iban": {
               "anyOf": [

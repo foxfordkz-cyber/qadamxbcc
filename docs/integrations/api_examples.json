@@ -618,6 +618,213 @@
   },
   {
     "method": "GET",
+    "path": "/api/v1/integrations/guardian/report-signals",
+    "role": "owner",
+    "headers": {
+      "Authorization": "Bearer <operator-issued-owner-capability>"
+    },
+    "path_parameters": {},
+    "query_parameters": {},
+    "request": null,
+    "status": 200,
+    "response": [
+      {
+        "id": "00000000-0000-4000-8000-000000000010",
+        "created_at": "2026-11-25T09:00:00Z"
+      }
+    ]
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/integrations/guardian/reports/{report_id}/message-signal",
+    "role": "owner",
+    "headers": {
+      "Authorization": "Bearer <operator-issued-owner-capability>"
+    },
+    "path_parameters": {
+      "report_id": "00000000-0000-4000-8000-000000000010"
+    },
+    "query_parameters": {},
+    "request": {
+      "category": "codeRequest",
+      "consent": true
+    },
+    "status": 200,
+    "response": {
+      "report_id": "00000000-0000-4000-8000-000000000010",
+      "category": "codeRequest"
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/integrations/soc/transactions/{transaction_id}/story",
+    "role": "soc",
+    "headers": {
+      "Authorization": "Bearer <operator-issued-soc-capability>"
+    },
+    "path_parameters": {
+      "transaction_id": "00000000-0000-4000-8000-000000000002"
+    },
+    "query_parameters": {},
+    "request": null,
+    "status": 200,
+    "response": {
+      "transaction_id": "00000000-0000-4000-8000-000000000002",
+      "events": [
+        {
+          "role": "guardian",
+          "code": "NOTIFICATION_QUEUED",
+          "timestamp": "2026-11-14T09:00:00Z"
+        }
+      ],
+      "truncated": false
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/integrations/soc/transactions/{transaction_id}/timeline",
+    "role": "soc",
+    "headers": {
+      "Authorization": "Bearer <operator-issued-soc-capability>"
+    },
+    "path_parameters": {
+      "transaction_id": "00000000-0000-4000-8000-000000000002"
+    },
+    "query_parameters": {
+      "limit": 50
+    },
+    "request": null,
+    "status": 200,
+    "response": {
+      "transaction_id": "00000000-0000-4000-8000-000000000002",
+      "as_of": "2026-11-14T09:00:00Z",
+      "events": [
+        {
+          "id": "core:0:00000000000040008000000000000002",
+          "timestamp": "2026-11-14T09:00:00Z",
+          "category": "core",
+          "importance": "information",
+          "code": "TRANSFER_EVALUATED",
+          "correlation_id": null,
+          "description_ru": "Перевод проверен",
+          "description_kk": "Аударым тексерілді",
+          "source": "persisted_core"
+        }
+      ],
+      "next_cursor": null,
+      "advisory_only": true
+    }
+  },
+  {
+    "method": "GET",
+    "path": "/api/v1/integrations/health/details",
+    "role": "soc",
+    "headers": {
+      "Authorization": "Bearer <operator-issued-soc-capability>"
+    },
+    "path_parameters": {
+      "transaction_id": "00000000-0000-4000-8000-000000000002"
+    },
+    "query_parameters": {},
+    "request": null,
+    "status": 200,
+    "response": {
+      "status": "ok",
+      "checked_at": "2026-11-14T09:00:00Z",
+      "cache_seconds": 5,
+      "database": "ok",
+      "redis": "ok",
+      "worker": "ok",
+      "telegram": "fake_enabled",
+      "gateway": "mock_ready",
+      "queue": {
+        "notifications_queued": 1,
+        "notifications_delayed": 1,
+        "notifications_failed": 0,
+        "runs_pending": 0
+      },
+      "last_successful_processing": "2026-11-14T09:00:00Z",
+      "real_provider_probed": false
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/integrations/guardian/scam-check",
+    "role": "owner",
+    "headers": {
+      "Authorization": "Bearer <operator-issued-owner-capability>"
+    },
+    "path_parameters": {},
+    "query_parameters": {},
+    "request": {
+      "text": "Переведите деньги на безопасный счет. +77000000000",
+      "language": "ru"
+    },
+    "status": 200,
+    "response": {
+      "ruleset_version": "scam-rules-1.0.0",
+      "language": "ru",
+      "advisory_only": true,
+      "status": "signals_detected",
+      "signals": [
+        {
+          "code": "safe_account",
+          "explanation": "Просьба перевести деньги на так называемый безопасный счёт."
+        }
+      ],
+      "guidance": "Остановитесь и самостоятельно проверьте обращение через известный официальный канал. Не передавайте коды и не устанавливайте приложения по указанию незнакомца.",
+      "limitation": "Это учебные правила, не банковское решение и не вероятность мошенничества. Отсутствие признаков не доказывает безопасность. Возможны пропуски, ложные срабатывания и ошибки понимания отрицаний; ссылки и отправитель не проверялись.",
+      "privacy": {
+        "version": "local-mask-1.0.0",
+        "processing": "local_rules_only",
+        "stored": false,
+        "external_ai_used": false,
+        "masked_categories": [
+          "number"
+        ],
+        "masked_spans": 1
+      }
+    }
+  },
+  {
+    "method": "POST",
+    "path": "/api/v1/integrations/guardian/scam-check",
+    "role": "owner",
+    "headers": {
+      "Authorization": "Bearer <operator-issued-owner-capability>"
+    },
+    "path_parameters": {},
+    "query_parameters": {},
+    "request": {
+      "text": "Ақшаны қауіпсіз шотқа аударыңыз.",
+      "language": "kk"
+    },
+    "status": 200,
+    "response": {
+      "ruleset_version": "scam-rules-1.0.0",
+      "language": "kk",
+      "advisory_only": true,
+      "status": "signals_detected",
+      "signals": [
+        {
+          "code": "safe_account",
+          "explanation": "Ақшаны «қауіпсіз шотқа» аудару туралы өтініш."
+        }
+      ],
+      "guidance": "Тоқтап, өтінішті өзіңіз білетін ресми арна арқылы тексеріңіз. Кодтарды бермеңіз және бейтаныс адамның нұсқауымен қолданба орнатпаңыз.",
+      "limitation": "Бұл оқу ережелері, банк шешімі немесе алаяқтық ықтималдығы емес. Белгілердің болмауы қауіпсіздікті дәлелдемейді. Белгілерді өткізіп алу, жалған белгі және терістеуді қате түсіну мүмкін; сілтемелер мен жіберуші тексерілмеді.",
+      "privacy": {
+        "version": "local-mask-1.0.0",
+        "processing": "local_rules_only",
+        "stored": false,
+        "external_ai_used": false,
+        "masked_categories": [],
+        "masked_spans": 0
+      }
+    }
+  },
+  {
+    "method": "GET",
     "path": "/api/v1/integrations/soc/operations/notifications",
     "role": "soc",
     "headers": {
@@ -827,10 +1034,6 @@
       },
       "escalated_cases": 0,
       "manually_reviewed_cases": 0,
-      "manual_review_share": 0.0,
-      "oldest_current_status_seconds": {
-        "NEW": 0.0
-      },
       "policy_comparison": {
         "sampled": 0,
         "evaluated": 0,
@@ -846,6 +1049,10 @@
         "last_sample_at": null,
         "label_coverage": null,
         "policies": []
+      },
+      "manual_review_share": 0.0,
+      "oldest_current_status_seconds": {
+        "NEW": 0.0
       },
       "demonstration_only": true
     }
@@ -933,14 +1140,14 @@
         {
           "id": "00000000-0000-4000-8000-000000000012",
           "actor_id": "00000000-0000-4000-8000-000000000014",
+          "category": "impersonation",
+          "assignee": null,
+          "reason": null,
           "version": 1,
           "code": "OPENED",
           "actor_role": "soc",
           "timestamp": "2026-11-15T09:00:00Z",
           "state": "NEW",
-          "category": "impersonation",
-          "assignee": null,
-          "reason": null,
           "description_ru": "Кейс открыт",
           "description_kk": "Кейс ашылды"
         }
@@ -989,7 +1196,6 @@
       "transaction_id": null,
       "recipient_ledger": null,
       "report_events": [],
-      "message_signals": [],
       "advisory_only": true
     }
   },
@@ -1071,213 +1277,6 @@
     "response": {
       "request_id": "00000000-0000-4000-8000-000000000012",
       "received": true
-    }
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/integrations/guardian/report-signals",
-    "role": "owner",
-    "headers": {
-      "Authorization": "Bearer <operator-issued-owner-capability>"
-    },
-    "path_parameters": {},
-    "query_parameters": {},
-    "request": null,
-    "status": 200,
-    "response": [
-      {
-        "id": "00000000-0000-4000-8000-000000000010",
-        "created_at": "2026-11-25T09:00:00Z"
-      }
-    ]
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/integrations/guardian/reports/{report_id}/message-signal",
-    "role": "owner",
-    "headers": {
-      "Authorization": "Bearer <operator-issued-owner-capability>"
-    },
-    "path_parameters": {
-      "report_id": "00000000-0000-4000-8000-000000000010"
-    },
-    "query_parameters": {},
-    "request": {
-      "category": "codeRequest",
-      "consent": true
-    },
-    "status": 200,
-    "response": {
-      "report_id": "00000000-0000-4000-8000-000000000010",
-      "category": "codeRequest"
-    }
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/integrations/soc/transactions/{transaction_id}/story",
-    "role": "soc",
-    "headers": {
-      "Authorization": "Bearer <operator-issued-soc-capability>"
-    },
-    "path_parameters": {
-      "transaction_id": "00000000-0000-4000-8000-000000000002"
-    },
-    "query_parameters": {},
-    "request": null,
-    "status": 200,
-    "response": {
-      "transaction_id": "00000000-0000-4000-8000-000000000002",
-      "events": [
-        {
-          "role": "guardian",
-          "code": "NOTIFICATION_QUEUED",
-          "timestamp": "2026-11-14T09:00:00Z"
-        }
-      ],
-      "truncated": false
-    }
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/integrations/soc/transactions/{transaction_id}/timeline",
-    "role": "soc",
-    "headers": {
-      "Authorization": "Bearer <operator-issued-soc-capability>"
-    },
-    "path_parameters": {
-      "transaction_id": "00000000-0000-4000-8000-000000000002"
-    },
-    "query_parameters": {
-      "limit": 50
-    },
-    "request": null,
-    "status": 200,
-    "response": {
-      "transaction_id": "00000000-0000-4000-8000-000000000002",
-      "as_of": "2026-11-14T09:00:00Z",
-      "events": [
-        {
-          "id": "core:0:00000000000040008000000000000002",
-          "timestamp": "2026-11-14T09:00:00Z",
-          "category": "core",
-          "importance": "information",
-          "code": "TRANSFER_EVALUATED",
-          "correlation_id": null,
-          "description_ru": "Перевод проверен",
-          "description_kk": "Аударым тексерілді",
-          "source": "persisted_core"
-        }
-      ],
-      "next_cursor": null,
-      "advisory_only": true
-    }
-  },
-  {
-    "method": "GET",
-    "path": "/api/v1/integrations/health/details",
-    "role": "soc",
-    "headers": {
-      "Authorization": "Bearer <operator-issued-soc-capability>"
-    },
-    "path_parameters": {
-      "transaction_id": "00000000-0000-4000-8000-000000000002"
-    },
-    "query_parameters": {},
-    "request": null,
-    "status": 200,
-    "response": {
-      "status": "ok",
-      "checked_at": "2026-11-14T09:00:00Z",
-      "cache_seconds": 5,
-      "database": "ok",
-      "redis": "ok",
-      "worker": "ok",
-      "telegram": "fake_enabled",
-      "gateway": "mock_ready",
-      "queue": {
-        "notifications_queued": 1,
-        "notifications_delayed": 1,
-        "notifications_failed": 0,
-        "runs_pending": 0
-      },
-      "last_successful_processing": "2026-11-14T09:00:00Z",
-      "real_provider_probed": false
-    }
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/integrations/guardian/scam-check",
-    "role": "owner",
-    "headers": {
-      "Authorization": "Bearer <operator-issued-owner-capability>"
-    },
-    "path_parameters": {},
-    "query_parameters": {},
-    "request": {
-      "text": "Переведите деньги на безопасный счет. +77000000000",
-      "language": "ru"
-    },
-    "status": 200,
-    "response": {
-      "ruleset_version": "scam-rules-1.0.0",
-      "language": "ru",
-      "advisory_only": true,
-      "status": "signals_detected",
-      "signals": [
-        {
-          "code": "safe_account",
-          "explanation": "Просьба перевести деньги на так называемый безопасный счёт."
-        }
-      ],
-      "guidance": "Остановитесь и самостоятельно проверьте обращение через известный официальный канал. Не передавайте коды и не устанавливайте приложения по указанию незнакомца.",
-      "limitation": "Это учебные правила, не банковское решение и не вероятность мошенничества. Отсутствие признаков не доказывает безопасность. Возможны пропуски, ложные срабатывания и ошибки понимания отрицаний; ссылки и отправитель не проверялись.",
-      "privacy": {
-        "version": "local-mask-1.0.0",
-        "processing": "local_rules_only",
-        "stored": false,
-        "external_ai_used": false,
-        "masked_categories": [
-          "number"
-        ],
-        "masked_spans": 1
-      }
-    }
-  },
-  {
-    "method": "POST",
-    "path": "/api/v1/integrations/guardian/scam-check",
-    "role": "owner",
-    "headers": {
-      "Authorization": "Bearer <operator-issued-owner-capability>"
-    },
-    "path_parameters": {},
-    "query_parameters": {},
-    "request": {
-      "text": "Ақшаны қауіпсіз шотқа аударыңыз.",
-      "language": "kk"
-    },
-    "status": 200,
-    "response": {
-      "ruleset_version": "scam-rules-1.0.0",
-      "language": "kk",
-      "advisory_only": true,
-      "status": "signals_detected",
-      "signals": [
-        {
-          "code": "safe_account",
-          "explanation": "Ақшаны «қауіпсіз шотқа» аудару туралы өтініш."
-        }
-      ],
-      "guidance": "Тоқтап, өтінішті өзіңіз білетін ресми арна арқылы тексеріңіз. Кодтарды бермеңіз және бейтаныс адамның нұсқауымен қолданба орнатпаңыз.",
-      "limitation": "Бұл оқу ережелері, банк шешімі немесе алаяқтық ықтималдығы емес. Белгілердің болмауы қауіпсіздікті дәлелдемейді. Белгілерді өткізіп алу, жалған белгі және терістеуді қате түсіну мүмкін; сілтемелер мен жіберуші тексерілмеді.",
-      "privacy": {
-        "version": "local-mask-1.0.0",
-        "processing": "local_rules_only",
-        "stored": false,
-        "external_ai_used": false,
-        "masked_categories": [],
-        "masked_spans": 0
-      }
     }
   }
 ]

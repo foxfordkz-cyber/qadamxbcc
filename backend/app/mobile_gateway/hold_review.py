@@ -16,6 +16,7 @@ from app.integrations.models import ContactNotification, GuardianReport
 from app.integrations.telegram.schemas import NotificationState
 from app.models import Transaction, TransactionStatus
 from app.models.family_approval import FamilyApproval
+from app.services.duress import return_due
 
 __all__ = ["SYSTEM", "escalate_due", "escalate_unavailable", "monitor", "review"]
 
@@ -118,6 +119,7 @@ async def monitor(factory: async_sessionmaker[AsyncSession]) -> None:
         try:
             await escalate_due(factory)
             await escalate_unavailable(factory)
+            await return_due(factory)
         except SQLAlchemyError:
             logging.getLogger(__name__).warning("Guardian deadline check unavailable")
         await asyncio.sleep(15)

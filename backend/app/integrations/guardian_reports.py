@@ -20,7 +20,7 @@ from app.integrations.models import GuardianReport, TrustedContact
 from app.models import Account, Transaction
 from app.services import stoplist
 
-Category = Literal["impersonation", "safe_account", "remote_access", "other"]
+Category = Literal["impersonation", "safe_account", "remote_access", "other", "duress"]
 
 
 class ReportRequest(BaseModel):
