@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import logging
+import time
 import uuid
 from datetime import timedelta
 
@@ -387,14 +388,17 @@ async def run(*, once: bool = False) -> None:
     adapter: TelegramAdapter = (
         AiogramTelegramAdapter(bot, cfg.telegram_allowed_chat_ids) if bot else FakeTelegramAdapter()
     )
+    last_contacts = 0.0
     try:
         while True:
             try:
                 async with asyncio.timeout(15):
-                    await settle_contacts(factory)
+                    if time.monotonic() - last_contacts >= 5:
+                        await settle_contacts(factory)
+                        await deliver_contact_change(factory, adapter, cfg)
+                        last_contacts = time.monotonic()
                     await deliver_one(factory, adapter, cfg)
                     await deliver_outreach(factory, adapter, cfg)
-                    await deliver_contact_change(factory, adapter, cfg)
             except Exception:
                 logging.getLogger("bcc.integrations").warning(
                     "DELIVERY_DEPENDENCY_ERROR", extra={"event_code": "DELIVERY_DEPENDENCY_ERROR"}
