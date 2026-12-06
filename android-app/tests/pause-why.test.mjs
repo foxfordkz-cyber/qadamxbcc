@@ -34,3 +34,8 @@ test("nothing is rendered without reasons and server text is escaped", () => {
   const evil = pauseWhy({reasons: [{code: "X", score_delta: 1, reason_ru: "<img onerror=1>"}]}, T, E, "ru");
   assert.doesNotMatch(evil, /<img/);
 });
+
+test("the explanation can be rendered open for a finished hold", () => {
+  assert.match(pauseWhy(tx, T, E, "ru", true), /data-why-pause open>/);
+  assert.doesNotMatch(pauseWhy(tx, T, E, "ru"), /data-why-pause open>/);
+});

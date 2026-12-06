@@ -10,7 +10,7 @@ import { walletUI, icon, cardThumbnail, formatTenge as amount } from "./wallet.m
 import { serviceDesk } from "./service-desk.mjs";
 import { familyView, checkView, packetContent, secondConfirmationView, secondSettingsView } from "./guardian.mjs";
 import { packetView } from "./packet.mjs";
-import { pauseWhy } from "./pause-why.mjs";
+import { pauseReasons, pauseWhy } from "./pause-why.mjs";
 import { canConfirmPayee, checkPayee, manualPhoneField, needsCallAnswer, payeeDetailFields, payeeVerdict, phoneNumber, submissionContext } from "./payee-check.mjs";
 import { readScreenshot } from "./screenshot.mjs";
 import * as identity from "./identity.mjs";
@@ -920,7 +920,7 @@ function detailView() {
   if (!evaluation) return "";
   const tx = evaluation,
     admin = gateway.role === "admin";
-  const reasons = tx.reasons ?? [],
+  const reasons = admin ? tx.reasons ?? [] : pauseReasons(tx),
     contributors = tx.ml_contributors ?? [];
   if(product && !admin) {
     const held=tx.status==="cooling_off";
@@ -934,7 +934,7 @@ function detailView() {
     const service = '<section class="paper"><h2>'+T("Обращение в SOC","SOC-қа өтініш")+'</h2><p>'+E(serviceState)+'</p></section>';
     return '<section class="detail-hero">'+title(status(tx.status),tx[lang==="ru"?"headline_ru":"headline_kk"])+
       `<section class="paper receipt"><div class="receipt-status">${wallet.badge(tx.status)}</div><div class="amount">${amount(tx.amount)}</div><p class="receipt-to">${E(tx.recipient?.display_name)}</p><dl class="receipt-party"><dt>${T("Создан","Жасалған уақыты")}</dt><dd>${E(when(tx.created_at))}</dd><dt>${T("Получатель", "Алушы")}</dt><dd><strong>${E(tx.recipient?.display_name)}</strong><span>${E(tx.recipient?.iban_masked)}</span></dd></dl><p class="funds-outcome"><strong>${T("Состояние денег","Қаражат күйі")}</strong><br>${E(moneyOutcome(tx.status))}</p></section></section>`+hold+
-      (reasons.length?'<section class="paper why-list"><h2>'+(held?T("Почему сработала защита","Қорғаныс неге іске қосылды"):T("Что учла проверка","Тексеруде ескерілген белгілер"))+'</h2>'+reasons.map(r=>'<div class="why"><i class="art art-'+reasonArt(r)+'" aria-hidden="true"></i><span>'+E(r[lang==="ru"?"reason_ru":"reason_kk"])+'</span><b class="tick" aria-hidden="true"></b></div>').join("")+'</section>':"")+contact+service+
+      (reasons.length?(["cancelled","blocked"].includes(tx.status)?pauseWhy(tx,T,E,lang,true):'<section class="paper why-list"><h2>'+(held?T("Почему сработала защита","Қорғаныс неге іске қосылды"):T("Что учла проверка","Тексеруде ескерілген белгілер"))+'</h2>'+reasons.map(r=>'<div class="why"><i class="art art-'+reasonArt(r)+'" aria-hidden="true"></i><span>'+E(r[lang==="ru"?"reason_ru":"reason_kk"])+'</span><b class="tick" aria-hidden="true"></b></div>').join("")+'</section>'):"")+contact+service+
       '<p class="break-id">'+E(tx.transaction_id)+'</p>'+button("refresh-detail",T("Обновить статус","Күйін жаңарту"),"secondary")+
       (held?'<p class="screen-foot">'+T("Деньги ещё не отправлены · Учебный режим","Ақша әлі жіберілген жоқ · Оқу режимі")+'</p>':"");
   }

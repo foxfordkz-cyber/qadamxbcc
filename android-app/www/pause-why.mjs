@@ -15,7 +15,7 @@ export function amountComparison(tx) {
   return {amount: String(e.amount), avg: String(e.avg), ratio: String(e.ratio)};
 }
 
-export function pauseWhy(tx, T, E, lang) {
+export function pauseWhy(tx, T, E, lang, open = false) {
   const reasons = pauseReasons(tx);
   if (!reasons.length) return "";
   const key = lang === "ru" ? "reason_ru" : "reason_kk";
@@ -31,6 +31,6 @@ export function pauseWhy(tx, T, E, lang) {
     : "";
   const score = Number.isFinite(Number(tx.risk_score))
     ? `<p class="why-pause-score">${T("Оценка риска сервера","Сервердің тәуекел бағасы")}: <strong>${E(Number(tx.risk_score))}/100</strong></p>` : "";
-  return `<details class="why-pause" data-why-pause><summary>${T("Почему пауза?","Неге кідіріс?")}</summary>${score}<ul>${rows}</ul>${compare}
+  return `<details class="why-pause" data-why-pause${open ? " open" : ""}><summary>${T("Почему пауза?","Неге кідіріс?")}</summary>${score}<ul>${rows}</ul>${compare}
     <p class="why-pause-note">${T("Деньги остаются на счёте, пока вы не подтвердите перевод. Учебный режим.","Сіз растамайынша ақша шотта қалады. Оқу режимі.")}</p></details>`;
 }

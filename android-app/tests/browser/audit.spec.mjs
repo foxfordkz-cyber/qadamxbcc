@@ -403,3 +403,16 @@ test("a held transfer explains the pause from server reasons and labels the comp
   await expect(why).toContainText("Синтетический учебный расчёт, не статистика реального банка");
   await page.screenshot({path:info.outputPath("why-pause.png"),animations:"disabled"});
 });
+
+test("a cancelled held transfer keeps the pause explanation open and hides the cancellation marker",async({page,baseURL})=>{
+  const done={...items[0],status:"cancelled",risk_score:74,
+    reasons:[
+      {code:"CUSTOMER_CANCELLED",layer:"questionnaire",score_delta:0,reason_ru:"Клиент отменил перевод",reason_kk:"Клиент бас тартты",evidence:{}},
+      {code:"ACTIVE_CALL",layer:"behavioral",score_delta:25,reason_ru:"Во время перевода идёт телефонный звонок",reason_kk:"Қоңырау",evidence:{}}]};
+  await enter(page,baseURL,{operations:[done]});
+  await page.locator(`[data-detail="${ids[0]}"]`).first().click();
+  const why=page.locator("[data-why-pause]");
+  await expect(why).toHaveAttribute("open","");
+  await expect(why).toContainText("Во время перевода идёт телефонный звонок");
+  await expect(page.locator("#app")).not.toContainText("Клиент отменил перевод");
+});
