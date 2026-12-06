@@ -10193,6 +10193,27 @@
             "title": "Hesitation Ms",
             "description": "Measured cumulative pauses; never inferred from hesitation_count"
           },
+          "remote_access_apps": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "anydesk",
+                "rustdesk",
+                "teamviewer",
+                "quicksupport"
+              ]
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Remote Access Apps",
+            "description": "Remote-control apps the device reports as installed"
+          },
+          "screen_share_active": {
+            "type": "boolean",
+            "title": "Screen Share Active",
+            "description": "A screen share or remote session is active right now",
+            "default": false
+          },
           "is_new_device": {
             "anyOf": [
               {

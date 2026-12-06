@@ -267,6 +267,7 @@ def create_mobile_app(
         cfg.telegram_username if core.state.integration_settings.telegram_mode == "test" else ""
     )
     from app.mobile_gateway.callbacks import install_callbacks
+    from app.mobile_gateway.client_rules import install_client_rules
     from app.mobile_gateway.protection import install_protection
     from app.mobile_gateway.readiness import install_readiness
     from app.mobile_gateway.staff import install_staff
@@ -283,6 +284,7 @@ def create_mobile_app(
 
         install_transfer_keys(app, transfer_key_origin)
     install_protection(app, core.state.integration_settings)
+    install_client_rules(app)
     install_callbacks(app, cfg, core.state.integration_settings.enabled)
 
     @app.post("/mobile/v1/auth/login")

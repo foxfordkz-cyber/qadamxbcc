@@ -10,6 +10,7 @@ from contextlib import asynccontextmanager
 from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 
 from redis.exceptions import RedisError
 from sqlalchemy import and_, case, exists, func, or_, select
@@ -47,7 +48,7 @@ from app.schemas.transfers import (
     TransferEvaluateRequest,
     TransferEvaluateResponse,
 )
-from app.services import demo_funds, explain, family_approval, stoplist
+from app.services import client_rules, demo_funds, explain, family_approval, stoplist
 from app.services.antifraud import (
     ACTIVE_HOLD_RULE,
     AMOUNT_SPIKE_RATIO,
@@ -607,6 +608,9 @@ class TransferService:
             recipient_input_length=req.context.recipient_input_length,
             hesitation_ms=req.context.hesitation_ms,
             bank_call_denied=bank_check is not None and not bank_check.verified,
+            remote_access_apps=tuple(req.context.remote_access_apps),
+            screen_share_active=req.context.screen_share_active,
+            **await self._client_evidence(sender.id, datetime.now(UTC)),
         )
         return (
             recipient,
@@ -1010,6 +1014,22 @@ class TransferService:
                 await self.engine.ensure_consistent()
             return transfer_detail(tx, tx.recipient)
 
+    async def _client_evidence(
+        self, sender_id: uuid.UUID, now: datetime, *, loans_at: datetime | None = None
+    ) -> dict[str, Any]:
+        """The sender's own rules and recent credit, read from SQL under the sender lock."""
+        rules = await client_rules.current(self.session, sender_id, now)
+        loan = await client_rules.recent_loan_total(self.session, sender_id, loans_at or now)
+        return {
+            "recent_loan_kzt": float(loan),
+            "rule_max_new_recipient_kzt": (
+                float(rules.max_new_recipient_kzt)
+                if rules.max_new_recipient_kzt is not None
+                else None
+            ),
+            "rule_night_off": rules.night_transfers_off,
+        }
+
     async def _revalidate_release(self, tx: Transaction, now: datetime) -> Evaluation:
         sender = await self._get_account(tx.sender_id)
         await self._refresh_device_peers(sender, tx.recipient, tx.device_id)
@@ -1037,6 +1057,9 @@ class TransferService:
             # The bank's answer is part of the original evidence; the short-lived
             # check record may already have expired when the hold ends.
             bank_call_denied=any(e.rule_code == "BANK_CALL_DENIED" for e in tx.risk_events),
+            remote_access_apps=tuple(original.remote_access_apps),
+            screen_share_active=original.screen_share_active,
+            **await self._client_evidence(tx.sender_id, now, loans_at=tx.created_at),
         )
         ctx = self.engine.trusted_context(ctx, known_device_id=sender.device_id)
         evaluation = await self.engine.evaluate(ctx, record_attempt=False)
