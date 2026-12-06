@@ -384,3 +384,22 @@ test("home refreshes security updates without frequent inbox reads or stale tran
   await expect(home.locator("[data-inbox-state=FAMILY_APPROVAL_RECORDED]")).toHaveCount(0);
   expect(fixture.inboxReads).toBe(2);
 });
+
+test("a held transfer explains the pause from server reasons and labels the comparison as synthetic",async({page,baseURL},info)=>{
+  const held={...items[0],status:"cooling_off",cooling_until:new Date(Date.now()+600000).toISOString(),risk_score:74,
+    reasons:[
+      {code:"ACTIVE_CALL",layer:"behavioral",score_delta:25,reason_ru:"Во время перевода идёт телефонный звонок",reason_kk:"Аударым кезінде қоңырау жүріп жатыр",evidence:{}},
+      {code:"AMOUNT_SPIKE",layer:"behavioral",score_delta:20,reason_ru:"Сумма выше обычной",reason_kk:"Сома әдеттегіден жоғары",evidence:{ratio:"36,0",amount:"900 000",avg:"25 000"}}]};
+  await enter(page,baseURL,{operations:[held]});
+  await page.locator(`[data-detail="${ids[0]}"]`).first().click();
+  const why=page.locator("[data-why-pause]");
+  await expect(why).toBeVisible();
+  await why.locator("summary").click();
+  await expect(why).toContainText("Почему пауза?");
+  await expect(why).toContainText("Во время перевода идёт телефонный звонок");
+  await expect(why).toContainText("+25");
+  await expect(why).toContainText("74/100");
+  await expect(why).toContainText("25 000");
+  await expect(why).toContainText("Синтетический учебный расчёт, не статистика реального банка");
+  await page.screenshot({path:info.outputPath("why-pause.png"),animations:"disabled"});
+});

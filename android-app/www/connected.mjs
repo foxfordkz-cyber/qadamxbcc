@@ -10,6 +10,7 @@ import { walletUI, icon, cardThumbnail, formatTenge as amount } from "./wallet.m
 import { serviceDesk } from "./service-desk.mjs";
 import { familyView, checkView, packetContent, secondConfirmationView, secondSettingsView } from "./guardian.mjs";
 import { packetView } from "./packet.mjs";
+import { pauseWhy } from "./pause-why.mjs";
 import { canConfirmPayee, checkPayee, manualPhoneField, needsCallAnswer, payeeDetailFields, payeeVerdict, phoneNumber, submissionContext } from "./payee-check.mjs";
 import { readScreenshot } from "./screenshot.mjs";
 import * as identity from "./identity.mjs";
@@ -875,6 +876,7 @@ function coolingReceipt(tx, admin) {
     ${product && !admin && data?.transaction_id===tx.transaction_id && data?.review_report_id ? `<button class="secondary" data-object="report" data-object-id="${E(data.review_report_id)}">${T("Открыть дело и переписку","Іс пен хат алмасуды ашу")}</button>` : product && !admin ? button("request-review",T("Это мой перевод · запросить проверку","Бұл менің аударымым · тексеруді сұрау"),"secondary") : ""}
     ${family?.state==="expired" ? "<p>"+T("Контакт не ответил вовремя. Деньги на счёте. Откройте обращение, чтобы увидеть ответ сотрудника.", "Сенімді адам уақытында жауап бермеді. Ақша шотта. Қызметкердің жауабын көру үшін өтінішті ашыңыз.")+"</p>" : ""}
     <div class="pause-next"><p class="pause-calm">${T("Не спешите. Мошенники всегда торопят", "Асықпаңыз. Алаяқтар әрқашан асықтырады")}</p><p>${T("По истечении таймера деньги останутся на счёте. Для перевода потребуется ваше подтверждение.", "Таймер аяқталғанда ақша шотта қалады. Аудару үшін сіздің растауыңыз қажет.")}</p>
+    ${admin ? "" : pauseWhy(tx, T, E, lang)}
     ${saved && !admin ? `<details><summary>${T("Сохранённые ответы", "Сақталған жауаптар")}</summary>${questions.map(([key, ru, kk]) => `<p>${T(ru,kk)} <strong>${saved[key] ? T("Да","Иә") : T("Нет","Жоқ")}</strong></p>`).join("")}</details>` : ""}
     ${coSign}${admin ? "" : `<div class="inline-actions">${button("questionnaire",reviewLabel)}${button("cancel-confirm",T("Отменить перевод","Аударымды тоқтату"),"secondary")}</div>`}</div></section>`;
 }
