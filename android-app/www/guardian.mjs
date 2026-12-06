@@ -79,10 +79,14 @@ export function secondConfirmationView(approval, T, when) {
     expired: ["Срок подтверждения истёк. Деньги остаются у вас. Отмените перевод или отправьте обращение.", "Растау мерзімі аяқталды. Ақша шотыңызда қалды. Аударымды тоқтатыңыз немесе өтініш жіберіңіз."],
     unavailable: ["Подтверждение недоступно. Можно отменить перевод или отправить обращение.", "Растау қолжетімсіз. Аударымды тоқтатуға немесе өтініш жіберуге болады."]
   };
+  const handedOff = approval.state === "unavailable" && approval.handed_to_officer === true;
+  const message = handedOff
+    ? ["Второе подтверждение недоступно, дело передано сотруднику банка. Перевод удержан, деньги остаются на вашем счёте.", "Екінші растау қолжетімсіз, іс банк қызметкеріне берілді. Аударым ұсталды, ақша шотыңызда қалады."]
+    : statuses[approval.state] || statuses.unavailable;
   const validUntil = approval.expires_at && ["pending","confirmed"].includes(approval.state)
     ? ' ' + T("Действует до ", "Растау мерзімі ") + when(approval.expires_at) + '.' : '';
   return '<div class="callout" role="status"><strong>' + T("Второе подтверждение", "Екінші растау") + '</strong><p>' +
-    T(...(statuses[approval.state] || statuses.unavailable)) + validUntil + '</p></div>';
+    T(...message) + validUntil + '</p></div>';
 }
 export function packetContent(d,T,when,status) {
   const heading=T("Qadam Shield · Пакет инцидента","Qadam Shield · Оқиға құжаттары");

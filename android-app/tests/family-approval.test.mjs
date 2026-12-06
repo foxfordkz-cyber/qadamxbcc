@@ -52,3 +52,11 @@ test("receipt explains exact guardian outcome in both languages", () => {
   }
   assert.equal(secondConfirmationView(null,ru,when),"");
 });
+
+test("unavailable second confirmation says the case was handed to a bank officer", () => {
+  const handed = {state:"unavailable",handed_to_officer:true,expires_at:"2026-11-22T10:30:00Z"};
+  assert.ok(secondConfirmationView(handed,ru,when).includes("дело передано сотруднику банка"));
+  assert.ok(secondConfirmationView(handed,kk,when).includes("іс банк қызметкеріне берілді"));
+  const plain = secondConfirmationView({state:"unavailable",handed_to_officer:false},ru,when);
+  assert.ok(!plain.includes("передано сотруднику"));
+});

@@ -159,7 +159,16 @@ async def snapshot(db: AsyncSession, tx: Transaction) -> dict[str, Any]:
             FraudCase.id == uuid5(tx.id, "saqbol:hold-review"), FraudCase.expires_at > now
         )
     )
-    second = None if state == "none" else {"state": state, "expires_at": expires_at}
+    second = (
+        None
+        if state == "none"
+        else {
+            "state": state,
+            "expires_at": expires_at,
+            # Unavailable channel plus an opened case: the bank officer has the case.
+            **({"handed_to_officer": review_id is not None} if state == "unavailable" else {}),
+        }
+    )
     return {
         "transaction_id": tx.id,
         "state": call_state(tx, row, now),

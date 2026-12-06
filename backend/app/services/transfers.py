@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 import uuid
 from collections import Counter
 from collections.abc import AsyncIterator
@@ -18,6 +19,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.db.locks import serialize_sender, serialized_identity
+from app.integrations.cases.hold_case import open_hold_case
+from app.integrations.config import IntegrationSettings
 from app.integrations.models import ContactNotification
 from app.integrations.telegram.schemas import NotificationState
 from app.models import (
@@ -290,9 +293,15 @@ def transfer_detail(
 
 
 class TransferService:
-    def __init__(self, session: AsyncSession, engine: AntifraudEngine) -> None:
+    def __init__(
+        self,
+        session: AsyncSession,
+        engine: AntifraudEngine,
+        integrations: IntegrationSettings | None = None,
+    ) -> None:
         self.session = session
         self.engine = engine
+        self.integrations = integrations
 
     @asynccontextmanager
     async def _serialized(self, identity: uuid.UUID) -> AsyncIterator[None]:
@@ -739,13 +748,19 @@ class TransferService:
             }
         tx.evaluation_snapshot = decision_snapshot
         self.session.add(tx)
+        approval_handoff = False
         if protected is not None:
             await self.session.flush()
+            deliverable = await family_approval.delivery_ready(
+                self.session, self.integrations, protected, tx.sender_id
+            )
+            approval_handoff = not deliverable
             await family_approval.queue_approval(
                 self.session,
                 tx,
                 protected,
                 f"{mask_name(recipient.full_name)} · {mask_iban(recipient.iban)}",
+                deliver=deliverable,
             )
         if evaluation.decision is TransactionStatus.APPROVED:
             await upsert_transfer_edge(
@@ -757,9 +772,24 @@ class TransferService:
             refund.refund_transaction_id = tx.id
             self.session.add(refund)
         await self.session.commit()
+        if approval_handoff:
+            await self._hand_off_unavailable_approval(tx.id)
         if evaluation.decision is TransactionStatus.APPROVED:
             await self.engine.ensure_consistent()
         return response
+
+    async def _hand_off_unavailable_approval(self, tx_id: uuid.UUID) -> None:
+        """Open the single SOC case for a hold whose second confirmation cannot be delivered.
+
+        The hold itself is already committed and money stays reserved. A failure here is
+        retried by the Guardian monitor, which uses the same deterministic case key.
+        """
+        try:
+            held = await self.session.get(Transaction, tx_id)
+            if held is not None:
+                await open_hold_case(self.session, held, trigger="approval_unavailable")
+        except Exception:  # isolation boundary: the committed decision must still be returned
+            logging.getLogger(__name__).warning("Approval hand-off deferred to the monitor")
 
     @staticmethod
     def evaluation_response(

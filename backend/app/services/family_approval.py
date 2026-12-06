@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import uuid
 from dataclasses import replace
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -11,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.integrations.audit import record
+from app.integrations.config import IntegrationSettings
 from app.integrations.models import ContactNotification, TrustedContact
 from app.integrations.telegram.schemas import ContactState, NotificationState
 from app.models.entities import Transaction, TransactionStatus
@@ -55,34 +57,73 @@ def hold_for_approval(ev: Evaluation) -> Evaluation:
     )
 
 
+async def delivery_ready(
+    session: AsyncSession,
+    cfg: IntegrationSettings | None,
+    policy: FamilyApprovalPolicy,
+    owner: uuid.UUID,
+) -> bool:
+    """True only when a second-confirmation message could really be delivered.
+
+    Without settings (legacy callers) the previous behaviour is kept. In live Telegram
+    test mode the owner's own chat must be configured, mirroring the worker's gate, so
+    an undeliverable notification is never queued.
+    """
+    if cfg is None:
+        return True
+    contact = await session.get(TrustedContact, policy.contact_id)
+    if (
+        contact is None
+        or contact.owner_id != owner
+        or contact.state != ContactState.VERIFIED
+        or not contact.contact_consented_at
+        or not contact.notifications_enabled
+    ):
+        return False
+    if cfg.telegram_mode != "test":
+        return True
+    chat = contact.telegram_chat_id
+    return bool(chat and chat.isdecimal() and cfg.approval_chat_allowed(owner, int(chat)))
+
+
 async def queue_approval(
-    session: AsyncSession, tx: Transaction, policy: FamilyApprovalPolicy, recipient_label: str
+    session: AsyncSession,
+    tx: Transaction,
+    policy: FamilyApprovalPolicy,
+    recipient_label: str,
+    *,
+    deliver: bool = True,
 ) -> None:
+    """Persist the approval requirement; queue a message only when it can be delivered.
+
+    The transfer stays held either way: without a confirmed approval it is never released.
+    """
     assert tx.cooling_until is not None
     expires = tx.cooling_until + APPROVAL_WINDOW
-    notice = ContactNotification(
-        owner_id=tx.sender_id,
-        contact_id=policy.contact_id,
-        transaction_id=tx.id,
-        expires_at=expires,
-        state=NotificationState.QUEUED,
+    session.add(
+        FamilyApproval(
+            transaction_id=tx.id,
+            contact_id=policy.contact_id,
+            recipient_id=tx.recipient_id,
+            recipient_label=recipient_label,
+            amount=tx.amount,
+            currency=tx.currency,
+            expires_at=expires,
+        )
     )
-    session.add_all(
-        [
-            notice,
-            FamilyApproval(
-                transaction_id=tx.id,
-                contact_id=policy.contact_id,
-                recipient_id=tx.recipient_id,
-                recipient_label=recipient_label,
-                amount=tx.amount,
-                currency=tx.currency,
-                expires_at=expires,
-            ),
-        ]
-    )
-    await session.flush()
-    record(session, tx.sender_id, notice.id, notice.correlation_id, notice.state)
+    if deliver:
+        notice = ContactNotification(
+            owner_id=tx.sender_id,
+            contact_id=policy.contact_id,
+            transaction_id=tx.id,
+            expires_at=expires,
+            state=NotificationState.QUEUED,
+        )
+        session.add(notice)
+        await session.flush()
+        record(session, tx.sender_id, notice.id, notice.correlation_id, notice.state)
+    else:
+        await session.flush()
 
 
 def matches_terms(approval: FamilyApproval, tx: Transaction) -> bool:

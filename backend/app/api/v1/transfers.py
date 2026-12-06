@@ -51,7 +51,8 @@ async def evaluate_transfer(
     """Score once per request_id; retries replay the original persisted evaluation."""
     await admit_submission(request, body.request_id)
     try:
-        return await TransferService(session, engine).evaluate(body)
+        integrations = getattr(request.app.state, "integration_settings", None)
+        return await TransferService(session, engine, integrations).evaluate(body)
     except DomainError as exc:
         raise _http(exc) from exc
 
