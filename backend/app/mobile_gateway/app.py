@@ -49,6 +49,7 @@ CLIENT_PATHS = [
     ("GET", r"trusted-contacts"),
     ("POST", r"trusted-contacts"),
     ("DELETE", rf"trusted-contacts/{UUID_PATTERN}"),
+    ("POST", rf"trusted-contacts/{UUID_PATTERN}/keep"),
     ("PATCH", rf"trusted-contacts/{UUID_PATTERN}/preferences"),
     ("GET", rf"trusted-contacts/transactions/{UUID_PATTERN}/notifications"),
     ("GET", r"integrations/guardian/reports"),

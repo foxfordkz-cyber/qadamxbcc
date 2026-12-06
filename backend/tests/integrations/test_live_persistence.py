@@ -85,7 +85,7 @@ async def test_stale_session_observes_consent_revocation(iw: IntegrationWorld) -
         contact = await session.get(TrustedContact, contact_id)
         assert contact is not None
         assert contact.state == "CONTACT_VERIFIED"
-        await iw.client.delete(f"/api/v1/trusted-contacts/{contact_id}", headers=iw.auth())
+        await iw.revoke(str(contact_id))
         with pytest.raises(IntegrationError, match="contact_consent_required"):
             await TrustedContactService(session, iw.cfg).enqueue(
                 iw.owner.id, uuid.UUID(str(tx["transaction_id"])), contact_id

@@ -2,6 +2,7 @@ import os
 import uuid
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
+from datetime import timedelta
 from decimal import Decimal
 
 import fakeredis
@@ -21,11 +22,13 @@ from sqlalchemy.ext.asyncio import (
 from app.core.config import Settings
 from app.core.kz import make_kz_iban
 from app.core.resources import Resources
-from app.db.base import Base
+from app.db.base import Base, utcnow
 from app.db.session import build_engine
 from app.integrations.config import IntegrationSettings
+from app.integrations.models import TrustedContact
 from app.integrations.security import Principal, Role, issue_token
 from app.integrations.telegram.fake_adapter import FakeTelegramAdapter
+from app.integrations.telegram.service import settle_due
 from app.integrations.telegram.worker import deliver_one
 from app.main import create_app
 from app.models import Account
@@ -128,6 +131,26 @@ class IntegrationWorld:
         assert response.status_code == 200, response.text
         result: dict[str, object] = response.json()
         return result
+
+    async def revoke(self, contact_id: str) -> None:
+        """The owner's removal with its 24-hour wait already over."""
+        response = await self.client.delete(
+            f"/api/v1/trusted-contacts/{contact_id}", headers=self.auth()
+        )
+        assert response.status_code == 200, response.text
+        await self.elapse_change(contact_id)
+
+    async def elapse_change(self, contact_id: str) -> None:
+        """Move the owner's pending removal or silencing past its 24 hours and apply it."""
+        async with self.factory() as session:
+            row = await session.get(TrustedContact, uuid.UUID(contact_id))
+            assert row is not None
+            past = utcnow() - timedelta(seconds=1)
+            row.revoke_at = past if row.revoke_at else None
+            row.mute_at = past if row.mute_at else None
+            await session.commit()
+            await settle_due(session)
+            await session.commit()
 
     async def deliver(self) -> bool:
         return await deliver_one(self.factory, self.adapter, self.cfg)

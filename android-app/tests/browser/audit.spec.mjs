@@ -70,7 +70,14 @@ async function enter(page,baseURL,fixture={}) {
     else if(path.startsWith("api/integrations/guardian/reports/")&&path.endsWith("/information-requests"))
       json=fixture.questions||[];
     else if(path.endsWith("/history")||path.endsWith("/information-requests"))json=[];
-    else if(path.endsWith("trusted-contacts"))json={contacts:[]};
+    else if(/^api\/trusted-contacts\/[\da-f-]+\/keep$/.test(path)){
+      fixture.kept=(fixture.kept||0)+1;
+      fixture.contacts=fixture.contacts.map(c=>({...c,revoke_at:null,mute_at:null}));json=fixture.contacts[0];
+    }
+    else if(/^api\/trusted-contacts\/[\da-f-]+$/.test(path)&&route.request().method()==="DELETE"){
+      fixture.contacts=fixture.contacts.map(c=>({...c,revoke_at:"2026-12-07T19:00:00Z"}));json=fixture.contacts[0];
+    }
+    else if(path.endsWith("trusted-contacts"))json={contacts:fixture.contacts||[]};
     await route.fulfill({status,json});
   });
   await page.addInitScript(()=>localStorage.setItem("qadam.language","ru"));
@@ -475,4 +482,23 @@ for(const routed of [false,true]) test("a jury invitation submits one attributed
   await expect(page.getByRole("status")).toContainText("Ответ добавлен");
   expect(payload).toEqual({transfer:ids[0],code,answer:"unexpected"});
   await expect(page.locator("#personal-login")).toHaveCount(0);
+});
+
+test("removing a guardian waits a day and can be undone",async({page,baseURL})=>{
+  const fixture={contacts:[{id:ids[0],alias:"Мама",state:"CONTACT_VERIFIED",language:"ru",notifications_enabled:true,revoke_at:null,mute_at:null}]};
+  await enter(page,baseURL,fixture);
+  await page.locator(".profile-entry").click();
+  await page.locator('[data-action="contacts"]').click();
+  let question="";
+  page.once("dialog",dialog=>{question=dialog.message();dialog.accept();});
+  await page.getByRole("button",{name:"Отозвать согласие"}).click();
+  await expect(page.locator(".contact-pending")).toContainText("Будет отключён");
+  expect(question).toContain("через 24 часа");
+  await expect(page.getByRole("button",{name:"Отозвать согласие"})).toHaveCount(0);
+  const keep=page.getByRole("button",{name:"Оставить близкого"});
+  expect((await keep.boundingBox()).height).toBeGreaterThanOrEqual(48);
+  await keep.click();
+  await expect(page.locator(".contact-pending")).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Отозвать согласие"})).toBeVisible();
+  expect(fixture.kept).toBe(1);
 });

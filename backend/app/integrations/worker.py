@@ -19,7 +19,7 @@ from app.integrations.observability import HEARTBEAT, configure_logging
 from app.integrations.orchestrator import process_one
 from app.integrations.telegram.adapter import AiogramTelegramAdapter, TelegramAdapter
 from app.integrations.telegram.fake_adapter import FakeTelegramAdapter
-from app.integrations.telegram.worker import deliver_one
+from app.integrations.telegram.worker import deliver_contact_change, deliver_one, settle_contacts
 
 
 async def run(*, once: bool = False, check_health: bool = False) -> None:
@@ -56,9 +56,11 @@ async def run(*, once: bool = False, check_health: bool = False) -> None:
                             await expire_reports(session)
                             await expire_cases(session)
                         last_cleanup = time.monotonic()
+                    await settle_contacts(factory)
                     processed = await process_one(factory, redis, cfg, client)
                     delivered = await deliver_one(factory, adapter, cfg)
-                    worked = processed or delivered
+                    noticed = await deliver_contact_change(factory, adapter, cfg)
+                    worked = processed or delivered or noticed
                     await redis.set(HEARTBEAT, "ok", ex=30)
             except Exception:
                 logger.warning(

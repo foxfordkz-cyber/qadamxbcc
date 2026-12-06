@@ -3226,6 +3226,55 @@
         }
       }
     },
+    "/api/v1/trusted-contacts/{contact_id}/keep": {
+      "post": {
+        "tags": [
+          "trusted contacts (advisory)"
+        ],
+        "summary": "Keep",
+        "description": "Cancel a pending removal or silencing requested by the owner.",
+        "operationId": "keep_api_v1_trusted_contacts__contact_id__keep_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "contact_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Contact Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/trusted-contacts/transactions/{transaction_id}/notifications": {
       "post": {
         "tags": [
@@ -6364,6 +6413,30 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "revoke_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoke At"
+          },
+          "mute_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mute At"
           }
         },
         "type": "object",

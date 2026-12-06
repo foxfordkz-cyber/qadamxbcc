@@ -283,6 +283,7 @@ Core BFF возвращает `{"error": "notFound" | "conflict" | "invalid" |
 | `GET` | `/api/v1/trusted-contacts` | Bearer | — | `ContactsOut` | 200 |
 | `POST` | `/api/v1/trusted-contacts` | Bearer | `InviteRequest` | `InvitationOut` | 201, 422 |
 | `DELETE` | `/api/v1/trusted-contacts/{contact_id}` | Bearer | — | `ContactOut` | 200, 422 |
+| `POST` | `/api/v1/trusted-contacts/{contact_id}/keep` | Bearer | — | `ContactOut` | 200, 422 |
 | `POST` | `/api/v1/trusted-contacts/transactions/{transaction_id}/notifications` | Bearer | `NotificationRequest` | `NotificationOut` | 200, 422 |
 | `GET` | `/api/v1/trusted-contacts/transactions/{transaction_id}/notifications` | Bearer | — | список `NotificationOut` | 200, 422 |
 | `GET` | `/api/v1/trusted-contacts/notifications/{notification_id}/history` | Bearer | — | список `AuditOut` | 200, 422 |
