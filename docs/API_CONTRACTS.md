@@ -187,9 +187,19 @@ Core BFF возвращает `{"error": "notFound" | "conflict" | "invalid" |
 | `GET` | `/api/v1/soc/transfers/{transaction_id}/funds-trace` | `X-BCC-SOC-Key` | — | `FundsTrace` | 200, 422 |
 | `GET` | `/api/v1/soc/feed` | `X-BCC-SOC-Key` | — | `FeedResponse` | 200, 422 |
 | `GET` | `/api/v1/soc/recipients/{account_id}/flag` | `X-BCC-SOC-Key` | — | `RecipientFlagState` | 200, 422 |
-| `POST` | `/api/v1/soc/recipients/{account_id}/flag` | `X-BCC-SOC-Key` | `RecipientFlagRequest` | `RecipientFlagResponse` | 200, 422 |
+| `POST` | `/api/v1/soc/recipients/{account_id}/flag` | `X-BCC-SOC-Key` | `RecipientFlagRequest` | `RecipientFlagResponse` / `ApprovalOut` | 200, 422 |
 | `GET` | `/api/v1/soc/recipients/{account_id}/prior-receipts` | `X-BCC-SOC-Key` | — | `PriorReceipts` | 200, 422 |
 | `GET` | `/api/v1/soc/graph/{account_id}` | `X-BCC-SOC-Key` | — | `GraphResponse` | 200, 422 |
+
+### four-eyes
+
+| Метод | Путь | Доступ | Тело | Ответ | Коды в схеме |
+|---|---|---|---|---|---|
+| `GET` | `/api/v1/soc/approvals` | `X-BCC-SOC-Key` | — | список `ApprovalOut` | 200, 422 |
+| `GET` | `/api/v1/soc/approvals/{approval_id}` | `X-BCC-SOC-Key` | — | `ApprovalOut` | 200, 422 |
+| `POST` | `/api/v1/soc/approvals/{approval_id}/approve` | `X-BCC-SOC-Key` | `Decision` | `ApprovalOut` | 200, 422 |
+| `POST` | `/api/v1/soc/approvals/{approval_id}/reject` | `X-BCC-SOC-Key` | `Decision` | `ApprovalOut` | 200, 422 |
+| `GET` | `/api/v1/audit/verify` | `X-BCC-SOC-Key` | — | `ChainVerdict` | 200, 422 |
 
 ### trusted contacts (advisory)
 
