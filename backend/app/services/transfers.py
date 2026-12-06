@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import logging
 import uuid
 from collections import Counter
 from collections.abc import AsyncIterator
@@ -10,6 +11,7 @@ from copy import copy
 from dataclasses import asdict, replace
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from typing import Any
 
 from redis.exceptions import RedisError
 from sqlalchemy import and_, case, exists, func, or_, select
@@ -19,6 +21,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.db.locks import serialize_sender, serialized_identity
+from app.integrations.cases.hold_case import open_hold_case
+from app.integrations.config import IntegrationSettings
 from app.integrations.models import ContactNotification
 from app.integrations.telegram.schemas import NotificationState
 from app.models import (
@@ -45,7 +49,14 @@ from app.schemas.transfers import (
     TransferEvaluateRequest,
     TransferEvaluateResponse,
 )
-from app.services import demo_funds, explain, family_approval, network_context
+from app.services import (
+    client_rules,
+    demo_funds,
+    explain,
+    family_approval,
+    network_context,
+    stoplist,
+)
 from app.services.antifraud import (
     ACTIVE_HOLD_RULE,
     AMOUNT_SPIKE_RATIO,
@@ -296,8 +307,14 @@ def transfer_detail(
 
 
 class TransferService:
-    def __init__(self, session: AsyncSession, engine: AntifraudEngine) -> None:
+    def __init__(
+        self,
+        session: AsyncSession,
+        engine: AntifraudEngine,
+        integrations: IntegrationSettings | None = None,
+    ) -> None:
         self.session = session
+        self.integrations = integrations
         # In shared mode only the cheap graph view is request-local. ML and Redis
         # clients, pending Redis settlements and the recovery coordinator are shared.
         self.engine = copy(engine) if engine.shared_graph_reads else engine
@@ -676,6 +693,7 @@ class TransferService:
             is_new_device=is_new_device,
             is_new_recipient=req.context.is_new_recipient,
             recipient_flagged=recipient.is_flagged,
+            stoplist_clients=await stoplist.clients_for(self.session, recipient.id),
             active_hold_id=str(active_hold.id) if active_hold is not None else None,
             active_hold_until=active_until,
             active_hold_recipient_changed=(
@@ -688,6 +706,9 @@ class TransferService:
             recipient_input_length=req.context.recipient_input_length,
             hesitation_ms=req.context.hesitation_ms,
             bank_call_denied=bank_check is not None and not bank_check.verified,
+            remote_access_apps=tuple(req.context.remote_access_apps),
+            screen_share_active=req.context.screen_share_active,
+            **await self._client_evidence(sender.id, datetime.now(UTC)),
         )
         return (
             recipient,
@@ -830,13 +851,19 @@ class TransferService:
             }
         tx.evaluation_snapshot = decision_snapshot
         self.session.add(tx)
+        approval_handoff = False
         if protected is not None:
             await self.session.flush()
+            deliverable = await family_approval.delivery_ready(
+                self.session, self.integrations, protected, tx.sender_id
+            )
+            approval_handoff = not deliverable
             await family_approval.queue_approval(
                 self.session,
                 tx,
                 protected,
                 f"{mask_name(recipient.full_name)} · {mask_iban(recipient.iban)}",
+                deliver=deliverable,
             )
         if evaluation.decision is TransactionStatus.APPROVED:
             await upsert_transfer_edge(
@@ -848,9 +875,24 @@ class TransferService:
             refund.refund_transaction_id = tx.id
             self.session.add(refund)
         await self.session.commit()
+        if approval_handoff:
+            await self._hand_off_unavailable_approval(tx.id)
         if evaluation.decision is TransactionStatus.APPROVED:
             await self.engine.ensure_consistent()
         return response
+
+    async def _hand_off_unavailable_approval(self, tx_id: uuid.UUID) -> None:
+        """Open the single SOC case for a hold whose second confirmation cannot be delivered.
+
+        The hold itself is already committed and money stays reserved. A failure here is
+        retried by the Guardian monitor, which uses the same deterministic case key.
+        """
+        try:
+            held = await self.session.get(Transaction, tx_id)
+            if held is not None:
+                await open_hold_case(self.session, held, trigger="approval_unavailable")
+        except Exception:  # isolation boundary: the committed decision must still be returned
+            logging.getLogger(__name__).warning("Approval hand-off deferred to the monitor")
 
     @staticmethod
     def evaluation_response(
@@ -1070,6 +1112,22 @@ class TransferService:
                 await self.engine.ensure_consistent()
             return transfer_detail(tx, tx.recipient)
 
+    async def _client_evidence(
+        self, sender_id: uuid.UUID, now: datetime, *, loans_at: datetime | None = None
+    ) -> dict[str, Any]:
+        """The sender's own rules and recent credit, read from SQL under the sender lock."""
+        rules = await client_rules.current(self.session, sender_id, now)
+        loan = await client_rules.recent_loan_total(self.session, sender_id, loans_at or now)
+        return {
+            "recent_loan_kzt": float(loan),
+            "rule_max_new_recipient_kzt": (
+                float(rules.max_new_recipient_kzt)
+                if rules.max_new_recipient_kzt is not None
+                else None
+            ),
+            "rule_night_off": rules.night_transfers_off,
+        }
+
     async def _revalidate_release(self, tx: Transaction, now: datetime) -> Evaluation:
         sender = await self._get_account(tx.sender_id)
         await self._refresh_device_peers(sender, tx.recipient, tx.device_id)
@@ -1092,6 +1150,7 @@ class TransferService:
             shared_network_size=shared_network_size,
             new_region=new_region,
             recipient_flagged=tx.recipient.is_flagged,
+            stoplist_clients=await stoplist.clients_for(self.session, tx.recipient_id),
             pasted_recipient=original.pasted_recipient,
             duress=original.duress,
             typing_duration_ms=original.typing_duration_ms,
@@ -1101,6 +1160,9 @@ class TransferService:
             # The bank's answer is part of the original evidence; the short-lived
             # check record may already have expired when the hold ends.
             bank_call_denied=any(e.rule_code == "BANK_CALL_DENIED" for e in tx.risk_events),
+            remote_access_apps=tuple(original.remote_access_apps),
+            screen_share_active=original.screen_share_active,
+            **await self._client_evidence(tx.sender_id, now, loans_at=tx.created_at),
         )
         ctx = self.engine.trusted_context(ctx, known_device_id=sender.device_id)
         evaluation = await self.engine.evaluate(ctx, record_attempt=False)

@@ -61,6 +61,14 @@ class TransferContextIn(BaseModel):
         strict=True,
         description="Measured cumulative pauses; never inferred from hesitation_count",
     )
+    remote_access_apps: list[Literal["anydesk", "rustdesk", "teamviewer", "quicksupport"]] = Field(
+        default_factory=list,
+        max_length=4,
+        description="Remote-control apps the device reports as installed",
+    )
+    screen_share_active: bool = Field(
+        False, strict=True, description="A screen share or remote session is active right now"
+    )
     is_new_device: bool | None = Field(
         None, description="Override; by default derived from the sender's registered device"
     )

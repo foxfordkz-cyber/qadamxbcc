@@ -3431,3 +3431,36 @@ html[data-theme="dark"] #app .detail-hero .receipt-status .wb.cooling_off {
     max-width: 340px;
   }
 }
+#app .why-pause {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line, #bdcfdc);
+  border-radius: 14px;
+}
+#app .why-pause summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+#app .why-pause ul {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+#app .why-pause li {
+  display: flex;
+  gap: 10px;
+  justify-content: space-between;
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+}
+#app .why-pause li b {
+  flex: none;
+  color: var(--ink);
+}
+#app .why-pause .why-pause-note,
+#app .why-pause .why-pause-compare,
+#app .why-pause .why-pause-score {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}

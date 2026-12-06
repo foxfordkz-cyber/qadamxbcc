@@ -23,6 +23,7 @@ from app.integrations.telegram.schemas import (
 )
 from app.models import Account, Transaction, TransactionStatus
 from app.models.family_approval import FamilyApproval
+from app.services import stoplist
 from app.services.family_approval import matches_terms
 
 CONTACT_LIMIT = 3
@@ -342,5 +343,13 @@ class TrustedContactService:
                     raise IntegrationError(409, "active_cooling_required")
             row.state = target
             record(self.session, row.owner_id, row.id, row.correlation_id, row.state)
+            if target == NotificationState.SUSPICION:
+                recipient = await self.session.scalar(
+                    select(Transaction.recipient_id).where(Transaction.id == row.transaction_id)
+                )
+                if recipient is not None and recipient != row.owner_id:
+                    await stoplist.feed(
+                        self.session, recipient, "guardian_scam", f"client:{row.owner_id}"
+                    )
             await self.session.commit()
         return row

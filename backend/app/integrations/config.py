@@ -27,18 +27,46 @@ class IntegrationSettings(BaseSettings):
     gateway_enabled: bool = True
     gateway_timeout_seconds: float = Field(0.2, gt=0, le=1)
 
-    def approval_chat_allowed(self, owner: UUID, chat_id: int) -> bool:
-        if not self.enabled or chat_id <= 0 or self.circle_web_owners.get(chat_id) == owner:
-            return False
+    def approval_channel_status(self, owner: UUID, chat_id: int | None = None) -> str:
+        """Why a second-confirmation message can or cannot be delivered ("ready" when it can)."""
+        if not self.enabled:
+            return "integrations_disabled"
+        if self.telegram_mode == "disabled":
+            return "telegram_disabled"
         if self.telegram_mode == "fake":
-            return True
+            if chat_id is not None and (
+                chat_id <= 0 or self.circle_web_owners.get(chat_id) == owner
+            ):
+                return "contact_chat_is_owner_chat"
+            return "ready"
         owner_chat = self.family_owner_chats.get(owner)
-        return (
-            self.telegram_mode == "test"
-            and chat_id in self.telegram_allowed_chat_ids
-            and owner_chat is not None
-            and chat_id != owner_chat
-        )
+        if owner_chat is None:
+            return "owner_channel_missing"
+        if chat_id is None:
+            return "ready"
+        if chat_id <= 0 or chat_id == owner_chat or self.circle_web_owners.get(chat_id) == owner:
+            return "contact_chat_is_owner_chat"
+        if chat_id not in self.telegram_allowed_chat_ids:
+            return "contact_chat_not_allowlisted"
+        return "ready"
+
+    def approval_chat_allowed(self, owner: UUID, chat_id: int) -> bool:
+        return self.approval_channel_status(owner, chat_id) == "ready"
+
+    def guardian_status(self) -> str:
+        """Deployment-level readiness of the trusted-person channel (no identifiers)."""
+        if not self.enabled:
+            return "integrations_disabled"
+        if self.telegram_mode == "disabled":
+            return "telegram_disabled"
+        if self.telegram_mode == "fake":
+            return "ready"
+        if not self.family_owner_chats:
+            return "owner_channel_missing"
+        owner_chats = set(self.family_owner_chats.values())
+        if not [chat for chat in self.telegram_allowed_chat_ids if chat not in owner_chats]:
+            return "contact_chat_not_allowlisted"
+        return "ready"
 
     @model_validator(mode="after")
     def validate_secrets(self) -> Self:

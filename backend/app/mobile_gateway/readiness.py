@@ -30,8 +30,13 @@ def install_readiness(app: FastAPI) -> None:
                 except (TimeoutError, RedisError, SQLAlchemyError, OSError):
                     ready = False
                 checked_at = time.monotonic()
+        settings = getattr(app.state, "integration_settings", None)
+        guardian = settings.guardian_status() if settings is not None else "integrations_disabled"
         return JSONResponse(
-            {"status": "ready" if ready else "unavailable"},
+            {
+                "status": "ready" if ready else "unavailable",
+                "guardian": "ready" if guardian == "ready" else "degraded",
+            },
             status_code=200 if ready else 503,
             headers={"Cache-Control": "no-store"},
         )

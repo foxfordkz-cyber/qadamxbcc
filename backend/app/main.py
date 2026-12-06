@@ -13,6 +13,7 @@ from sqlalchemy import text
 from app.api.limits import RequestLimits
 from app.api.security import require_soc_access, require_transfer_access
 from app.api.v1 import (
+    approvals,
     assistant,
     call_check,
     external_checks,
@@ -21,6 +22,7 @@ from app.api.v1 import (
     returns,
     scam_guide,
     soc,
+    stoplist,
     transfers,
     trusted_contacts,
 )
@@ -127,7 +129,15 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
         except Exception as exc:
             # Never leak connection URLs, credentials or infrastructure errors.
             raise HTTPException(503, "Service dependencies are not ready") from exc
-        return {"status": "ready", "database": "ok", "redis": "ok", "model": "ok"}
+        guardian = request.app.state.integration_settings.guardian_status()
+        return {
+            "status": "ready",
+            "database": "ok",
+            "redis": "ok",
+            "model": "ok",
+            "guardian": "ready" if guardian == "ready" else "degraded",
+            "guardian_reason": guardian,
+        }
 
     api = APIRouter(prefix=cfg.api_prefix)
     api.include_router(transfers.router, dependencies=[Depends(require_transfer_access)])
@@ -139,6 +149,8 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
     api.include_router(scam_guide.router, dependencies=[Depends(require_transfer_access)])
     api.include_router(assistant.router, dependencies=[Depends(require_transfer_access)])
     api.include_router(soc.router, dependencies=[Depends(require_soc_access)])
+    api.include_router(approvals.router, dependencies=[Depends(require_soc_access)])
+    api.include_router(stoplist.router, dependencies=[Depends(require_soc_access)])
     api.include_router(trusted_contacts.router)
     api.include_router(external_checks.router)
     api.include_router(integrations.router)

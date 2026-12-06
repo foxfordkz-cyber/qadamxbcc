@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, Header, HTTPException, Query, Request, Response, status
 from sqlalchemy import text
 
 from app.api.deps import EngineDep, SessionDep
@@ -16,7 +16,7 @@ from app.schemas.soc import (
     RecipientFlagState,
 )
 from app.schemas.transfers import BankSessionObservation
-from app.services import network_context, recipient_flags, soc, submission_limits
+from app.services import four_eyes, network_context, recipient_flags, soc, submission_limits
 from app.services.edge_receipts import EdgeReceipts, edge_receipts
 from app.services.funds_trace import funds_trace
 from app.services.graph import GraphStore
@@ -123,7 +123,9 @@ async def recipient_flag_state(
         raise HTTPException(exc.status, exc.code) from exc
 
 
-@router.post("/recipients/{account_id}/flag", response_model=RecipientFlagResponse)
+@router.post(
+    "/recipients/{account_id}/flag", response_model=RecipientFlagResponse | four_eyes.ApprovalOut
+)
 async def flag_recipient(
     account_id: uuid.UUID,
     body: RecipientFlagRequest,
@@ -131,13 +133,32 @@ async def flag_recipient(
     engine: EngineDep,
     request: Request,
     response: Response,
-) -> RecipientFlagResponse:
-    """Confirm/unmark a reviewed recipient with a durable service-actor audit."""
+    officer: Annotated[str | None, Header(alias="X-SOC-Officer")] = None,
+) -> RecipientFlagResponse | four_eyes.ApprovalOut:
+    """Confirm a reviewed recipient; lifting a flag needs a second officer's approval."""
     response.headers["Cache-Control"] = "no-store"
-    key = request.app.state.settings.soc_api_key
+    settings = request.app.state.settings
+    key = settings.soc_api_key
     actor = recipient_flags.service_actor(key.get_secret_value() if key else None)
     try:
+        if not body.flagged and four_eyes.Policy.of(settings).enabled:
+            current = await recipient_flags.state(session, account_id)
+            if current.flagged:
+                proposer = four_eyes.officer(officer)
+                if body.expected_version is not None and body.expected_version != current.version:
+                    raise recipient_flags.FlagError(409, "flag_version_conflict")
+                row = await four_eyes.propose(
+                    session,
+                    "lift_flag",
+                    account_id,
+                    {"note": body.note, "version": current.version},
+                    proposer,
+                )
+                response.status_code = status.HTTP_202_ACCEPTED
+                return four_eyes.out(row)
         return await recipient_flags.set_flag(session, engine.graph, account_id, body, actor)
+    except four_eyes.ApprovalError as exc:
+        raise HTTPException(exc.status, exc.code) from exc
     except recipient_flags.FlagError as exc:
         raise HTTPException(exc.status, exc.code) from exc
 

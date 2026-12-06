@@ -82,7 +82,10 @@ class GuardianReport(Base):
     @property
     def source(self) -> str:
         if self.transaction_id and self.id == uuid.uuid5(self.transaction_id, "saqbol:hold-review"):
-            if self.idempotency_key == uuid.uuid5(self.id, "deadline"):
+            if self.idempotency_key in (
+                uuid.uuid5(self.id, "deadline"),
+                uuid.uuid5(self.id, "approval_unavailable"),
+            ):
                 return "guardian_timeout"
             if self.idempotency_key == uuid.uuid5(self.id, "suspicion"):
                 return "guardian_signal"

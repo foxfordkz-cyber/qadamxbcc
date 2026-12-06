@@ -215,17 +215,23 @@ class ReturnService:
                 await self.session.commit()
             return await self.detail(original_id)
 
+    async def check_review(
+        self, original_id: uuid.UUID, body: ReturnReview
+    ) -> tuple[Transaction, PaymentReturn]:
+        original = await self._original(original_id)
+        record = await self.session.get(PaymentReturn, original.id)
+        if record is None or not record.reported_at:
+            raise ConflictError("return_report_required")
+        if body.stage != ("appealed" if record.appealed_at else "reported"):
+            raise ConflictError("return_review_stale")
+        return original, record
+
     async def review(
         self, original_id: uuid.UUID, body: ReturnReview, actor: str
     ) -> IncomingPayment:
         async with serialized_identity(self.session, original_id):
             await serialize_sender(self.session, self.owner)
-            original = await self._original(original_id)
-            record = await self.session.get(PaymentReturn, original.id)
-            if record is None or not record.reported_at:
-                raise ConflictError("return_report_required")
-            if body.stage != ("appealed" if record.appealed_at else "reported"):
-                raise ConflictError("return_review_stale")
+            original, record = await self.check_review(original_id, body)
             if record.decision == body.decision:
                 return await self.detail(original_id)
             if record.decision or record.refund_transaction_id:

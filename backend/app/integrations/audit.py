@@ -4,6 +4,7 @@ import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.integrations.models import IntegrationAudit
+from app.services import audit_chain  # noqa: F401  (registers the hash-chain hook)
 
 logger = logging.getLogger("bcc.integrations")
 

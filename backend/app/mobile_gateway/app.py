@@ -262,6 +262,7 @@ def create_mobile_app(
     from app.mobile_gateway.passwords import PasswordLogin, verify
 
     app.state.guardian_username = cfg.telegram_username
+    app.state.integration_settings = core.state.integration_settings
     app.state.telegram_mode = core.state.integration_settings.telegram_mode
     app.state.mobile_bot = (
         cfg.telegram_username if core.state.integration_settings.telegram_mode == "test" else ""
@@ -269,6 +270,7 @@ def create_mobile_app(
     from app.mobile_gateway.brand_inventory import install_brand_inventory
     from app.mobile_gateway.callbacks import install_callbacks
     from app.mobile_gateway.cash_window import install_cash_window
+    from app.mobile_gateway.client_rules import install_client_rules
     from app.mobile_gateway.protection import install_protection
     from app.mobile_gateway.readiness import install_readiness
     from app.mobile_gateway.staff import install_staff
@@ -290,6 +292,7 @@ def create_mobile_app(
 
         install_transfer_keys(app, transfer_key_origin)
     install_protection(app, core.state.integration_settings)
+    install_client_rules(app)
     install_callbacks(app, cfg, core.state.integration_settings.enabled)
 
     @app.post("/mobile/v1/auth/login")

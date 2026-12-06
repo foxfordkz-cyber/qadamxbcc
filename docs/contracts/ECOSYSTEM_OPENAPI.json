@@ -1588,6 +1588,27 @@
               "description": "Measured typed characters; needed with duration to compute characters/sec",
               "title": "Recipient Input Length"
             },
+            "remote_access_apps": {
+              "description": "Remote-control apps the device reports as installed",
+              "items": {
+                "enum": [
+                  "anydesk",
+                  "rustdesk",
+                  "teamviewer",
+                  "quicksupport"
+                ],
+                "type": "string"
+              },
+              "maxItems": 4,
+              "title": "Remote Access Apps",
+              "type": "array"
+            },
+            "screen_share_active": {
+              "default": false,
+              "description": "A screen share or remote session is active right now",
+              "title": "Screen Share Active",
+              "type": "boolean"
+            },
             "typing_duration_ms": {
               "anyOf": [
                 {

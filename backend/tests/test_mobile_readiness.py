@@ -35,7 +35,10 @@ async def test_readiness_is_bounded_cached_and_recovers(dependency: str) -> None
             first = await client.get("/ready")
             again = await client.get("/ready")
         assert first.status_code == (200 if dependency == "healthy" else 503)
-        assert first.json() == {"status": "ready" if dependency == "healthy" else "unavailable"}
+        assert first.json() == {
+            "status": "ready" if dependency == "healthy" else "unavailable",
+            "guardian": "degraded",
+        }
         assert first.headers["cache-control"] == "no-store"
         assert again.json() == first.json()
         assert session.execute.await_count == 1

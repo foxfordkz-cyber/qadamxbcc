@@ -85,7 +85,15 @@ async def test_ready_checks_dependencies_and_is_soc_only(secured_client: AsyncCl
     assert (await secured_client.get("/ready")).status_code == 401
     response = await secured_client.get("/ready", headers={"X-BCC-SOC-Key": SOC_KEY})
     assert response.status_code == 200
-    assert response.json() == {"status": "ready", "database": "ok", "redis": "ok", "model": "ok"}
+    body = response.json()
+    assert {k: body[k] for k in ("status", "database", "redis", "model")} == {
+        "status": "ready",
+        "database": "ok",
+        "redis": "ok",
+        "model": "ok",
+    }
+    assert body["guardian"] in {"ready", "degraded"}
+    assert body["guardian_reason"]
     assert (await secured_client.get("/docs")).status_code == 404
 
 

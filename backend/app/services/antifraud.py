@@ -78,6 +78,16 @@ W_ATO_PATTERN: Final = 10
 W_BANK_CALL_DENIED: Final = 20
 # Silent alarm from the client («тихий код»): the client's own word outranks every model.
 W_DURESS: Final = 100
+# Credit taken in the last 24 h followed by a large P2P transfer is the classic
+# "take a loan, send it to the caller" script.
+W_LOAN_LAST_24H: Final = 25
+LOAN_LARGE_TRANSFER_KZT: Final = 100_000
+# A remote-control app on the phone is how a caller operates the banking app. A live
+# screen share is stronger evidence than an installed app, so it weighs more.
+W_REMOTE_APP: Final = 30
+W_SCREEN_SHARE: Final = 40
+# The client's own rule outranks any model: breaking it alone is enough for a hold.
+W_CLIENT_RULE_BREACH: Final = 40
 NIGHT_HOURS: Final = range(0, 6)
 
 # Velocity weights / thresholds
@@ -101,6 +111,8 @@ W_TRANSIT: Final = 15
 W_RECIPIENT_SHARED_DEVICE: Final = 15
 W_SENDER_DEVICE_SHARED: Final = 15
 W_FLAGGED: Final = 40
+# An approved stop-list entry holds a transfer for review; it never blocks on its own.
+W_STOPLIST: Final = 25
 
 # Fan-in alone describes a *collection* (birthday, rent split, small business), not a mule.
 # Collection signals keep full weight only when something says the money is leaving the
@@ -193,6 +205,8 @@ class TransferContext:
     is_new_recipient: bool | None = None  # None → derived from the transfer graph
     # Internal locked SQL snapshot. Never accepted through TransferContextIn.
     recipient_flagged: bool | None = None
+    # Reporters behind an approved, unexpired stop-list entry; 0 when not stop-listed.
+    stoplist_clients: int = 0
     # Server SQL evidence only: a still-unresolved, original sender hold.
     active_hold_id: str | None = None
     active_hold_until: datetime | None = None
@@ -209,6 +223,14 @@ class TransferContext:
     first_day_payee: SettledPayee | None = None
     payment_requested_after_call: bool = False
     settled_payee_is_new: bool | None = None  # SQL pair history held under the sender lock
+    # Credit taken by the sender in the 24 h before the transfer (server SQL evidence).
+    recent_loan_kzt: float = 0.0
+    # Reported by the app; the server cannot see other apps on the device.
+    remote_access_apps: tuple[str, ...] = ()
+    screen_share_active: bool = False
+    # The client's own rules, read under the sender lock. None / False = no rule.
+    rule_max_new_recipient_kzt: float | None = None
+    rule_night_off: bool = False
     shared_network_size: int = 0
     new_region: str | None = None
     # Settled payments of the last 24h to payees first paid within those 24h, read under
@@ -507,6 +529,20 @@ class AntifraudEngine:
             ]
             reasons.sort(key=lambda r: (-r.score_delta, r.code))
             score = BLOCK_THRESHOLD
+        if ctx.stoplist_clients > 0:
+            ceiling = max(score, BLOCK_THRESHOLD - 1)
+            lifted = min(max(score + W_STOPLIST, COOLING_OFF_THRESHOLD), ceiling)
+            reasons.append(
+                _reason(
+                    "RECIPIENT_STOPLISTED",
+                    LAYER_GRAPH,
+                    lifted - score,
+                    n=ctx.stoplist_clients,
+                    window_hours=72,
+                )
+            )
+            reasons.sort(key=lambda r: (-r.score_delta, r.code))
+            score = lifted
         pair = ctx.first_day_payee
         if pair is None:
             recent = snapshot.settled_payee
@@ -774,7 +810,49 @@ class AntifraudEngine:
             out.append(_reason("SOCIAL_ENGINEERING_PATTERN", LAYER_BEHAVIORAL, W_SE_PATTERN))
         if ctx.is_new_device and is_night:
             out.append(_reason("ACCOUNT_TAKEOVER_PATTERN", LAYER_BEHAVIORAL, W_ATO_PATTERN))
+        if ctx.recent_loan_kzt > 0 and ctx.amount >= LOAN_LARGE_TRANSFER_KZT:
+            out.append(
+                _reason(
+                    "LOAN_LAST_24H",
+                    LAYER_BEHAVIORAL,
+                    W_LOAN_LAST_24H,
+                    loan=explain.fmt_tenge(ctx.recent_loan_kzt),
+                    amount=explain.fmt_tenge(ctx.amount),
+                )
+            )
+        if ctx.screen_share_active or ctx.remote_access_apps:
+            out.append(
+                _reason(
+                    "REMOTE_ACCESS_APP",
+                    LAYER_BEHAVIORAL,
+                    W_SCREEN_SHARE if ctx.screen_share_active else W_REMOTE_APP,
+                    apps=", ".join(ctx.remote_access_apps) or "screen_share",
+                    screen_share=ctx.screen_share_active,
+                )
+            )
+        breach = self._rule_breach(ctx, is_new_recipient, is_night)
+        if breach:
+            out.append(
+                _reason(
+                    "CLIENT_RULE_BREACH",
+                    LAYER_BEHAVIORAL,
+                    W_CLIENT_RULE_BREACH,
+                    rules=",".join(breach),
+                    limit=explain.fmt_tenge(ctx.rule_max_new_recipient_kzt or 0),
+                    amount=explain.fmt_tenge(ctx.amount),
+                )
+            )
         return out
+
+    @staticmethod
+    def _rule_breach(ctx: TransferContext, is_new_recipient: bool, is_night: bool) -> list[str]:
+        broken: list[str] = []
+        limit = ctx.rule_max_new_recipient_kzt
+        if limit is not None and is_new_recipient and ctx.amount > limit:
+            broken.append("max_new_recipient")
+        if ctx.rule_night_off and is_night:
+            broken.append("night_off")
+        return broken
 
     # --------------------------------------------------------------- layer 2a
     def _velocity(self, ctx: TransferContext, snap: VelocitySnapshot) -> list[RiskReason]:
