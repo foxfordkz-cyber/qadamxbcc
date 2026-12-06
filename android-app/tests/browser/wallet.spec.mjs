@@ -9,7 +9,7 @@ test("the team sign-in shows the brand card and links directly to jury rooms", a
   for (const [width, height] of [[360, 780], [1920, 1080]]) {
     await page.setViewportSize({ width, height });
     await page.goto("/");
-    await expect(page.locator(".access-switch")).toHaveAttribute("href", "https://saq-bol-jury.onrender.com/");
+    await expect(page.locator(".access-switch")).toHaveAttribute("href", "https://saq-bol-jury.up.railway.app/");
     await expect(page.locator('#personal-login select, [data-role]')).toHaveCount(0);
     await expect(page.locator(".access-art picture")).toHaveCount(0);
     await expect(page.locator(".access-card")).toBeVisible({ visible: width !== 360 });

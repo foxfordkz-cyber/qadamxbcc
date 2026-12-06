@@ -13,7 +13,7 @@
   <a href="https://saq-bol-bcc.zerdeliportald.workers.dev/pitch"><b>Питч · 5 мин</b></a> ·
   <a href="https://saq-bol-bcc.zerdeliportald.workers.dev/mobile?tour=1"><b>Демо · 2 мин</b></a> ·
   <a href="https://saq-bol-bcc.zerdeliportald.workers.dev/"><b>Сайт</b></a> ·
-  <a href="https://saq-bol-jury.onrender.com/"><b>Стенд жюри</b></a> ·
+  <a href="https://saq-bol-jury.up.railway.app/"><b>Стенд жюри</b></a> ·
   <a href="https://saq-bol-bcc.zerdeliportald.workers.dev/download/android/"><b>Android 2.9</b></a>
 </p>
 
@@ -52,7 +52,7 @@
 | --- | --- | --- |
 | Питч: 14 анимированных слайдов на казахском (→ / пробел, F — полный экран, T — таймер, N — заметки) | [/pitch](https://saq-bol-bcc.zerdeliportald.workers.dev/pitch) · [на русском](https://saq-bol-bcc.zerdeliportald.workers.dev/pitch?lang=ru) · PDF [ҚАЗ](docs/pitch/Saq-Bol-pitch-kk.pdf) / [РУС](docs/pitch/Saq-Bol-pitch-ru.pdf) · [текст выступления](docs/PITCH_5MIN_KK.md) | 5 мин |
 | Тур по продукту прямо в браузере, без входа | [Смотреть демо](https://saq-bol-bcc.zerdeliportald.workers.dev/mobile?tour=1) | 2 мин |
-| Настоящий сервер: роли, дела, граф, аналитика | [Стенд жюри](https://saq-bol-jury.onrender.com/) → **«Открыть с историей»** | 5 мин |
+| Настоящий сервер: роли, дела, граф, аналитика | [Стенд жюри](https://saq-bol-jury.up.railway.app/) → **«Открыть с историей»** | 5 мин |
 | Android-кошелёк | [APK 2.9](https://saq-bol-bcc.zerdeliportald.workers.dev/download/android/), SHA-256 в [манифесте](https://saq-bol-bcc.zerdeliportald.workers.dev/downloads/current.json) | 3 мин |
 | Экономика пилота и ответы на вопросы жюри | [/pitch/console](https://saq-bol-bcc.zerdeliportald.workers.dev/pitch/console) | — |
 

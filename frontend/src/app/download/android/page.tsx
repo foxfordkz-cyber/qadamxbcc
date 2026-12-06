@@ -76,7 +76,7 @@ function Installer() {
         <p>{kk ? "Жаңа дизайн командалық қолданбада. Бұрынғы сайт нұсқасы бөлек орнатылған күйінде қалады." : "Новый дизайн доступен в командном приложении. Прежняя версия с сайта сохраняется отдельно."}</p>
         <a download href={base + legacy.url}>{kk ? "Бұрынғы APK" : "Прежний APK"} · {legacy.version} ({legacy.versionCode})</a>
       </details>
-      <a className="installer-browser" href="https://saq-bol-jury.onrender.com/">{kk ? "Бөлек қазылар бөлмесі · деректері басқа" : "Отдельная комната жюри · другие данные"}<ArrowUpRight aria-hidden size={17} /></a>
+      <a className="installer-browser" href="https://saq-bol-jury.up.railway.app/">{kk ? "Бөлек қазылар бөлмесі · деректері басқа" : "Отдельная комната жюри · другие данные"}<ArrowUpRight aria-hidden size={17} /></a>
     </section>
   </main>;
 }

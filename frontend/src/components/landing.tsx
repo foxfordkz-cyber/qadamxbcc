@@ -17,6 +17,7 @@ import type { DropStage } from "./drop-scene";
 import { ScenarioPolicy } from "./scenario-policy";
 import { ModelTrial } from "./model-trial";
 import { CollectionComparison } from "./collection-comparison";
+import { AssistantDock } from "./assistant-dock";
 import "./landing.css";
 
 const dropSteps = [1, 2, 3, 4] as const;
@@ -300,5 +301,6 @@ export function Landing({ tourEnabled }: { tourEnabled: boolean }) {
         <Link href="/download/android">{L("heroDownload")}</Link><Link href="/pitch">{lang === "kk" ? "5 минуттық питч" : "Питч за 5 минут"}</Link><a href={walletEntry("wallet")}>{L("footWallet")}</a><a href={walletEntry("soc")}>{L("footSoc")}</a><a href={GITHUB} target="_blank" rel="noopener noreferrer">{L("footCode")}</a>
       </nav>
     </footer>
+    <AssistantDock />
   </div>;
 }

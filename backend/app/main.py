@@ -13,6 +13,7 @@ from sqlalchemy import text
 from app.api.limits import RequestLimits
 from app.api.security import require_soc_access, require_transfer_access
 from app.api.v1 import (
+    assistant,
     call_check,
     external_checks,
     integrations,
@@ -28,6 +29,7 @@ from app.core.resources import Resources
 from app.integrations.config import get_integration_settings
 from app.integrations.errors import IntegrationError
 from app.ml.features import Features
+from app.services.assistant import AssistantService
 from app.services.graph import GraphCapacityError
 from app.services.velocity import VelocityCapacityError
 
@@ -41,6 +43,8 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
         res = resources or Resources.build(cfg)
         await res.start()
         app.state.resources = res
+        if not hasattr(app.state, "assistant"):
+            app.state.assistant = AssistantService.from_settings(res.redis, cfg)
         async with AsyncExitStack() as stack:
             stack.push_async_callback(res.close)
             if cfg.render_telegram_test:
@@ -133,6 +137,7 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
     if cfg.environment != "pilot":
         api.include_router(payee_check.router, dependencies=[Depends(require_transfer_access)])
     api.include_router(scam_guide.router, dependencies=[Depends(require_transfer_access)])
+    api.include_router(assistant.router, dependencies=[Depends(require_transfer_access)])
     api.include_router(soc.router, dependencies=[Depends(require_soc_access)])
     api.include_router(trusted_contacts.router)
     api.include_router(external_checks.router)

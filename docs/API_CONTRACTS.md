@@ -195,6 +195,13 @@ Core BFF возвращает `{"error": "notFound" | "conflict" | "invalid" |
 |---|---|---|---|---|---|
 | `GET` | `/api/v1/scam-check/guide` | `X-BCC-API-Key` | — | `ScamGuide` | 200, 422 |
 
+### assistant
+
+| Метод | Путь | Доступ | Тело | Ответ | Коды в схеме |
+|---|---|---|---|---|---|
+| `GET` | `/api/v1/assistant/status` | `X-BCC-API-Key` | — | `AssistantStatus` | 200, 422 |
+| `POST` | `/api/v1/assistant/chat` | `X-BCC-API-Key` | `ChatRequest` | `ChatReply` | 200, 422 |
+
 ### soc
 
 | Метод | Путь | Доступ | Тело | Ответ | Коды в схеме |
