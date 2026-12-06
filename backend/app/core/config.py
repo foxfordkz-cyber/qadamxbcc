@@ -1,5 +1,6 @@
 """Application settings loaded from environment variables (prefix ``BCC_``)."""
 
+from decimal import Decimal
 from functools import lru_cache
 from typing import Any, Literal, Self
 from urllib.parse import urlparse
@@ -20,6 +21,8 @@ class Settings(BaseSettings):
     render_telegram_test: bool = False
     api_key: SecretStr | None = None
     soc_api_key: SecretStr | None = None
+    four_eyes_enabled: bool = True
+    return_four_eyes_threshold_kzt: Decimal = Field(Decimal("500000"), ge=0)
 
     database_url: str = "postgresql+asyncpg://bcc:bcc@localhost:5432/bcc_shield"
     redis_url: str = "redis://localhost:6379/0"

@@ -13,6 +13,7 @@ from sqlalchemy import text
 from app.api.limits import RequestLimits
 from app.api.security import require_soc_access, require_transfer_access
 from app.api.v1 import (
+    approvals,
     call_check,
     external_checks,
     integrations,
@@ -134,6 +135,7 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
         api.include_router(payee_check.router, dependencies=[Depends(require_transfer_access)])
     api.include_router(scam_guide.router, dependencies=[Depends(require_transfer_access)])
     api.include_router(soc.router, dependencies=[Depends(require_soc_access)])
+    api.include_router(approvals.router, dependencies=[Depends(require_soc_access)])
     api.include_router(trusted_contacts.router)
     api.include_router(external_checks.router)
     api.include_router(integrations.router)

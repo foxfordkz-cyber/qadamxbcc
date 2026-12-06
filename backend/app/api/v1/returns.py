@@ -1,12 +1,13 @@
 import uuid
 from typing import Annotated, cast
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
 
 from app.api.deps import EngineDep, SessionDep
 from app.api.v1.transfers import _http, admit_submission
 from app.core.config import Settings
 from app.schemas.returns import IncomingPage, IncomingPayment, ReturnAction, ReturnReview
+from app.services import four_eyes
 from app.services.payment_returns import ReturnService
 from app.services.recipient_flags import service_actor
 from app.services.transfers import DomainError
@@ -56,12 +57,34 @@ async def customer_action(
 
 @soc_router.post("/{original_id}/review")
 async def review(
-    original_id: uuid.UUID, body: ReturnReview, service: Scoped, request: Request
+    original_id: uuid.UUID,
+    body: ReturnReview,
+    service: Scoped,
+    request: Request,
+    response: Response,
+    officer: Annotated[str | None, Header(alias="X-SOC-Officer")] = None,
 ) -> IncomingPayment:
-    key = cast(Settings, request.app.state.settings).soc_api_key
+    settings = cast(Settings, request.app.state.settings)
+    key = settings.soc_api_key
     try:
+        if body.decision == "clear":
+            payment = await service.detail(original_id)
+            if four_eyes.Policy.of(settings).return_needs_second(payment.amount):
+                proposer = four_eyes.officer(officer)
+                await service.check_review(original_id, body)
+                row = await four_eyes.propose(
+                    service.session,
+                    "return_clear",
+                    original_id,
+                    {"stage": body.stage, "decision": body.decision},
+                    proposer,
+                )
+                response.status_code = 202
+                return payment.model_copy(update={"pending_approval_id": row.id})
         return await service.review(
             original_id, body, service_actor(key.get_secret_value() if key else None)
         )
+    except four_eyes.ApprovalError as exc:
+        raise HTTPException(exc.status, exc.code) from exc
     except DomainError as exc:
         raise _http(exc) from exc

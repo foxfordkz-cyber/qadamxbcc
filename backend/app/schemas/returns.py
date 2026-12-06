@@ -47,6 +47,7 @@ class IncomingPayment(BaseModel):
     can_appeal: bool
     refund_transaction_id: uuid.UUID | None
     refund_status: TransactionStatus | None
+    pending_approval_id: uuid.UUID | None = None
 
 
 class IncomingPage(BaseModel):

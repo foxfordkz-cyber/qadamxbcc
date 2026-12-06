@@ -97,7 +97,7 @@ async def world(session_factory: async_sessionmaker[AsyncSession]) -> AsyncItera
         await session.commit()
 
     redis = fakeredis.FakeAsyncRedis()
-    settings = Settings(database_url="sqlite+aiosqlite:///:memory:")
+    settings = Settings(database_url="sqlite+aiosqlite:///:memory:", four_eyes_enabled=False)
     resources = Resources.build(settings, session_factory=session_factory, redis=redis)
     app = create_app(settings, resources)
     async with app.router.lifespan_context(app):
