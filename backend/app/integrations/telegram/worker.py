@@ -51,10 +51,12 @@ async def send_notice(
         if not (
             contact.contact_consented_at
             and contact.owner_id == row.owner_id == tx.sender_id
-            and cfg.approval_chat_allowed(tx.sender_id, int(contact.telegram_chat_id))
             and matches_terms(approval, tx)
         ):
             raise DeliveryNotAttemptedError("approval_configuration_unavailable")
+        channel = cfg.approval_channel_status(tx.sender_id, int(contact.telegram_chat_id))
+        if channel != "ready":
+            raise DeliveryNotAttemptedError(channel)
         amount = fmt_tenge(float(approval.amount), with_tiyn=True)
         text = (
             f"Saq Bol · Учебный перевод\n{amount} ₸ → {approval.recipient_label}\n"
@@ -171,6 +173,11 @@ async def _deliver(
                         "recipient_not_allowlisted",
                         "approval_adapter_unavailable",
                         "approval_configuration_unavailable",
+                        "integrations_disabled",
+                        "telegram_disabled",
+                        "owner_channel_missing",
+                        "contact_chat_is_owner_chat",
+                        "contact_chat_not_allowlisted",
                     }
                     else "delivery_preflight_rejected"
                 )

@@ -212,6 +212,7 @@ def install_protection(app: FastAPI, settings: IntegrationSettings) -> None:
             "owner_channel_ready": (
                 settings.telegram_mode != "test" or owner in settings.family_owner_chats
             ),
+            "channel_status": settings.approval_channel_status(owner),
             "channel": (
                 "jury"
                 if getattr(app.state, "jury_contact_available", False)

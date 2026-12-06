@@ -125,7 +125,15 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
         except Exception as exc:
             # Never leak connection URLs, credentials or infrastructure errors.
             raise HTTPException(503, "Service dependencies are not ready") from exc
-        return {"status": "ready", "database": "ok", "redis": "ok", "model": "ok"}
+        guardian = request.app.state.integration_settings.guardian_status()
+        return {
+            "status": "ready",
+            "database": "ok",
+            "redis": "ok",
+            "model": "ok",
+            "guardian": "ready" if guardian == "ready" else "degraded",
+            "guardian_reason": guardian,
+        }
 
     api = APIRouter(prefix=cfg.api_prefix)
     api.include_router(transfers.router, dependencies=[Depends(require_transfer_access)])

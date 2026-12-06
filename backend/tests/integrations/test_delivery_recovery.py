@@ -56,7 +56,7 @@ async def test_local_refusal_is_terminal_without_provider_request(
         assert saved.message_id is None
         assert saved.attempts == 1
         assert saved.error_code == (
-            "approval_configuration_unavailable" if approval else "recipient_not_allowlisted"
+            "owner_channel_missing" if approval else "recipient_not_allowlisted"
         )
 
 

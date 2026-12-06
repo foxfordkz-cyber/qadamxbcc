@@ -261,6 +261,7 @@ def create_mobile_app(
     from app.mobile_gateway.passwords import PasswordLogin, verify
 
     app.state.guardian_username = cfg.telegram_username
+    app.state.integration_settings = core.state.integration_settings
     app.state.telegram_mode = core.state.integration_settings.telegram_mode
     app.state.mobile_bot = (
         cfg.telegram_username if core.state.integration_settings.telegram_mode == "test" else ""
