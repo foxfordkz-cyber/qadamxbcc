@@ -19,7 +19,7 @@ from app.integrations.errors import IntegrationError
 from app.integrations.models import GuardianReport, TrustedContact
 from app.models import Account, Transaction
 
-Category = Literal["impersonation", "safe_account", "remote_access", "other"]
+Category = Literal["impersonation", "safe_account", "remote_access", "money_mule", "other"]
 
 
 class ReportRequest(BaseModel):
@@ -48,7 +48,9 @@ class ReportRequest(BaseModel):
 class ReportOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: uuid.UUID
-    source: Literal["owner_demo", "trusted_contact", "guardian_timeout", "guardian_signal"]
+    source: Literal[
+        "owner_demo", "trusted_contact", "guardian_timeout", "guardian_signal", "self_reported"
+    ]
     category: Category
     description: str
     transaction_id: uuid.UUID | None

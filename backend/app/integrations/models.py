@@ -86,4 +86,6 @@ class GuardianReport(Base):
                 return "guardian_timeout"
             if self.idempotency_key == uuid.uuid5(self.id, "suspicion"):
                 return "guardian_signal"
+        if self.idempotency_key == uuid.uuid5(self.id, "self-reported"):
+            return "self_reported"
         return "trusted_contact" if self.contact_id is not None else "owner_demo"

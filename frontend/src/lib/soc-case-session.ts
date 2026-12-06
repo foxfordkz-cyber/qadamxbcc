@@ -4,7 +4,7 @@ import type { CaseAction, CaseOut } from "./soc-integrations";
 export const CASE_SESSION_KEY = "saq-bol-soc-cases-v1";
 export const caseStates = ["NEW", "IN_REVIEW", "NEEDS_INFORMATION", "ESCALATED", "RESOLVED", "CLOSED"] as const;
 export const caseStaff = ["demo_analyst_a", "demo_analyst_b"] as const;
-export const caseCategories = ["impersonation", "safe_account", "remote_access", "other"] as const;
+export const caseCategories = ["impersonation", "safe_account", "remote_access", "money_mule", "other"] as const;
 export const caseQuestions = ["caller_request", "remote_access", "secrecy_pressure"] as const;
 export const caseReasons = ["review_started", "needs_followup", "review_complete", "duplicate", "reopened"] as const;
 const pendingMarkerSchema = z.object({ caseId: z.uuid().nullable(), key: z.uuid(), action: z.enum(["open", "assign", "transition", "note", "request_information", "categorize"]) });
