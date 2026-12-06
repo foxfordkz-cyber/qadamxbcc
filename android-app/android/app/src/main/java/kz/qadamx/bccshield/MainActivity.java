@@ -7,6 +7,7 @@ public class MainActivity extends BridgeActivity {
     @Override public void onCreate(Bundle state) {
         registerPlugin(DeviceVault.class);
         registerPlugin(PacketPrinter.class);
+        registerPlugin(ShareInbox.class);
         super.onCreate(state);
     }
 }

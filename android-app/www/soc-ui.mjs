@@ -266,6 +266,7 @@ export function socUI(ctx) {
         '<span class="sx-case-top"><b class="sx-case-id">' + E(caseNo(c.id)) + "</b>" + pill(caseState(c.state), caseTone(c.state)) + "</span>" +
         "<strong>" + E(who || label(c.category)) + "</strong>" + (tx ? '<span class="sx-case-tx">' + tx + socIcon("out") + "</span>" : "") +
         (who ? '<span class="sx-tag">' + E(label(c.category)) + "</span>" : "") +
+        (c.source === "self_reported" ? '<span class="sx-tag self-reported">' + T("Сообщил сам", "Өзі хабарлады") + "</span>" : "") +
         '<span class="sx-case-foot"><small>' + T("Создано", "Құрылды") + " " + E(dayMonth(c.created_at)) + (c.version ? " · v" + Number(c.version) : "") + "</small>" + owner + "</span></button>";
     }).join("") + "</div>" : '<div class="sx-card sx-empty"><h3>' + T("По этому фильтру дел нет", "Бұл сүзгі бойынша іс жоқ") + "</h3></div>";
     const pager = '<div class="sx-feed-foot"><small>' + T("Показано", "Көрсетілді") + " " + num(items.length) + " " + plural(items.length, "дело", "дела", "дел", "іс") + (updated ? " · " + T("обновлено в", "жаңартылды") + " " + E(updated) : "") + '</small><span class="sx-spacer"></span>' +
@@ -322,7 +323,7 @@ export function socUI(ctx) {
 
   /* ---------- case ---------- */
   const flow = ["NEW", "IN_REVIEW", "NEEDS_INFORMATION", "CLOSED"];
-  function caseView({ data, events, tx, evidence, network, actions, closeForm, callback }) {
+  function caseView({ data, events, tx, evidence, network, actions, closeForm, callback, selfReport }) {
     if (!data) return "";
     const at = flow.indexOf(data.state === "RESOLVED" ? "CLOSED" : data.state === "ESCALATED" ? "IN_REVIEW" : data.state);
     const stepper = '<ol class="sx-steps">' + flow.map((k, i) => '<li class="' + (i < at ? "done" : i === at ? "now " + caseTone(k) : "") + '"><span>' + caseState(k) + "</span></li>").join("") + "</ol>";
@@ -330,7 +331,10 @@ export function socUI(ctx) {
       '<p class="sx-sub">' + E(dayMonth(data.created_at)) + " · v" + Number(data.version) + " · " + E(data.assignee ?? T("Не назначено", "Тағайындалмаған")) +
       (data.state === "ESCALATED" ? " · " + caseState("ESCALATED") : "") + "</p></div>" +
       (data.state === "NEW" ? '<button class="sx-primary" data-action="case-review" ' + disabled() + ">" + T("Взять в рассмотрение", "Қарауға алу") + "</button>" : "") + "</section>";
-    const statement = data.description ? card("sx-statement", "<h2>" + T("Заявление клиента", "Клиент өтініші") + "</h2><p>" + E(data.description) + "</p>" + (data.category ? '<span class="sx-flag">' + E(label(data.category)) + "</span>" : "")) : "";
+    const own = data.source === "self_reported" ? card("sx-statement sx-self-report", "<h2>" + T("Клиент сообщил сам", "Клиент өзі хабарлады") + '</h2><span class="sx-flag good">' + T("Самообращение", "Өз өтініші") + "</span>" +
+      (selfReport ? "<p>" + E(selfReport.summary || "") + "</p><dl class=\"sx-dl\"><dt>" + T("Код подтверждения", "Растау коды") + "</dt><dd><b>" + E(selfReport.code) + "</b></dd><dt>" + T("Дата обращения", "Өтініш күні") + "</dt><dd>" + E(dayMonth(selfReport.reported_at)) + "</dd><dt>" +
+        T("Заморожено", "Тоқтатылды") + "</dt><dd>" + amount(selfReport.reserved_kzt) + " · " + Number(selfReport.payments?.length || 0) + " " + T("поступл.", "түсім") + "</dd></dl>" : "<p class=\"sx-sub\">" + T("Подробности загружаются…", "Мәліметтер жүктелуде…") + "</p>")) : "";
+    const statement = own + (data.description ? card("sx-statement", "<h2>" + T("Заявление клиента", "Клиент өтініші") + "</h2><p>" + E(data.description) + "</p>" + (data.category ? '<span class="sx-flag">' + E(label(data.category)) + "</span>" : "")) : "");
     const linked = tx ? card("sx-linked", "<h2>" + T("Связанный перевод", "Байланысты аударым") + " " + socIcon("out") + "</h2>" +
       '<button class="sx-linked-row" data-detail="' + E(tx.transaction_id) + '" ' + disabled() + "><span>" + E(shortId(tx.transaction_id)) + "</span><span>" +
       E(shortName(tx.sender?.full_name || tx.sender?.display_name)) + (tx.sender ? " → " : "") + E(shortName(tx.recipient?.display_name)) + "</span><b>" + amount(tx.amount) + "</b>" + pill(bandName(tx.risk_score), band(tx.risk_score)) + "</button>" +

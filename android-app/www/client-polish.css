@@ -1,0 +1,414 @@
+/*
+ * Client polish, loaded after theme.css. Same design language (flat white cards on #F5F5FA,
+ * one brand green, amber only for a held transfer); tighter rhythm, larger touch targets
+ * (≥ 48 px) and larger small print for older clients. Compared against BCC, Kaspi and
+ * Freedom reference screens in docs/design-ref/.
+ */
+
+/* 1. Touch targets ≥ 48 px */
+html[data-product] #app :is(.locale-short, .topbar .text-button[data-action="language"]) {
+  min-height: 48px;
+  min-width: 56px;
+}
+html[data-product] #app :is(.topbar .back, .wallet-greeting [data-action="inbox"], .balance-privacy) {
+  min-width: 48px;
+  min-height: 48px;
+}
+html[data-product] #app .w-link {
+  min-height: 48px;
+  min-width: 48px;
+  padding-inline: 8px;
+  justify-content: center;
+}
+html[data-product] #app[data-actor="client"] :is(select, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), textarea) {
+  min-height: 48px;
+}
+html[data-product] #app .transfer-form input[name="amount"],
+html[data-product] #app input[name="amount"] {
+  min-width: 48px;
+}
+html[data-product] #app .segments .segment,
+html[data-product] #app .segments button {
+  min-height: 48px;
+}
+html[data-product] #app .sr-only {
+  min-height: 0;
+}
+
+/* 2. Small print is readable: nothing under 14 px on client screens */
+html[data-product] #app[data-actor="client"] :is(small, .fine, .hint, .screen-foot, .wb, .status-pill, .day-title span) {
+  font-size: max(0.875rem, 14px);
+  line-height: 1.4;
+}
+html[data-product] #app[data-actor="client"] .bottom-nav span {
+  font-size: 13px;
+  font-weight: 500;
+}
+html[data-product] #app[data-actor="client"] main p {
+  line-height: 1.45;
+}
+
+/* 3. Rhythm: one 12/16/24 scale between cards and sections */
+html[data-product] #app[data-actor="client"] main > .paper,
+html[data-product] #app[data-actor="client"] main > section.paper {
+  margin-block: 0 12px;
+  padding: 20px;
+}
+html[data-product] #app[data-actor="client"] .paper h2 {
+  margin: 0 0 8px;
+  font-size: 1.2rem;
+  line-height: 1.25;
+}
+html[data-product] #app[data-actor="client"] .wallet-section + .wallet-section {
+  margin-top: 16px;
+}
+
+/* 4. Home: the held transfer reads as one clear action, two lines */
+#app .wallet-check > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+#app .wallet-check > span b {
+  font-weight: 600;
+}
+#app .wallet-check > span small {
+  color: var(--warn-text);
+  font-weight: 500;
+}
+
+/* 5. Pause screen: "Why paused?" right under the amount */
+#app .why-paused {
+  border: 1px solid var(--warn-soft);
+}
+#app .why-paused h2::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 10px;
+  vertical-align: middle;
+  border-radius: 50%;
+  background: var(--warn);
+}
+#app .why-lead {
+  margin: 0 0 6px;
+  color: var(--ink);
+}
+#app .why-tip {
+  margin: 12px 0 0;
+  padding: 12px 14px;
+  border-radius: var(--r-ctl);
+  background: var(--brand-soft);
+  color: var(--brand-text);
+  font-weight: 500;
+}
+#app .op-number {
+  display: grid;
+  gap: 2px;
+  margin: 8px 4px 12px;
+  color: var(--muted);
+  font-size: 14px;
+}
+#app .op-number .break-id {
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+/* 6. Mule flow */
+#app .mule-head h1 {
+  margin: 4px 0 12px;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+#app .mule-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+#app .mule-steps li {
+  display: grid;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 3px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+}
+#app .mule-steps li b {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  color: var(--muted);
+}
+#app .mule-steps li.done {
+  border-color: var(--brand-soft);
+}
+#app .mule-steps li[aria-current="step"] {
+  border-color: var(--brand);
+  color: var(--ink);
+  font-weight: 600;
+}
+#app .mule-steps li[aria-current="step"] b {
+  color: var(--brand-text);
+}
+#app .mule-lead {
+  margin: 0 0 16px;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+#app .mule-prior {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  font-size: 15px;
+}
+#app #mule-form {
+  display: grid;
+  gap: 12px;
+}
+#app .mule-question {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 0;
+  padding: 16px;
+  border: 0;
+  border-radius: var(--r-tile);
+  background: var(--surface);
+}
+#app .mule-question legend {
+  float: left;
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0 0 4px;
+  padding: 0;
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+#app .mule-question label {
+  position: relative;
+  display: block;
+  margin: 0;
+}
+#app .mule-question input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+}
+#app .mule-question label span {
+  display: grid;
+  place-items: center;
+  min-height: 52px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--r-ctl);
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+#app .mule-question input:checked + span {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+#app .mule-question input:focus-visible + span {
+  box-shadow: var(--focus);
+}
+#app .mule-hint {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  line-height: 1.45;
+}
+#app .mule-hint.warn {
+  background: var(--warn-soft);
+  color: var(--warn-text);
+  font-weight: 500;
+}
+#app :is(#mule-form [type="submit"], .mule-freeze) {
+  width: 100%;
+  min-height: 56px;
+  font-size: 1.05rem;
+}
+#app .mule-payments {
+  display: grid;
+  margin-top: 8px;
+}
+#app .mule-payment {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  margin: 0;
+  padding: 8px 0;
+  font-weight: 400;
+}
+#app .mule-payment + .mule-payment {
+  border-top: 1px solid var(--line);
+}
+#app .mule-payment input {
+  width: 24px;
+  height: 24px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--brand);
+}
+#app .mule-payment span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+#app .mule-payment strong {
+  font-size: 1rem;
+}
+#app .mule-payment > b {
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  color: var(--brand-text);
+  white-space: nowrap;
+}
+#app .mule-call {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  margin: 12px 0 0;
+  padding: 8px 16px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+#app .mule-call b {
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  color: var(--brand-text);
+}
+#app .mule-receipt {
+  text-align: center;
+}
+#app .mule-receipt p {
+  margin: 0 0 10px;
+}
+#app .mule-ok {
+  display: inline-grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: var(--brand-soft);
+  color: var(--brand-text);
+  font-size: 28px;
+  font-style: normal;
+  font-weight: 700;
+}
+#app .mule-code-label {
+  color: var(--muted);
+  font-size: 14px;
+}
+#app .mule-code {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--ink);
+}
+#app .mule-facts {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  gap: 4px 16px;
+  margin: 4px 0 12px;
+}
+#app .mule-facts dt {
+  color: var(--muted);
+}
+#app .mule-facts dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: start;
+}
+#app .mule-next ul {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.5;
+}
+
+/* 7. Message check opened from Share: highlighted phrases */
+#app .shared-note {
+  margin: 0 0 12px;
+  padding: 12px 14px;
+  border-radius: var(--r-ctl);
+  background: var(--brand-soft);
+  color: var(--brand-text);
+  font-weight: 500;
+}
+#app .scan-verdict {
+  border: 1px solid var(--line);
+}
+#app .scan-verdict.danger {
+  border-color: var(--danger-bg);
+}
+#app .scan-verdict .verdict-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  font-size: 1.2rem;
+}
+#app .scan-verdict.danger .verdict-title {
+  color: var(--danger-text);
+}
+#app .scan-verdict.ok .verdict-title {
+  color: var(--brand-text);
+}
+#app .marked-text {
+  margin: 8px 0 12px;
+  padding: 12px 14px;
+  border-radius: var(--r-ctl);
+  background: var(--fill);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+#app .marked-text mark {
+  padding: 0 2px;
+  border-radius: 4px;
+  background: #ffe1a6;
+  color: inherit;
+}
+html[data-theme="dark"] #app .marked-text mark {
+  background: #7a5310;
+}
+html[data-product] #app[data-actor="client"] :is(.recipient-card select, select[name="payee_bank"]) {
+  min-height: 48px !important;
+}
+#app .mule-receipt > p::before {
+  content: none;
+  display: none;
+}
+/* Transfer steps: number above the label so Kazakh labels are never cut. */
+#app .transfer-steps {
+  gap: 10px;
+}
+#app .transfer-steps li {
+  display: grid;
+  gap: 2px;
+  white-space: normal;
+  overflow: visible;
+  font-size: 14px;
+  line-height: 1.25;
+}
+#app .transfer-steps li b {
+  margin-right: 0;
+}
