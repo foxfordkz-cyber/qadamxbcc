@@ -59,7 +59,12 @@ from app.services.antifraud import (
 )
 from app.services.call_check import CallCheck, CallCheckService
 from app.services.graph import MAX_GRAPH_NEIGHBOURS, GraphCapacityError, GraphStore
-from app.services.velocity import MAX_HISTORY_ROWS, SettledPayee, VelocityCapacityError
+from app.services.velocity import (
+    MAX_HISTORY_ROWS,
+    SettledPayee,
+    SettledPayment,
+    VelocityCapacityError,
+)
 
 QUESTIONNAIRE_LAYER = "questionnaire"
 BLOCKED_AFTER_RED_FLAG_SCORE = 90
@@ -341,7 +346,8 @@ class TransferService:
 
     async def _resolve_recipient(
         self, req: TransferEvaluateRequest, sender: Account
-    ) -> tuple[Account, bool, SettledPayee]:
+    ) -> tuple[Account, bool, SettledPayee, bool]:
+        """Recipient, first payment, first-day pair history, and whether it may be new today."""
         stmt = select(
             Account, GraphEdge.tx_count, GraphEdge.weight, GraphEdge.last_seen_at
         ).outerjoin(
@@ -366,13 +372,16 @@ class TransferService:
             raise NotFoundError("recipient not found")
         account, lifetime_count, weight, last_settled = row
         now = datetime.now(UTC)
+        recent_pair = not lifetime_count or (
+            last_settled is not None and now - timedelta(days=1) < last_settled
+        )
         if lifetime_count == 1 and now - timedelta(days=1) < last_settled <= now:
             # The single edge is written on approval with the bank's settlement
             # time. Its amount and age are available without another ledger read.
-            return account, False, SettledPayee(1, weight, weight)
+            return account, False, SettledPayee(1, weight, weight), True
         threshold = split_total_threshold(float(sender.avg_tx_amount))
         if (lifetime_count or 0) < 2 or round((weight or 0) + float(req.amount), 2) < threshold:
-            return account, not lifetime_count, SettledPayee()
+            return account, not lifetime_count, SettledPayee(), recent_pair
 
         # A concurrent approval can already be committed while its Redis outbox
         # is still pending. Confirm the pair from the ledger under the sender lock.
@@ -404,8 +413,61 @@ class TransferService:
             raise VelocityCapacityError("Settled sender history exceeds scorer capacity")
         if count != lifetime_count:
             # Older history or a legacy edge without its complete ledger: familiarity wins.
-            return account, False, SettledPayee()
-        return account, False, SettledPayee(count, float(total), float(largest))
+            return account, False, SettledPayee(), False
+        return account, False, SettledPayee(count, float(total), float(largest)), True
+
+    async def _new_payee_payments(self, sender: Account) -> tuple[SettledPayment, ...]:
+        """Settled payments of the last 24h to payees whose whole history is that window.
+
+        Read under the sender lock, like the first-day pair history: a concurrent approval
+        can be committed while its Redis projection is still pending.
+        """
+        now = datetime.now(UTC)
+        settled_at = func.coalesce(Transaction.resolved_at, Transaction.created_at)
+        recent = (
+            select(
+                Transaction.recipient_id,
+                Transaction.amount,
+                settled_at.label("settled_at"),
+            )
+            .where(
+                Transaction.sender_id == sender.id,
+                Transaction.status == TransactionStatus.APPROVED,
+                settled_at > now - timedelta(days=1),
+                settled_at <= now,
+            )
+            .limit(MAX_HISTORY_ROWS + 1)
+            .subquery()
+        )
+        rows = (
+            await self.session.execute(
+                select(
+                    recent.c.recipient_id,
+                    recent.c.amount,
+                    recent.c.settled_at,
+                    GraphEdge.tx_count,
+                ).outerjoin(
+                    GraphEdge,
+                    and_(
+                        GraphEdge.source_id == sender.id,
+                        GraphEdge.target_id == recent.c.recipient_id,
+                        GraphEdge.edge_type == EdgeType.TRANSFER,
+                    ),
+                )
+            )
+        ).all()
+        if len(rows) > MAX_HISTORY_ROWS:
+            raise VelocityCapacityError("Settled sender history exceeds scorer capacity")
+        counts = Counter(recipient for recipient, *_ in rows)
+        return tuple(
+            SettledPayment(
+                str(recipient),
+                float(amount),
+                (at if at.tzinfo else at.replace(tzinfo=UTC)).timestamp(),
+            )
+            for recipient, amount, at, lifetime in rows
+            if lifetime is not None and counts[recipient] == lifetime
+        )
 
     async def _refresh_device_peers(
         self, sender: Account, recipient: Account, supplied_device: str
@@ -553,7 +615,9 @@ class TransferService:
         tx_id: uuid.UUID,
         sender: Account,
     ) -> tuple[Account, TransferContext, CallCheck | None]:
-        recipient, is_first_payment, first_day_payee = await self._resolve_recipient(req, sender)
+        recipient, is_first_payment, first_day_payee, recent_pair = await self._resolve_recipient(
+            req, sender
+        )
         if sender.id == recipient.id:
             raise InvalidTransferError("sender and recipient must differ")
         active_hold = await self._active_hold(sender.id, recipient.id, datetime.now(UTC))
@@ -598,6 +662,11 @@ class TransferService:
             shared_network_size=shared_network_size,
             new_region=new_region,
             settled_payee_is_new=is_first_payment,
+            new_payee_payments=(
+                await self._new_payee_payments(sender)
+                if recent_pair or req.context.is_new_recipient
+                else ()
+            ),
             active_call=req.context.active_call or req.context.call_pressure_answer == "on_call",
             payment_requested_after_call=(
                 req.context.payment_requested_after_call

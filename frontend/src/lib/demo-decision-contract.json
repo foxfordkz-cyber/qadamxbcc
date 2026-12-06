@@ -43,6 +43,7 @@
         "ACTIVE_CALL",
         "AMOUNT_SPIKE",
         "DEPOSIT_WITHDRAWAL",
+        "NEW_PAYEE_DAILY_LIMIT",
         "NEW_RECIPIENT",
         "SOCIAL_ENGINEERING_PATTERN"
       ]

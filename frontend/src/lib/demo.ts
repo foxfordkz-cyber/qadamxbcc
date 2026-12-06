@@ -152,6 +152,43 @@ function splitPayeeReason(senderId: string, recipientId: string, amount: number,
     evidence: { settled_count: settledCount, n, settled_amount_kzt: settledCents / 100, total_kzt: total, threshold_kzt: threshold, window_hours: 24, amount: formatted },
   };
 }
+// Same rule and text as backend NEW_PAYEE_DAILY_LIMIT: money within 24 hours to payees
+// first paid within those 24 hours. It asks the questionnaire and never blocks.
+const NEW_PAYEE_DAILY_LIMIT = 300_000;
+function newPayeeLimitReason(senderId: string, recipientId: string, amount: number, isNew: boolean, score: number, now: number): Reason | null {
+  const payees = new Map<string, { cents: number; old: boolean }>();
+  if (senderId === ids.sender) payees.set(ids.friend, { cents: 0, old: true });
+  for (const row of rows()) {
+    if (row.sender.id !== senderId || row.status !== "approved") continue;
+    const paidAt = Date.parse(row.resolved_at ?? row.created_at);
+    if (paidAt > now) continue;
+    const entry = payees.get(row.recipient.id) ?? { cents: 0, old: false };
+    if (paidAt <= now - 86_400_000) entry.old = true;
+    else entry.cents += Math.round(Number(row.amount) * 100);
+    payees.set(row.recipient.id, entry);
+  }
+  const current = payees.get(recipientId);
+  if (!isNew && !(current && !current.old)) return null;
+  let totalCents = Math.round(amount * 100);
+  const fresh = new Set([recipientId]);
+  let n = 1;
+  for (const [payee, entry] of payees) {
+    if (entry.old || entry.cents === 0) continue;
+    totalCents += entry.cents;
+    fresh.add(payee);
+    n += rows().filter(row => row.sender.id === senderId && row.recipient.id === payee && row.status === "approved").length;
+  }
+  if (totalCents < NEW_PAYEE_DAILY_LIMIT * 100) return null;
+  const total = totalCents / 100;
+  const formatted = total.toLocaleString("ru-RU", { minimumFractionDigits: totalCents % 100 ? 2 : 0, maximumFractionDigits: 2 });
+  const limit = NEW_PAYEE_DAILY_LIMIT.toLocaleString("ru-RU");
+  return {
+    ...reason("NEW_PAYEE_DAILY_LIMIT", "velocity", Math.max(0, 40 - score),
+      `Осы аударыммен бірге бүгін жаңа алушыларға ${formatted} ₸ жіберілетін болады. Бұл жаңа алушыларға арналған тәуліктік ${limit} ₸ шектен асады.`,
+      `С этим переводом за сутки новым получателям уйдёт ${formatted} ₸. Это больше суточного лимита ${limit} ₸ для новых получателей.`),
+    evidence: { n, payees: fresh.size, total_kzt: total, limit_kzt: NEW_PAYEE_DAILY_LIMIT, window_hours: 24, amount: formatted, limit },
+  };
+}
 const almatyHour = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Almaty", hour: "2-digit", hourCycle: "h23" });
 export function evaluateDemo(input: TransferInput, now = Date.now(), capacity = 5000): Evaluation {
   if (input.request_id && abandoned().has(input.request_id)) throw new DemoError(409, "conflict");
@@ -206,6 +243,11 @@ export function evaluateDemo(input: TransferInput, now = Date.now(), capacity = 
   if (split) {
     reasons.push(split);
     score += split.score_delta;
+  }
+  const limit = newPayeeLimitReason(sender.id, recipient.id, Number(input.amount), isNew, score, now);
+  if (limit) {
+    reasons.push(limit);
+    score += limit.score_delta;
   }
   if (isNew && (requested || nightSpike)) {
     if (nightSpike) {

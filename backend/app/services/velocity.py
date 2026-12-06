@@ -58,6 +58,15 @@ class SettledPayee:
 
 
 @dataclass(frozen=True, slots=True)
+class SettledPayment:
+    """One settled outgoing payment of the sender, as stored in the 24h projection."""
+
+    recipient_id: str
+    amount: float
+    at: float  # epoch seconds of settlement
+
+
+@dataclass(frozen=True, slots=True)
 class VelocitySnapshot:
     sender_out: FlowStats
     sender_in: FlowStats
@@ -68,6 +77,8 @@ class VelocitySnapshot:
     settled_recipient_in: FlowStats = field(default_factory=FlowStats)
     settled_recipient_out: FlowStats = field(default_factory=FlowStats)
     settled_payee: SettledPayee = field(default_factory=SettledPayee)
+    # The sender's settled payments of the last 24h, without the attempt being scored.
+    settled_sender_payments: tuple[SettledPayment, ...] = ()
 
     def as_dict(self) -> dict[str, dict[str, dict[str, float]]]:
         return {
@@ -108,6 +119,21 @@ def _settled_payee(
             except ValueError:
                 continue
     return SettledPayee(len(amounts), fsum(amounts), max(amounts, default=0.0))
+
+
+def _settled_payments(
+    rows: list[tuple[bytes | str, float]], tx_id: str | None
+) -> tuple[SettledPayment, ...]:
+    payments = []
+    for member, ts in rows:
+        parts = _decode(member).split(":")
+        if len(parts) != 3 or parts[0] == tx_id:
+            continue
+        try:
+            payments.append(SettledPayment(parts[1], float(parts[2]), float(ts)))
+        except ValueError:
+            continue
+    return tuple(payments)
 
 
 def _aggregate(rows: list[tuple[bytes | str, float]], now: float) -> FlowStats:
@@ -236,6 +262,7 @@ class VelocityCounters:
             settled_recipient_in=_aggregate(rows[6], ts),
             settled_recipient_out=_aggregate(rows[7], ts),
             settled_payee=_settled_payee(rows[4], recipient_id, tx_id),
+            settled_sender_payments=_settled_payments(rows[4], tx_id),
         )
 
     async def record_settled(
