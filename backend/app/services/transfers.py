@@ -567,6 +567,11 @@ class TransferService:
             if not req.context.payment_requested_after_call:
                 # Preserve request IDs hashed before this optional signal was introduced.
                 payload["context"].pop("payment_requested_after_call", None)
+            # The same holds for the optional signals added later: absent means unchanged.
+            if not req.context.remote_access_apps:
+                payload["context"].pop("remote_access_apps", None)
+            if not req.context.screen_share_active:
+                payload["context"].pop("screen_share_active", None)
             payload["amount"] = str(req.amount.quantize(Decimal("0.01")))
             request_hash = hashlib.sha256(
                 json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
