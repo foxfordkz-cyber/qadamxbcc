@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.mobile_gateway.app import WEB_ASSETS, WEB_COOKIE
+from app.mobile_gateway.jury_entry import Lang, Role, install_demo_entry
 
 Factory = Callable[[int], AbstractAsyncContextManager[ASGIApp]]
 ROOM_COOKIE = "__Host-saq-jury"
@@ -146,6 +147,28 @@ _PUBLIC_LOGINS = (
 )
 
 
+_ONE_TAP = (
+    '<section class="one-tap" aria-labelledby="one-tap-title"><h2 id="one-tap-title">'
+    + bilingual("Бір батырмамен кіру", "Войти в один клик")
+    + "</h2><p>"
+    + bilingual(
+        "Логин мен құпиясөз қажет емес: жеке бөлме тарихымен ашылады.",
+        "Логин и пароль не нужны: личная комната откроется с историей.",
+    )
+    + '</p><div class="one-tap-roles">'
+    + "".join(
+        f'<form method="post" action="/jury/demo/{role}"><button type="submit">'
+        f"{bilingual(kk, ru)}</button></form>"
+        for role, kk, ru in (
+            ("client", "Клиент", "Клиент"),
+            ("officer", "SOC қызметкері", "Сотрудник SOC"),
+            ("platform", "Платформа әкімшісі", "Администратор платформы"),
+        )
+    )
+    + "</div></section>"
+)
+
+
 _HEAD = """<!doctype html><html lang="kk"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f5f5f1">
@@ -223,6 +246,7 @@ def landing(
         + title
         + message
         + intro
+        + _ONE_TAP
         + '<div class="room-actions">'
         + history
         + '<form method="post" action="/jury/start">'
@@ -428,6 +452,44 @@ def create_jury_app(
         return landing(
             message="<p>Шақырудың мерзімі өтті. / Срок приглашения истёк.</p>", status=404
         )
+
+    async def enter_role(request: Request, role: Role, lang: Lang | None) -> Response:
+        """Reuse the browser's live room or open one with history, then sign in as ``role``."""
+        current = request.cookies.get(ROOM_COOKIE)
+        key: str | None = None
+        with pool.borrow(current) as room:
+            if room and current:
+                key = current
+        if key is None:
+            try:
+                key = await pool.create(factory=history_factory or factory)
+            except Exception:
+                log.error("Jury wallet startup failed")
+        session: dict[str, object] | None = None
+        if key is not None:
+            with pool.borrow(key) as room:
+                issue = getattr(getattr(room, "app", None), "state", None)
+                issuer = getattr(issue, "issue_demo_session", None)
+                if room is not None and issuer is not None:
+                    session = await issuer(role)
+        if key is None or session is None:
+            busy = landing(
+                message="<p>Бөлме әзірге қолжетімсіз. / "
+                "Комната пока недоступна. Попробуйте позже.</p>",
+                status=503,
+                history_available=history_factory is not None,
+            )
+            busy.headers["Retry-After"] = "60"
+            return busy
+        language = f"&lang={lang}" if lang else ""
+        response = redirect(f"/wallet/#saq-enter={session['subject']}{language}")
+        response.set_cookie(ROOM_COOKIE, key, secure=True, httponly=True, samesite="lax")
+        response.set_cookie(
+            WEB_COOKIE, str(session["token"]), secure=True, httponly=True, samesite="strict"
+        )
+        return response
+
+    install_demo_entry(app, enter_role, same_origin)
 
     async def dispatch(scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "websocket":

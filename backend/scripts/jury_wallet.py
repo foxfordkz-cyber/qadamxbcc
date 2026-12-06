@@ -104,6 +104,7 @@ class JuryStorage:
                         integration,
                         browser_only=True,
                         transfer_key_origin=origin,
+                        demo_entry=True,
                     )
                     await install_jury_contact(app, sessions, integration, self.mobile.customer_id)
                     install_partner_signal(app)

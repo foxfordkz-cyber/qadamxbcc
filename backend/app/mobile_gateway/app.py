@@ -176,6 +176,7 @@ def create_mobile_app(
     *,
     browser_only: bool = False,
     transfer_key_origin: str | None = None,
+    demo_entry: bool = False,
 ) -> FastAPI:
     cfg = mobile or MobileSettings()
     core_cfg = settings or Settings()
@@ -389,6 +390,24 @@ def create_mobile_app(
             "ephemeral_store": cfg.ephemeral_store,
             "mode": "synthetic-test",
         }
+
+    async def issue_demo_session(role: str) -> dict[str, Any]:
+        """Jury rooms only: a one-tap synthetic sign-in. Not reachable over HTTP."""
+        principals = {
+            "client": Identity(role="client", subject=cfg.customer_id),
+            "officer": Identity(role="admin", subject=cfg.officer_id),
+            "platform": Identity(role="platform_admin", subject=cfg.platform_id),
+        }
+        if role not in principals or (
+            role == "platform" and not cfg.platform_hash.get_secret_value()
+        ):
+            raise HTTPException(404, "unavailable")
+        return await issue_session(app.state.resources, principals[role])
+
+    if demo_entry:
+        if not browser_only or cfg.auth_mode != "password":
+            raise ValueError("One-tap entry exists only in browser-only synthetic jury rooms")
+        app.state.issue_demo_session = issue_demo_session
 
     @app.get("/mobile/v1/session")
     async def current(principal: IdentityDep) -> dict[str, str | bool]:

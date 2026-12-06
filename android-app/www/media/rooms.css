@@ -20,6 +20,13 @@ main { display: grid; grid-template-columns: minmax(0,1.16fr) minmax(0,1fr); bor
 h1 { margin: 0 0 15px; font-size: clamp(33px, 4vw, 62px); letter-spacing: -.06em; line-height: 1.03; }
 p { color: #515d56; margin: .75rem 0; }
 .room-sample { color: #075c46; font-weight: 630; font-size: .91rem; }
+.one-tap { margin: 18px 0 6px; padding: 18px; border-radius: 20px; background: #e9f5ef; }
+.one-tap h2 { margin: 0 0 4px; font-size: 1.05rem; }
+.one-tap p { margin: 0 0 12px; color: #3f5249; font-size: .92rem; }
+.one-tap-roles { display: grid; gap: 8px; }
+.one-tap-roles form { margin: 0; }
+.one-tap-roles button { width: 100%; background: #087b5b; color: white; }
+.one-tap-roles button:hover { background: #075c46; }
 .room-actions { display: grid; gap: 8px; margin: 20px 0; }
 .room-actions form { margin: 0; }
 .room-actions button { width: 100%; background: white; border: 1px solid #bcc8bf; color: #29372f; }
