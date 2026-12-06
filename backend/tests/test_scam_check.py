@@ -1,9 +1,15 @@
+import json
 import socket
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
 
 from app.integrations.scam_check import MAX_TEXT, ScamCheckRequest, analyze, mask, normalize
+
+# The browser and Android wallet engine is tested against the same vectors.
+SHARED_VECTORS = Path(__file__).resolve().parents[1] / "qa/scam_obfuscation_v1.json"
+VECTORS = json.loads(SHARED_VECTORS.read_text(encoding="utf-8"))["vectors"]
 
 
 @pytest.mark.parametrize(
@@ -96,3 +102,68 @@ def test_deterministic_result_deduplicates_rules_and_does_not_echo() -> None:
 def test_masking_preserves_credential_context() -> None:
     result = analyze(ScamCheckRequest(text="Сообщите пароль: SYNTHETIC_SECRET"))
     assert [s.code for s in result.signals] == ["credentials"]
+
+
+@pytest.mark.parametrize("vector", VECTORS, ids=lambda vector: vector["input"][:24])
+def test_shared_obfuscation_vectors_fold_to_the_same_working_copy(vector: dict[str, str]) -> None:
+    assert normalize(vector["input"]) == vector["folded"]
+
+
+@pytest.mark.parametrize(
+    ("value", "code"),
+    [
+        ("Сообщите к0д п0дтверждения", "credentials"),
+        ("Сообщите к0д из смс", "credentials"),
+        ("Назовите п а р о л ь", "credentials"),
+        ("Назовите п@роль от приложения", "credentials"),
+        ("Переведите деньги на б-е-з-о-п-а-с-н-ы-й счёт", "safe_account"),
+        ("Переведите деньги на б_е_з_о_п_а_с_н_ы_й счёт", "safe_account"),
+        ("Пεреведите деньги на безοпасный счёт", "safe_account"),
+        ("Пере\u0301ведите де\u0301ньги на безопа\u0301сный счёт", "safe_account"),
+        ("Назовите пароооль", "credentials"),
+        ("Сооообщите код подтверждения", "credentials"),
+        ("Установите программу для удалееенного доступа", "remote_access"),
+        ("ПЕРЕBЕДИТЕ ДЕНЬГИ НА БЕЗОПАСНЫЙ СЧЁТ", "safe_account"),
+        ("HАЗОВИТЕ ПАРОЛЬ", "credentials"),
+        ("Aқшaны қayіпсіз шoтқa ayдapыңыз", "safe_account"),
+        ("Ақшαны қαуіпсіз шοтқа аударыңыз", "safe_account"),
+        ("Ақшаны қауiпсiз шотқа аударыңыз", "safe_account"),
+        ("Ақшаны қ а у і п с і з шотқа аударыңыз", "safe_account"),
+        ("Ақшаны қа\u0301уіпсіз шотқа ауда\u0301рыңыз", "safe_account"),
+        ("Ақшаны қауііііпсіз шотқа аударыңыз", "safe_account"),
+        ("Растау к0дын маған жіберіңіз", "credentials"),
+        ("БAHK ҚЫЗМЕТКЕРІ АҚША АУДАРУДЫ СҰРАДЫ", "impersonation"),
+    ],
+)
+def test_obfuscated_bilingual_signals_are_still_detected(value: str, code: str) -> None:
+    result = analyze(ScamCheckRequest(text=value))
+    assert code in {s.code for s in result.signals}
+
+
+@pytest.mark.parametrize(
+    ("text", "status"),
+    [
+        ("Перевёл 1000 тг маме за 10мин", "no_known_signals"),
+        ("А я в банк схожу, и с мамой поговорю", "no_known_signals"),
+        ("Мен ертең банкке барамын, а сен үйде бол", "no_known_signals"),
+        ("Никому не сообщайте код", "no_known_signals"),
+        ("Никогда не сообщайте код подтверждения", "insufficient_context"),
+        ("Н и к о г д а не сообщайте к0д п0дтверждения", "insufficient_context"),
+        ("Құпиясөзді ешкімге ж і б е р м е ң і з", "insufficient_context"),
+        ("Ақшаны қαуіпсіз шотқа аудармаңыз", "insufficient_context"),
+    ],
+)
+def test_folding_adds_no_signals_and_keeps_negations(text: str, status: str) -> None:
+    assert analyze(ScamCheckRequest(text=text)).status == status
+
+
+def test_folding_keeps_amounts_phones_ibans_and_addresses_maskable() -> None:
+    text = (
+        "Перевёл 1000 тг маме за 10мин. Позвоните +7 (700) 000-00-00, "
+        "счёт KZ000000000000000000, карта 4400 4302 1234 5678, пишите на иван@почта.рф"
+    )
+    assert "1000 тг маме за 10мин" in normalize(text)
+    masked, privacy = mask(text)
+    assert {"number", "iban", "email"} <= set(privacy.masked_categories)
+    for sentinel in ("700", "kz0000", "4302", "иван", "почта"):
+        assert sentinel not in masked

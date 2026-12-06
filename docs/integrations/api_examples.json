@@ -1223,7 +1223,7 @@
     },
     "status": 200,
     "response": {
-      "ruleset_version": "scam-rules-1.0.0",
+      "ruleset_version": "scam-rules-1.1.0",
       "language": "ru",
       "advisory_only": true,
       "status": "signals_detected",
@@ -1262,7 +1262,7 @@
     },
     "status": 200,
     "response": {
-      "ruleset_version": "scam-rules-1.0.0",
+      "ruleset_version": "scam-rules-1.1.0",
       "language": "kk",
       "advisory_only": true,
       "status": "signals_detected",

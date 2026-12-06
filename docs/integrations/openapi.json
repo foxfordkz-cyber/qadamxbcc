@@ -10512,7 +10512,7 @@
           "ruleset_version": {
             "type": "string",
             "title": "Ruleset Version",
-            "default": "scam-rules-1.0.0"
+            "default": "scam-rules-1.1.0"
           },
           "language": {
             "type": "string",
