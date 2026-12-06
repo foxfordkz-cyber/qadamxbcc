@@ -7,7 +7,7 @@ import uuid
 from datetime import timedelta
 
 from aiogram import Bot
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import get_settings
@@ -28,6 +28,8 @@ from app.integrations.telegram.schemas import ContactState, NotificationState
 from app.integrations.telegram.templates import ALERTS
 from app.models import Transaction, TransactionStatus
 from app.models.family_approval import FamilyApproval
+from app.models.outreach import OutreachNotice, OutreachTask
+from app.services import outreach
 from app.services.explain import fmt_tenge
 from app.services.family_approval import matches_terms
 
@@ -227,6 +229,62 @@ async def _deliver(
         await session.commit()
 
 
+async def deliver_outreach(
+    factory: async_sessionmaker[AsyncSession],
+    adapter: TelegramAdapter,
+    cfg: IntegrationSettings,
+) -> bool:
+    """Send one queued hub warning. At most MAX_TELEGRAM_PER_MINUTE are sent per minute."""
+    if not cfg.enabled or cfg.telegram_mode == "disabled":
+        return False
+    async with factory() as session:
+        recent = await session.scalar(
+            select(func.count())
+            .select_from(OutreachNotice)
+            .where(OutreachNotice.sent_at > utcnow() - timedelta(minutes=1))
+        )
+        if (recent or 0) >= outreach.MAX_TELEGRAM_PER_MINUTE:
+            return False
+        row = await session.scalar(
+            select(OutreachNotice)
+            .where(OutreachNotice.state == "queued")
+            .order_by(OutreachNotice.created_at, OutreachNotice.id)
+            .with_for_update(skip_locked=True)
+            .limit(1)
+        )
+        if row is None:
+            return False
+        task = await session.get(OutreachTask, row.task_id)
+        contact = await session.get(TrustedContact, row.contact_id)
+        if (
+            task is None
+            or task.state != "open"
+            or contact is None
+            or contact.state != ContactState.VERIFIED
+            or contact.contact_consented_at is None
+            or not contact.notifications_enabled
+            or not contact.telegram_chat_id
+        ):
+            # Consent was withdrawn or the task was closed after queueing: send nothing.
+            row.state = "failed"
+            row.error_code = "contact_unavailable"
+            await session.commit()
+            return True
+        lang = contact.language if contact.language in outreach.CONTACT_WARNING else "ru"
+        try:
+            async with asyncio.timeout(cfg.adapter_timeout_seconds):
+                row.message_id = await adapter.send(
+                    int(contact.telegram_chat_id), outreach.CONTACT_WARNING[lang], row.id, lang
+                )
+            row.state = "sent"
+            row.sent_at = utcnow()
+        except Exception:  # isolation boundary: no provider text is stored
+            row.state = "failed"
+            row.error_code = "delivery_failed"
+        await session.commit()
+        return True
+
+
 async def run(*, once: bool = False) -> None:
     cfg = get_integration_settings()
     if not cfg.enabled or cfg.telegram_mode == "disabled":
@@ -242,6 +300,7 @@ async def run(*, once: bool = False) -> None:
             try:
                 async with asyncio.timeout(15):
                     await deliver_one(factory, adapter, cfg)
+                    await deliver_outreach(factory, adapter, cfg)
             except Exception:
                 logging.getLogger("bcc.integrations").warning(
                     "DELIVERY_DEPENDENCY_ERROR", extra={"event_code": "DELIVERY_DEPENDENCY_ERROR"}
