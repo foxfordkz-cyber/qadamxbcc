@@ -37,6 +37,7 @@ class Room:
     contact_invite: str = field(default_factory=lambda: secrets.token_urlsafe(32))
     interview_route: str = field(default_factory=lambda: secrets.token_urlsafe(18))
     contact_session: str = field(default_factory=lambda: secrets.token_urlsafe(32))
+    draining: bool = False
 
 
 class RoomPool:
@@ -67,7 +68,7 @@ class RoomPool:
         finally:
             room.last_used = self.clock()
             room.active -= 1
-            if self.stopping:
+            if self.stopping or room.draining:
                 self.changed.set()
 
     async def release(self, room: Room) -> None:
@@ -122,6 +123,54 @@ class RoomPool:
         key = secrets.token_urlsafe(32)
         self.rooms[key] = Room(slot, app, context, self.clock())
         return key
+
+    async def recycle(self, key: str, factory: Factory, *, drain_seconds: float = 5) -> bool:
+        """Rebuild a room from fresh storage under the same key and invitations.
+
+        The room leaves the routing table first, so no new request can enter it while its
+        in-flight requests drain. Signed-in browsers must sign in again afterwards.
+        """
+        room = self.rooms.get(key)
+        if self.stopping or room is None or self.expired(room):
+            return False
+        del self.rooms[key]
+        room.draining = True
+        self.starting += 1
+        try:
+            try:
+                async with asyncio.timeout(drain_seconds):
+                    while room.active:
+                        self.changed.clear()
+                        await self.changed.wait()
+            except TimeoutError:
+                room.draining = False
+                self.rooms[key] = room
+                return False
+            try:
+                await room.context.__aexit__(None, None, None)
+            except Exception:
+                log.error("Could not close jury wallet slot %d", room.slot)
+                return False
+            try:
+                context = factory(room.slot)
+                app = await context.__aenter__()
+            except BaseException:
+                self.free.add(room.slot)
+                raise
+        finally:
+            self.starting -= 1
+            if self.stopping:
+                self.changed.set()
+        self.rooms[key] = Room(
+            room.slot,
+            app,
+            context,
+            self.clock(),
+            contact_invite=room.contact_invite,
+            interview_route=room.interview_route,
+            contact_session=room.contact_session,
+        )
+        return True
 
 
 def bilingual(kk: str, ru: str) -> str:
@@ -465,6 +514,10 @@ def create_jury_app(
                 key = await pool.create(factory=history_factory or factory)
             except Exception:
                 log.error("Jury wallet startup failed")
+        return await enter_room(key, role, lang)
+
+    async def enter_room(key: str | None, role: Role, lang: Lang | None) -> Response:
+        """Sign this browser in to room ``key`` as ``role`` and open the wallet."""
         session: dict[str, object] | None = None
         if key is not None:
             with pool.borrow(key) as room:
@@ -490,6 +543,9 @@ def create_jury_app(
         return response
 
     install_demo_entry(app, enter_role, same_origin)
+    from app.mobile_gateway.jury_autopilot import install_autopilot
+
+    install_autopilot(app, pool, factory, enter_room)
 
     async def dispatch(scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "websocket":
