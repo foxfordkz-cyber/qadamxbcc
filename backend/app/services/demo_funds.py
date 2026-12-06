@@ -23,7 +23,13 @@ async def posted_balance(db: AsyncSession, owner: UUID) -> Decimal:
             func.coalesce(tx.resolved_at, tx.created_at) <= utcnow(),
         )
     )
-    return OPENING + (delta or Decimal(0))
+    # A silent duress hold looks like a normal payment: the client's balance shows it spent.
+    held = await db.scalar(
+        select(func.sum(tx.amount)).where(
+            tx.sender_id == owner, tx.currency == "KZT", tx.duress_state == "held"
+        )
+    )
+    return OPENING + (delta or Decimal(0)) - (held or Decimal(0))
 
 
 async def disputed_total(db: AsyncSession, owner: UUID) -> Decimal:

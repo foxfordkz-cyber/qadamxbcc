@@ -68,7 +68,7 @@ def operation(tx: Transaction, name: str, owner: UUID) -> dict[str, Any]:
     return {
         "transaction_id": tx.id,
         "counterparty": name,
-        "status": tx.status,
+        "status": TransactionStatus.APPROVED if tx.duress_state == "held" else tx.status,
         "amount": money(tx.amount),
         "created_at": tx.created_at,
         "direction": "outgoing" if tx.sender_id == owner else "incoming",
@@ -164,8 +164,24 @@ def install_wallet(app: FastAPI) -> None:
                     bucket,
                     func.count(T.id),
                     total_amount(inbound),
-                    total_amount(and_(sent(owner), T.status == TransactionStatus.APPROVED)),
-                    func.sum(case((T.status == TransactionStatus.BLOCKED, 1), else_=0)),
+                    total_amount(
+                        and_(
+                            sent(owner),
+                            or_(T.status == TransactionStatus.APPROVED, T.duress_state == "held"),
+                        )
+                    ),
+                    func.sum(
+                        case(
+                            (
+                                and_(
+                                    T.status == TransactionStatus.BLOCKED,
+                                    T.duress_state.is_distinct_from("held"),
+                                ),
+                                1,
+                            ),
+                            else_=0,
+                        )
+                    ),
                     func.sum(case((T.status == TransactionStatus.COOLING_OFF, 1), else_=0)),
                 )
                 .where(or_(T.sender_id == owner, inbound), T.created_at.between(start, end))

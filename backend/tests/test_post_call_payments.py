@@ -189,9 +189,11 @@ async def test_legacy_idempotency_keys_are_stable_and_positive_report_changes_pa
     path = f"{API}/transfers/evaluate"
     first = (await world.client.post(path, json=body)).json()
     original = TransferEvaluateRequest.model_validate(body).model_dump(
-        mode="json", exclude={"request_id"}
+        mode="json", exclude={"request_id", "pin"}
     )
     original["context"].pop("payment_requested_after_call")
+    original["context"].pop("remote_access_apps")
+    original["context"].pop("screen_share_active")
     original["amount"] = "1000.00"
     legacy_hash = hashlib.sha256(
         json.dumps(original, sort_keys=True, separators=(",", ":")).encode()

@@ -1,12 +1,14 @@
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Header, HTTPException, Query, Request, Response, status
-from sqlalchemy import text
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import select, text
 
 from app.api.deps import EngineDep, SessionDep
-from app.models import TransactionStatus
+from app.models import Transaction, TransactionStatus
+from app.models.outreach import OutreachTask
 from app.schemas.funds_trace import FundsTrace
 from app.schemas.soc import (
     FeedResponse,
@@ -16,7 +18,15 @@ from app.schemas.soc import (
     RecipientFlagState,
 )
 from app.schemas.transfers import BankSessionObservation
-from app.services import four_eyes, network_context, recipient_flags, soc, submission_limits
+from app.services import duress as duress_hold
+from app.services import (
+    four_eyes,
+    network_context,
+    outreach,
+    recipient_flags,
+    soc,
+    submission_limits,
+)
 from app.services.edge_receipts import EdgeReceipts, edge_receipts
 from app.services.funds_trace import funds_trace
 from app.services.graph import GraphStore
@@ -160,6 +170,104 @@ async def flag_recipient(
     except four_eyes.ApprovalError as exc:
         raise HTTPException(exc.status, exc.code) from exc
     except recipient_flags.FlagError as exc:
+        raise HTTPException(exc.status, exc.code) from exc
+
+
+@router.get("/duress")
+async def duress_holds(session: SessionDep) -> dict[str, list[dict[str, object]]]:
+    """Silent duress holds waiting for an officer or for the automatic return."""
+    rows = await session.scalars(
+        select(Transaction)
+        .where(Transaction.duress_state == "held")
+        .order_by(Transaction.created_at)
+        .limit(100)
+    )
+    return {
+        "items": [
+            {
+                "transaction_id": tx.id,
+                "owner_id": tx.sender_id,
+                "amount": str(tx.amount),
+                "held_since": tx.created_at,
+                "returns_at": tx.duress_return_at,
+                "priority": "urgent",
+            }
+            for tx in rows
+        ]
+    }
+
+
+@router.post("/duress/{transaction_id}/return")
+async def return_duress_hold(
+    transaction_id: uuid.UUID,
+    session: SessionDep,
+    officer: Annotated[str | None, Header(alias="X-SOC-Officer")] = None,
+) -> dict[str, str]:
+    """Return the money now. The client's screen is not touched: the transfer simply reverses."""
+    try:
+        four_eyes.officer(officer)
+    except four_eyes.ApprovalError as exc:
+        raise HTTPException(exc.status, exc.code) from exc
+    if not await duress_hold.return_now(session, transaction_id, event="DURESS_OFFICER_RETURNED"):
+        raise HTTPException(404, "duress_hold_not_found")
+    return {"status": "returned"}
+
+
+class OutreachClose(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    outcome: Literal["reached", "no_answer", "not_victim", "declined"]
+
+
+def _task_out(task: OutreachTask) -> dict[str, object]:
+    return {
+        "id": task.id,
+        "hub_id": task.hub_id,
+        "client_id": task.client_id,
+        "via": task.via,
+        "payments": task.payments,
+        "amount_kzt": str(task.total_kzt),
+        "last_paid_at": task.last_paid_at,
+        "priority": task.priority,
+        "state": task.state,
+        "outcome": task.outcome,
+    }
+
+
+@router.post("/hubs/{account_id}/outreach")
+async def warn_hub_payers(account_id: uuid.UUID, session: SessionDep) -> dict[str, int]:
+    """The SOC button: callback tasks and warnings for everyone who paid this hub in 72 h."""
+    try:
+        return await outreach.run_for_hub(session, account_id)
+    except outreach.OutreachError as exc:
+        raise HTTPException(exc.status, exc.code) from exc
+
+
+@router.get("/outreach/tasks")
+async def outreach_queue(
+    session: SessionDep,
+    state: Literal["open", "done"] = "open",
+    hub_id: uuid.UUID | None = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> dict[str, list[dict[str, object]]]:
+    tasks = await outreach.queue(session, state=state, hub_id=hub_id, limit=limit)
+    return {"items": [_task_out(task) for task in tasks]}
+
+
+@router.post("/outreach/tasks/{task_id}/close")
+async def close_outreach_task(
+    task_id: uuid.UUID,
+    body: OutreachClose,
+    session: SessionDep,
+    officer: Annotated[str | None, Header(alias="X-SOC-Officer")] = None,
+) -> dict[str, object]:
+    try:
+        actor = four_eyes.officer(officer)
+        return _task_out(
+            await outreach.close_task(session, task_id, outcome=body.outcome, officer=actor)
+        )
+    except four_eyes.ApprovalError as exc:
+        raise HTTPException(exc.status, exc.code) from exc
+    except outreach.OutreachError as exc:
         raise HTTPException(exc.status, exc.code) from exc
 
 

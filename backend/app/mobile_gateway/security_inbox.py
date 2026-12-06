@@ -33,6 +33,7 @@ from app.integrations.telegram.schemas import ContactState, NotificationState
 from app.mobile_gateway.callbacks import case_query
 from app.models import Transaction, TransactionStatus
 from app.models.family_approval import FamilyApproval
+from app.models.outreach import OutreachTask
 
 LIMIT = 30
 
@@ -177,6 +178,12 @@ def history_messages(owner: UUID, now: datetime) -> list[Select[str, UUID, str, 
             GuardianReport.description.is_not(None),
         ),
         notice_messages(owner),
+        select(
+            literal("warning").label("kind"),
+            OutreachTask.id.label("object_id"),
+            literal("HUB_PAYMENT_WARNING").label("state"),
+            OutreachTask.created_at.label("time"),
+        ).where(OutreachTask.client_id == owner),
     ]
 
 

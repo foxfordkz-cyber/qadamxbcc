@@ -1647,6 +1647,395 @@
         }
       }
     },
+    "/api/v1/soc/duress": {
+      "get": {
+        "tags": [
+          "soc"
+        ],
+        "summary": "Duress Holds",
+        "description": "Silent duress holds waiting for an officer or for the automatic return.",
+        "operationId": "duress_holds_api_v1_soc_duress_get",
+        "parameters": [
+          {
+            "name": "X-BCC-SOC-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Bcc-Soc-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  },
+                  "title": "Response Duress Holds Api V1 Soc Duress Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/soc/duress/{transaction_id}/return": {
+      "post": {
+        "tags": [
+          "soc"
+        ],
+        "summary": "Return Duress Hold",
+        "description": "Return the money now. The client's screen is not touched: the transfer simply reverses.",
+        "operationId": "return_duress_hold_api_v1_soc_duress__transaction_id__return_post",
+        "parameters": [
+          {
+            "name": "transaction_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Transaction Id"
+            }
+          },
+          {
+            "name": "X-SOC-Officer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Soc-Officer"
+            }
+          },
+          {
+            "name": "X-BCC-SOC-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Bcc-Soc-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "title": "Response Return Duress Hold Api V1 Soc Duress  Transaction Id  Return Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/soc/hubs/{account_id}/outreach": {
+      "post": {
+        "tags": [
+          "soc"
+        ],
+        "summary": "Warn Hub Payers",
+        "description": "The SOC button: callback tasks and warnings for everyone who paid this hub in 72 h.",
+        "operationId": "warn_hub_payers_api_v1_soc_hubs__account_id__outreach_post",
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Account Id"
+            }
+          },
+          {
+            "name": "X-BCC-SOC-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Bcc-Soc-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer"
+                  },
+                  "title": "Response Warn Hub Payers Api V1 Soc Hubs  Account Id  Outreach Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/soc/outreach/tasks": {
+      "get": {
+        "tags": [
+          "soc"
+        ],
+        "summary": "Outreach Queue",
+        "operationId": "outreach_queue_api_v1_soc_outreach_tasks_get",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "open",
+                "done"
+              ],
+              "type": "string",
+              "default": "open",
+              "title": "State"
+            }
+          },
+          {
+            "name": "hub_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Hub Id"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "X-BCC-SOC-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Bcc-Soc-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  },
+                  "title": "Response Outreach Queue Api V1 Soc Outreach Tasks Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/soc/outreach/tasks/{task_id}/close": {
+      "post": {
+        "tags": [
+          "soc"
+        ],
+        "summary": "Close Outreach Task",
+        "operationId": "close_outreach_task_api_v1_soc_outreach_tasks__task_id__close_post",
+        "parameters": [
+          {
+            "name": "task_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Task Id"
+            }
+          },
+          {
+            "name": "X-SOC-Officer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Soc-Officer"
+            }
+          },
+          {
+            "name": "X-BCC-SOC-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Bcc-Soc-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutreachClose"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Close Outreach Task Api V1 Soc Outreach Tasks  Task Id  Close Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/soc/recipients/{account_id}/prior-receipts": {
       "get": {
         "tags": [
@@ -5555,7 +5944,8 @@
               "impersonation",
               "safe_account",
               "remote_access",
-              "other"
+              "other",
+              "duress"
             ],
             "title": "Category"
           },
@@ -5638,7 +6028,8 @@
               "impersonation",
               "safe_account",
               "remote_access",
-              "other"
+              "other",
+              "duress"
             ],
             "title": "Category"
           },
@@ -5693,6 +6084,15 @@
             "const": true,
             "title": "Demonstration Only",
             "default": true
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "urgent",
+              "normal"
+            ],
+            "title": "Priority",
+            "readOnly": true
           }
         },
         "type": "object",
@@ -5706,7 +6106,8 @@
           "version",
           "created_at",
           "status_since",
-          "expires_at"
+          "expires_at",
+          "priority"
         ],
         "title": "CaseOut"
       },
@@ -5756,7 +6157,8 @@
               "impersonation",
               "safe_account",
               "remote_access",
-              "other"
+              "other",
+              "duress"
             ],
             "title": "Category"
           }
@@ -6472,7 +6874,8 @@
               "impersonation",
               "safe_account",
               "remote_access",
-              "other"
+              "other",
+              "duress"
             ],
             "title": "Category"
           },
@@ -8673,6 +9076,26 @@
         ],
         "title": "OriginalPayer"
       },
+      "OutreachClose": {
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "reached",
+              "no_answer",
+              "not_victim",
+              "declined"
+            ],
+            "title": "Outcome"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "outcome"
+        ],
+        "title": "OutreachClose"
+      },
       "PartyOut": {
         "properties": {
           "id": {
@@ -9701,7 +10124,8 @@
               "impersonation",
               "safe_account",
               "remote_access",
-              "other"
+              "other",
+              "duress"
             ],
             "title": "Category"
           },
@@ -9767,7 +10191,8 @@
               "impersonation",
               "safe_account",
               "remote_access",
-              "other"
+              "other",
+              "duress"
             ],
             "title": "Category"
           },
@@ -10856,6 +11281,20 @@
             "pattern": "^KZT$",
             "title": "Currency",
             "default": "KZT"
+          },
+          "pin": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "password",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pin",
+            "description": "Confirmation PIN. Required once the client has set PINs; never stored."
           },
           "device_id": {
             "anyOf": [

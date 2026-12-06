@@ -6,13 +6,14 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
 
 from app.api.deps import SessionDep
 from app.db.locks import serialize_sender, serialized_identity
 from app.mobile_gateway.app import IdentityDep
 from app.mobile_gateway.protection import client
-from app.services import client_rules
+from app.schemas.transfers import check_pin_format
+from app.services import client_rules, duress_pin
 
 Money = Annotated[Decimal, Field(gt=0, le=client_rules.MAX_LOAN_KZT, decimal_places=2)]
 
@@ -72,8 +73,45 @@ def _loan(row: Any) -> dict[str, Any]:
     }
 
 
+class PinSetup(BaseModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    pin: SecretStr
+    duress_pin: SecretStr
+
+    @field_validator("pin", "duress_pin")
+    @classmethod
+    def _format(cls, value: SecretStr) -> SecretStr:
+        checked = check_pin_format(value)
+        assert checked is not None
+        return checked
+
+
 def install_client_rules(app: FastAPI) -> None:
     base = "/mobile/v1/protection"
+
+    @app.get(base + "/pin")
+    async def pin_state(principal: IdentityDep, session: SessionDep) -> dict[str, Any]:
+        # Only whether PINs are set. Nothing says which of the two is which.
+        return {"configured": await duress_pin.configured(session, client(principal))}
+
+    @app.put(base + "/pin")
+    async def set_pin(
+        body: PinSetup, principal: IdentityDep, session: SessionDep
+    ) -> dict[str, Any]:
+        owner = client(principal)
+        async with serialized_identity(session, owner):
+            await serialize_sender(session, owner)
+            try:
+                await duress_pin.set_pins(
+                    session,
+                    owner,
+                    pin=body.pin.get_secret_value(),
+                    duress_pin=body.duress_pin.get_secret_value(),
+                )
+            except duress_pin.PinSetupError:
+                raise HTTPException(422, "pins_must_differ") from None
+            await session.commit()
+        return {"configured": True}
 
     @app.get(base + "/rules")
     async def get_rules(principal: IdentityDep, session: SessionDep) -> dict[str, Any]:

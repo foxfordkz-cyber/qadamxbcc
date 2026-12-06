@@ -12,7 +12,7 @@ from app.schemas.transfers import (
     TransferEvaluateRequest,
     TransferEvaluateResponse,
 )
-from app.services import submission_limits
+from app.services import duress_pin, submission_limits
 from app.services.transfers import (
     ConflictError,
     DomainError,
@@ -22,6 +22,13 @@ from app.services.transfers import (
 )
 
 router = APIRouter(prefix="/transfers", tags=["transfers"])
+
+
+PIN_STATUS = {
+    duress_pin.PinRequiredError: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    duress_pin.PinInvalidError: status.HTTP_403_FORBIDDEN,
+    duress_pin.PinLockedError: status.HTTP_429_TOO_MANY_REQUESTS,
+}
 
 
 def _http(exc: DomainError) -> HTTPException:
@@ -53,6 +60,9 @@ async def evaluate_transfer(
     try:
         integrations = getattr(request.app.state, "integration_settings", None)
         return await TransferService(session, engine, integrations).evaluate(body)
+    except duress_pin.PinError as exc:
+        # Same text for a wrong PIN, whatever the PIN was close to.
+        raise HTTPException(PIN_STATUS.get(type(exc), 400), detail=exc.code) from exc
     except DomainError as exc:
         raise _http(exc) from exc
 
