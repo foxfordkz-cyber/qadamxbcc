@@ -286,10 +286,34 @@
               "title": "Language",
               "type": "string"
             },
+            "mute_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Mute At"
+            },
             "notifications_enabled": {
               "default": true,
               "title": "Notifications Enabled",
               "type": "boolean"
+            },
+            "revoke_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revoke At"
             },
             "state": {
               "$ref": "#/components/schemas/ContactState"

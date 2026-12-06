@@ -412,3 +412,13 @@ html[data-product] #app[data-actor="client"] :is(.recipient-card select, select[
 #app .transfer-steps li b {
   margin-right: 0;
 }
+/* Pending removal or silencing of a guardian: the server applies it after 24 hours. */
+#app .contact .contact-pending {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--warn-soft);
+  color: var(--warn-text);
+  font-size: 14px;
+  line-height: 1.4;
+}

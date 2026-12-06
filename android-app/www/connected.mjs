@@ -1594,7 +1594,15 @@ function render() {
       if (account?.telegram_bot) root.querySelector(".callout")?.remove();
       for (const [i,c] of (data?.contacts ?? []).entries()) {
         const saved = invitation?.[c.id];
-        if(c.state==="CONTACT_VERIFIED") root.querySelectorAll(".contact")[i]?.insertAdjacentHTML("beforeend",'<button class="secondary" data-pref="'+E(c.id)+'">'+(c.notifications_enabled?T("Выключить уведомления","Хабарламаларды өшіру"):T("Включить уведомления","Хабарламаларды қосу"))+'</button>');
+        const card = root.querySelectorAll(".contact")[i];
+        if(c.state==="CONTACT_VERIFIED" && (c.revoke_at || c.mute_at)){
+          // The server applies the owner's removal or silencing only after 24 hours.
+          card?.querySelector("[data-revoke]")?.remove();
+          card?.insertAdjacentHTML("beforeend",'<p class="contact-pending">'+E(c.revoke_at
+            ? T("Будет отключён ","Ажыратылады: ")+when(c.revoke_at)+T(". До этого близкий получает уведомления, мы уже сообщили ему об изменении.",". Оған дейін жақыныңызға хабарламалар келеді, біз оған өзгеріс туралы хабарладық.")
+            : T("Уведомления выключатся ","Хабарламалар өшеді: ")+when(c.mute_at)+T(". Мы уже сообщили об этом близкому.",". Бұл туралы жақыныңызға хабарладық."))+'</p><button class="secondary" data-keep="'+E(c.id)+'">'+(c.revoke_at?T("Оставить близкого","Жақынды қалдыру"):T("Не выключать уведомления","Хабарламаларды өшірмеу"))+'</button>');
+        }
+        else if(c.state==="CONTACT_VERIFIED") card?.insertAdjacentHTML("beforeend",'<button class="secondary" data-pref="'+E(c.id)+'">'+(c.notifications_enabled?T("Выключить уведомления","Хабарламаларды өшіру"):T("Включить уведомления","Хабарламаларды қосу"))+'</button>');
         if (saved && c.state === "CONTACT_PENDING_CONSENT") {
           const el = root.querySelectorAll(".contact")[i];
           const active = Date.parse(saved.expires) > Date.now();
@@ -1814,8 +1822,16 @@ root.addEventListener("click", async (event) => {
     render();
     return;
   }
+  if (b.dataset.keep) {
+    await perform(() => api(`trusted-contacts/${b.dataset.keep}/keep`, "POST", {}));
+    if (!error) await open("contacts");
+    return;
+  }
   if (b.dataset.revoke) {
-    if (confirm(T("Отозвать это согласие?", "Осы келісім қайтарылсын ба?"))) {
+    const verified = data?.contacts?.find((c) => c.id === b.dataset.revoke)?.state === "CONTACT_VERIFIED";
+    if (confirm(verified
+      ? T("Близкий будет отключён через 24 часа. Мы сразу сообщим ему об этом, а до отключения он продолжит получать уведомления. Отключить?", "Жақыныңыз 24 сағаттан кейін ажыратылады. Біз оған бірден хабарлаймыз, ал оған дейін хабарламалар келе береді. Ажырату керек пе?")
+      : T("Отозвать это согласие?", "Осы келісім қайтарылсын ба?"))) {
       await perform(() =>
         api(`trusted-contacts/${b.dataset.revoke}`, "DELETE"),
       );

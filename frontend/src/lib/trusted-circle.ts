@@ -29,7 +29,9 @@ export function ownerCapability(owner: string, key: string, ttlSeconds = 300, no
   return `${payload}:${createHmac("sha256", key).update(payload).digest("hex")}`;
 }
 
-const contactSchema = z.object({ id: z.uuid(), state: z.string(), alias: z.string().optional().default(""), notifications_enabled: z.boolean().optional().default(true) });
+const contactSchema = z.object({ id: z.uuid(), state: z.string(), alias: z.string().optional().default(""), notifications_enabled: z.boolean().optional().default(true),
+  // An owner removal or silencing waits 24 hours; until then the contact stays active.
+  revoke_at: z.string().nullable().optional().default(null), mute_at: z.string().nullable().optional().default(null) });
 const contactsSchema = z.object({ state: z.string(), contacts: z.array(contactSchema) });
 const notificationSchema = z.object({ id: z.uuid(), contact_id: z.uuid(), state: z.enum(notificationStates), expires_at: z.string(), attempts: z.number().int().nonnegative().optional().default(0) });
 
