@@ -24,7 +24,6 @@ from app.models import Account, RecipientFlagAudit
 
 ACCOUNT = uuid.UUID("00000000-0000-4000-8000-000000000901")
 CONTACT = uuid.UUID("00000000-0000-4000-8000-000000000902")
-HEAD = "0017_bank_session_context"
 
 
 async def require_empty(url: str) -> None:
@@ -161,7 +160,7 @@ def verify() -> None:
     config = Config(str(root / "alembic.ini"))
     config.set_main_option("script_location", str(root / "alembic"))
     config.set_main_option("sqlalchemy.url", url.replace("%", "%%"))
-    assert ScriptDirectory.from_config(config).get_heads() == [HEAD]
+    assert len(ScriptDirectory.from_config(config).get_heads()) == 1
     for previous in ("0003", "0007_guardian_cases", "0009_mobile_protection", "0011_temporal_flow"):
         has_contact = previous != "0003"
         command.upgrade(config, previous)

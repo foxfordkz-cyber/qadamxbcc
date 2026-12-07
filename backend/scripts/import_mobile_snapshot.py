@@ -115,7 +115,8 @@ async def transfer(snapshot: Path, destination_url: str, *, dry_run: bool = Fals
                         SELECT FROM pg_catalog.pg_class c
                         JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
                         WHERE n.nspname <> 'information_schema' AND n.nspname !~ '^pg_'
-                          AND NOT (n.nspname = 'public' AND c.relname = 'audit_chain_seq_seq')
+                          AND NOT (n.nspname = 'public'
+                                   AND c.relname IN ('audit_chain_seq_seq', 'audit_chain_head_id_seq'))
                           AND (c.relkind IN ('S', 'm', 'f')
                                OR (n.nspname <> 'public' AND c.relkind IN ('r', 'p')))
                     )
