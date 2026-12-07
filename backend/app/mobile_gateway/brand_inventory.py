@@ -11,21 +11,11 @@ from pydantic import BaseModel, ConfigDict, Field
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
+from app.integrations.link_check import OFFICIAL_DOMAINS, OFFICIAL_HANDLES, REGISTRY_KEY
 from app.mobile_gateway.app import IdentityDep
 
-KEY = "bcc:mobile:brand-inventory:v1"
+KEY = REGISTRY_KEY
 RETENTION = 30 * 86400
-# www.bcc.kz links its chat and official application deep links.
-OFFICIAL_DOMAINS = (
-    "bcc.kz",
-    "centercredit.kz",
-    "bcclife.kz",
-    "bcc-invest.kz",
-    "bcc-kz.onelink.me",
-    "bcc-business-mobile.onelink.me",
-    "junior-bank.onelink.me",
-)
-OFFICIAL_HANDLES = {"bankcentercredit_bot", "bcckz", "bcc_kz", "bcc_kz_news", "bcc_kz_bot"}
 
 
 class Observation(BaseModel):

@@ -90,3 +90,16 @@ class GuardianReport(Base):
             if self.idempotency_key == uuid.uuid5(self.id, "suspicion"):
                 return "guardian_signal"
         return "trusted_contact" if self.contact_id is not None else "owner_demo"
+
+
+class BotScanCheck(Base):
+    """One bot check. Keyed hashes only: the content and the chat id are never stored."""
+
+    __tablename__ = "bot_scan_checks"
+    __table_args__ = (Index("ix_bot_scan_chat_time", "chat_hash", "created_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    chat_hash: Mapped[str] = mapped_column(String(64))
+    content_hash: Mapped[str] = mapped_column(String(64))
+    verdict: Mapped[str] = mapped_column(String(24))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)

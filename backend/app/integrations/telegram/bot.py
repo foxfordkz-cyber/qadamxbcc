@@ -20,12 +20,14 @@ from aiogram.types import (
     Message,
 )
 from redis.asyncio import Redis
+from redis.exceptions import RedisError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.config import get_settings
 from app.db.session import build_engine, build_session_factory
 from app.integrations.config import IntegrationSettings, get_integration_settings
 from app.integrations.errors import IntegrationError
+from app.integrations.link_check import REGISTRY_KEY
 from app.integrations.telegram.assistant_ui import configure_commands
 from app.integrations.telegram.assistant_ui import language as preferred_language
 from app.integrations.telegram.guardian import TEXT, build_router, keyboard, menu
@@ -61,7 +63,17 @@ def build_ingress_router(
             count, _ = await pipe.execute()
         return int(count) <= cfg.rate_limit_per_minute
 
-    router.include_router(build_router(factory, admitted))
+    async def registry() -> set[str]:
+        """SOC-observed lookalikes. If Redis fails the built-in checks still run."""
+        try:
+            async with asyncio.timeout(0.5):
+                rows = await redis.zrange(REGISTRY_KEY, 0, -1)
+        except (RedisError, TimeoutError):
+            return set()
+        return {(r.decode() if isinstance(r, bytes) else str(r)).split("|", 1)[0] for r in rows}
+
+    scan_key = cfg.signing_key.get_secret_value().encode()
+    router.include_router(build_router(factory, admitted, scan_key, registry))
 
     @router.message(Command("connect"))
     async def connect(message: Message) -> None:
