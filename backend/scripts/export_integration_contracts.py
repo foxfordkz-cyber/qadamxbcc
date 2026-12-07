@@ -16,8 +16,8 @@ from app.api.v1 import (
     scam_check,
     trusted_contacts,
 )
+from app.integrations.bot_scan import HEADINGS, TEXT
 from app.integrations.scam_check import EXPLANATIONS, ScamCheckRequest, analyze
-from app.integrations.telegram.scam_check import COPY as SCAN_COPY
 from app.integrations.timeline import LABELS
 from app.main import create_app
 
@@ -136,7 +136,10 @@ def export() -> None:
     texts = json.loads((DOCS / "ui_texts.json").read_text(encoding="utf-8"))
     texts["scam_check"] = {
         "statuses": {
-            code: {lang: SCAN_COPY[lang][code] for lang in ("ru", "kk")}
+            code: {
+                lang: TEXT[lang]["signals"] if code == "signals_detected" else HEADINGS[lang][code]
+                for lang in ("ru", "kk")
+            }
             for code in ("signals_detected", "no_known_signals", "insufficient_context")
         },
         "signals": {code: {"ru": value[0], "kk": value[1]} for code, value in EXPLANATIONS.items()},
