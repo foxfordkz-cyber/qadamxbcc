@@ -33,7 +33,7 @@ async function signIn(context, origin, login, password, role) {
   const session = await reply.json();
   expect(session.role).toBe(role);
   expect(session).not.toHaveProperty("token");
-  await expect(page.locator('[data-nav="home"]')).toBeEnabled();
+  await expect(page.locator('[data-nav="home"]').first()).toBeEnabled();
   return { page, subject: session.subject };
 }
 
@@ -118,7 +118,7 @@ test("three personal accounts share a protected case and separate operational me
       await close.locator("button").click();
       await expect(close).toHaveCount(0);
       await client.page.bringToFront();
-      await client.page.locator('[data-nav="home"]').click();
+      await client.page.locator('[data-nav="home"]').first().click();
       await client.page.locator(`[data-inbox-state="CASE_REVIEW_CLOSED"][data-object-id="${report.id}"]`).click();
       const receipt = client.page.locator(".desk-resolution");
       await expect(receipt).toContainText(caseFile.id);
@@ -142,7 +142,7 @@ test("three personal accounts share a protected case and separate operational me
 
     await test.step("Technical dashboard reflects the evaluation and enforces distinct permissions", async () => {
       await platform.page.bringToFront();
-      await platform.page.locator('[data-nav="home"]').click();
+      await platform.page.locator('[data-nav="home"]').first().click();
       const metrics = await api(platform, "/admin/metrics");
       expect(metrics.scope).toBe("wallet_transfer_api");
       expect(metrics.requests).toBeGreaterThan(initialMetrics.requests);

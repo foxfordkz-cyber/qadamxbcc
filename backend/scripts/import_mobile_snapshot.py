@@ -103,7 +103,11 @@ async def transfer(snapshot: Path, destination_url: str, *, dry_run: bool = Fals
                 if set(versions.scalars()) != heads:
                     raise SnapshotError("Target Alembic revision differs from this release")
                 for table in tables:
-                    if (await target.execute(select(table).limit(1))).first() is not None:
+                    rows = (await target.execute(select(table).limit(2))).mappings().all()
+                    # Migration 0018 seeds the empty audit chain head: that is schema, not data.
+                    if table.name == "audit_chain_head" and [r["last_seq"] for r in rows] == [0]:
+                        continue
+                    if rows:
                         raise SnapshotError("Target contains data")
                 extra_storage = await target.scalar(
                     text("""
@@ -111,6 +115,7 @@ async def transfer(snapshot: Path, destination_url: str, *, dry_run: bool = Fals
                         SELECT FROM pg_catalog.pg_class c
                         JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
                         WHERE n.nspname <> 'information_schema' AND n.nspname !~ '^pg_'
+                          AND NOT (n.nspname = 'public' AND c.relname = 'audit_chain_seq_seq')
                           AND (c.relkind IN ('S', 'm', 'f')
                                OR (n.nspname <> 'public' AND c.relkind IN ('r', 'p')))
                     )
@@ -123,6 +128,10 @@ async def transfer(snapshot: Path, destination_url: str, *, dry_run: bool = Fals
                 for table in tables:
                     stmt = records(table)
                     expected_hash = hashlib.sha256()
+                    if table.name == "audit_chain_head":
+                        if source.execute(stmt).first() is None:
+                            continue  # keep the migration's genesis row
+                        await target.execute(table.delete())
                     for batch in source.execute(stmt).mappings().partitions(500):
                         groups: dict[tuple[str, ...], list[dict[str, Any]]] = {}
                         for row in batch:
@@ -143,6 +152,12 @@ async def transfer(snapshot: Path, destination_url: str, *, dry_run: bool = Fals
                         raise SnapshotError("Row comparison failed for " + table.name)
                 if dry_run:
                     await target.rollback()
+                else:
+                    # Sequences ignore rollback, so move it only for a real import.
+                    await target.exec_driver_sql(
+                        "SELECT setval('public.audit_chain_seq_seq', max(seq)) "
+                        "FROM public.audit_chain HAVING max(seq) IS NOT NULL"
+                    )
                 return total
     finally:
         src.dispose()
