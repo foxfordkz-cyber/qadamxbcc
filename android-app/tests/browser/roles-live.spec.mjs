@@ -147,7 +147,7 @@ test("three personal accounts share a protected case and separate operational me
       expect(metrics.scope).toBe("wallet_transfer_api");
       expect(metrics.requests).toBeGreaterThan(initialMetrics.requests);
       expect(metrics.buckets).toHaveLength(15);
-      await expect(platform.page.locator(".desk-stats dd").first()).toHaveText(String(metrics.requests));
+      await expect(platform.page.locator(".sx-kpi strong").first()).toHaveText(String(metrics.requests));
       await platform.page.locator('[data-nav="staff"]').click();
       await expect(platform.page.locator(`[data-staff="${officer.subject}"]`)).toBeVisible();
       await api(platform, guardian + "/soc/cases/" + caseFile.id, { status: 403 });
