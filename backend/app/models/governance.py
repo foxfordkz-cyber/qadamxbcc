@@ -65,6 +65,25 @@ class AuditChainHead(Base):
     last_hash: Mapped[str] = mapped_column(String(64))
 
 
+class TransferReceipt(Base):
+    """Public reference to a protective transfer decision anchored in ``audit_chain``.
+
+    ``code`` is the unguessable public identifier printed on the client's receipt. The
+    chain records are the source of truth; this row only points at them by hash and keeps
+    the bank's last signature over the receipt statement.
+    """
+
+    __tablename__ = "transfer_receipts"
+
+    transaction_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    code: Mapped[str] = mapped_column(String(32), unique=True)
+    decision_hash: Mapped[str] = mapped_column(String(64))
+    resolution_hash: Mapped[str | None] = mapped_column(String(64))
+    signed_hash: Mapped[str | None] = mapped_column(String(64))
+    public_key: Mapped[str | None] = mapped_column(String(64))
+    signature: Mapped[str | None] = mapped_column(String(128))
+
+
 STOPLIST_SOURCES = (
     "victim_complaint",
     "guardian_scam",

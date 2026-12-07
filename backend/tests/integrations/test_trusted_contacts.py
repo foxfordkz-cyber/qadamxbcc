@@ -120,8 +120,7 @@ async def test_delivery_guards(iw: IntegrationWorld, failure: str) -> None:
     elif failure == "disabled":
         iw.cfg.telegram_mode = "disabled"
     elif failure == "revoke":
-        response = await iw.remove_now(contact)
-        assert response.status_code == 200
+        await iw.revoke(contact)
     else:
         async with iw.factory() as session:
             row = await session.get(ContactNotification, uuid.UUID(str(queued["id"])))
@@ -275,9 +274,10 @@ async def test_callback_authentication(
 
 async def test_revoked_consent_prevents_future_notifications(iw: IntegrationWorld) -> None:
     contact = await iw.verified()
-    for _ in range(2):
-        response = await iw.remove_now(contact)
-        assert response.status_code == 200
+    await iw.revoke(contact)
+    response = await iw.client.delete(f"{ROOT}/{contact}", headers=iw.auth())
+    assert response.status_code == 200
+    assert response.json()["state"] == "CONTACT_REVOKED"
     tx = await iw.transfer()
     response = await iw.client.post(
         f"{ROOT}/transactions/{tx['transaction_id']}/notifications",

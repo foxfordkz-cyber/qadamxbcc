@@ -68,7 +68,7 @@ async def test_delayed_retry_rechecks_consent_deadline_and_core(
     rejected.send.side_effect = RejectedDeliveryError(120)
     await deliver_one(iw.factory, rejected, iw.cfg)
     if guard == "revoke":
-        assert (await iw.remove_now(contact)).status_code == 200
+        await iw.revoke(contact)
     else:
         async with iw.factory() as session:
             saved = await session.get(ContactNotification, uuid.UUID(str(row["id"])))

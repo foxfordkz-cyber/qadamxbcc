@@ -30,7 +30,12 @@ async def test_circle_five_independent_contacts_no_fanout(iw: IntegrationWorld) 
     assert await iw.deliver()
     assert len(iw.adapter.messages) == 1
     assert uuid.UUID(str(queued["id"])) in iw.adapter.messages
-    await iw.remove_now(ids[0])
+    # A pending removal still occupies the slot until its 24 hours are over.
+    await iw.client.delete(f"{ROOT}/{ids[0]}", headers=iw.auth())
+    assert (
+        await iw.client.post(ROOT, headers=iw.auth(), json={"owner_consent": True})
+    ).status_code == 409
+    await iw.elapse_change(ids[0])
     assert (
         await iw.client.post(ROOT, headers=iw.auth(), json={"owner_consent": True})
     ).status_code == 201
@@ -43,7 +48,10 @@ async def test_circle_preferences_rechecked_before_delivery(iw: IntegrationWorld
     path = f"{ROOT}/{cid}/preferences"
     first = await iw.client.patch(path, headers=iw.auth(), json=body)
     assert first.status_code == 200
+    assert first.json()["notifications_enabled"]
+    assert first.json()["mute_at"]
     assert (await iw.client.patch(path, headers=iw.auth(), json=body)).json() == first.json()
+    await iw.elapse_change(cid)
     assert await iw.deliver()
     assert not iw.adapter.messages
     async with iw.factory() as session:
@@ -62,7 +70,7 @@ async def test_circle_preferences_rechecked_before_delivery(iw: IntegrationWorld
             )
             == 1
         )
-    await iw.remove_now(cid)
+    await iw.revoke(cid)
     after = await iw.client.patch(
         path, headers=iw.auth(), json={**body, "notifications_enabled": True}
     )

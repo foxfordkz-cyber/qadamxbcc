@@ -1,5 +1,5 @@
 {
-  "ruleset_version": "scam-rules-1.0.0",
+  "ruleset_version": "scam-rules-1.1.0",
   "corpus_sha256": "5a95f9ab9616f5a0e6682db4280d4677e24d6831026f71f8b7b370964d4bc40d",
   "scope": "40 authored synthetic challenge cases; paired RU/KK scenarios are correlated",
   "limitations": "No training/tuning split, prevalence estimate, independent holdout or bank data. Ablation reuses the same lexicon. Insufficient context counts as not detected. Known misses and false positives remain visible; no production accuracy claim.",
@@ -326,13 +326,13 @@
   },
   "latency": {
     "scope": "offline rules only; excludes HTTP, Redis, DB, Telegram and antifraud engine",
-    "python": "3.12.16",
+    "python": "3.12.14",
     "platform": "Windows",
     "iterations": 1000,
     "errors": 0,
     "error_rate": 0,
-    "p50_ms": 0.0962,
-    "p95_ms": 0.1962,
-    "p99_ms": 0.3002
+    "p50_ms": 0.0568,
+    "p95_ms": 0.0851,
+    "p99_ms": 0.0974
   }
 }

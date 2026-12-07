@@ -153,7 +153,7 @@ async def test_recipient_report_requires_live_consent(iw: IntegrationWorld) -> N
     assert (await iw.client.get(f"{ROOT}/{rid}", headers=iw.auth())).status_code == 404
     assert (await iw.client.get(ROOT, headers=iw.auth())).json() == []
     assert (await iw.client.get(f"{ROOT}/{rid}", headers=iw.auth("soc"))).status_code == 200
-    await iw.remove_now(str(cid))
+    await iw.revoke(str(cid))
     from app.integrations.errors import IntegrationError
 
     async with iw.factory() as session:

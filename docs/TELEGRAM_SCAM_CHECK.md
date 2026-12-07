@@ -41,5 +41,5 @@ every other number is `unverified`.
 
 ## Deployment
 
-Migration `0023_bot_scan_checks`. The hash key is the existing
+Migration `0025_bot_scan_checks`. The hash key is the existing
 `BCC_INTEGRATIONS_SIGNING_KEY`; no new variables.

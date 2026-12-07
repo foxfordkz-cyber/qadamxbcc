@@ -23,7 +23,7 @@ from app.integrations.models import ContactNotification, TrustedContact
 from app.integrations.telegram.schemas import NotificationState
 from app.models import RiskEvent, Transaction, TransactionStatus
 from app.schemas.transfers import TransferEvaluateResponse
-from app.services import explain
+from app.services import explain, transfer_receipts
 from app.services.duress_pin import RETURN_AFTER
 
 __all__ = ["RETURN_AFTER", "calm_response", "open_incident", "return_due", "return_now"]
@@ -119,6 +119,7 @@ async def _release(session: AsyncSession, tx: Transaction, now: datetime, event:
         )
     )
     record(session, tx.sender_id, tx.id, tx.id, event)
+    await transfer_receipts.anchor_resolution(session, tx, event)
 
 
 async def return_now(session: AsyncSession, tx_id: uuid.UUID, *, event: str) -> bool:

@@ -38,9 +38,13 @@ class TrustedContact(Base):
     # Keyed hash of the number the client typed; the number itself is never stored.
     phone_hash: Mapped[str | None] = mapped_column(String(64))
     phone_verified_at: Mapped[datetime | None] = mapped_column()
-    # Set when the client removed this person: it takes effect at this time.
-    removal_at: Mapped[datetime | None] = mapped_column()
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    # The owner's request to remove a consented contact or silence it takes effect only at
+    # these times; until then the contact keeps receiving alerts (CHANGE_GRACE in the service).
+    revoke_at: Mapped[datetime | None] = mapped_column()
+    mute_at: Mapped[datetime | None] = mapped_column()
+    # "queued" until the worker has told the contact about the pending change, then "sent"/"failed".
+    change_notice: Mapped[str | None] = mapped_column(String(8))
 
 
 class ContactNotification(Base):
@@ -94,6 +98,8 @@ class GuardianReport(Base):
                 return "guardian_timeout"
             if self.idempotency_key == uuid.uuid5(self.id, "suspicion"):
                 return "guardian_signal"
+        if self.idempotency_key == uuid.uuid5(self.id, "self-reported"):
+            return "self_reported"
         return "trusted_contact" if self.contact_id is not None else "owner_demo"
 
 

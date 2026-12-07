@@ -1,10 +1,10 @@
-"""Family rules: phone match, delayed removal, approval notices, code word hint."""
+"""Family rules: phone match, approval notices, code word hint."""
 
 import sqlalchemy as sa
 from alembic import op
 
-revision = "0024_family_rules"
-down_revision = "0023_bot_scan_checks"
+revision = "0026_family_rules"
+down_revision = "0025_bot_scan_checks"
 branch_labels = None
 depends_on = None
 
@@ -12,7 +12,6 @@ depends_on = None
 def upgrade() -> None:
     op.add_column("trusted_contacts", sa.Column("phone_hash", sa.String(64)))
     op.add_column("trusted_contacts", sa.Column("phone_verified_at", sa.DateTime(timezone=True)))
-    op.add_column("trusted_contacts", sa.Column("removal_at", sa.DateTime(timezone=True)))
     op.create_table(
         "family_notices",
         sa.Column("id", sa.Uuid(), primary_key=True),
@@ -35,6 +34,5 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.drop_table("family_code_words")
     op.drop_table("family_notices")
-    op.drop_column("trusted_contacts", "removal_at")
     op.drop_column("trusted_contacts", "phone_verified_at")
     op.drop_column("trusted_contacts", "phone_hash")

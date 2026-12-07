@@ -54,7 +54,9 @@ class ContactOut(BaseModel):
     state: ContactState
     language: str
     created_at: datetime
-    removal_at: datetime | None = None
+    # Pending owner changes: the contact stays active and notified until these times.
+    revoke_at: datetime | None = None
+    mute_at: datetime | None = None
 
 
 class InvitationOut(BaseModel):

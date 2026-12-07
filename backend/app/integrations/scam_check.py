@@ -10,7 +10,7 @@ Language = Literal["ru", "kk"]
 SignalCode = Literal[
     "safe_account", "credentials", "remote_access", "secrecy", "impersonation", "advance_fee"
 ]
-RULESET_VERSION = "scam-rules-1.0.0"
+RULESET_VERSION = "scam-rules-1.1.0"
 PRIVACY_VERSION = "local-mask-1.0.0"
 MAX_TEXT = 2000
 
@@ -94,19 +94,88 @@ LIMITATION = (
     "түсіну мүмкін; сілтемелер мен жіберуші тексерілмеді.",
 )
 
-# A limited set of visual Latin substitutions only inside Cyrillic words; not transliteration.
-LOOKALIKES = str.maketrans("aceopxykmt", "асеорхукмт")
+# Obfuscation folding. frontend/src/lib/message-patterns.mjs mirrors every step with original
+# offsets; backend/qa/scam_obfuscation_v1.json pins both engines to the same working copy.
+# Visual substitutions apply only inside words that already contain Cyrillic; not transliteration.
+# Case matters: B/H look Cyrillic only as capitals, u/n/r only in lowercase. Greek ν υ β μ γ η λ
+# are left alone: none of them reliably looks like one Cyrillic letter.
+LOOKALIKES = {
+    **dict(zip("aceopxykmtACEOPXYKMT", "асеорхукмтасеорхукмт", strict=True)),
+    **dict(zip("BHunriI", "внипгіі", strict=True)),  # i/I are Kazakh і
+    **dict(zip("αεικοπρτχΑΒΕΗΙΚΜΟΠΡΤΥΧ", "аеікопртхавенікмопртух", strict=True)),
+}
+# A digit stands for a letter only when no other digit touches it, so amounts stay numbers.
+DIGIT_LETTERS = {"0": "о", "3": "з", "4": "ч", "6": "б"}
+# Latin rule keywords glued to a Cyrillic suffix (SMSке instead of SMS-ке) stay Latin.
+KEEP_LATIN = frozenset({"sms", "otp", "cvv", "pin", "anydesk", "teamviewer"})
+# A spaced run made only of ordinary one-letter words ("а я в") is ordinary text.
+ONE_LETTER_WORDS = frozenset("абвежикосуя")
+IGNORED_CATEGORIES = frozenset({"Cf", "Mn", "Me"})
+CYRILLIC = re.compile(r"[\u0400-\u052f]")
+LETTER = r"[^\W\d_]"
+SEPARATOR = r"(?:\s+|\s*[.\-_*|·•\u2010-\u2015\u2219\u22c5]{1,2}\s*)"
+SPACED = re.compile(rf"(?<![^\W_]){LETTER}(?:{SEPARATOR}{LETTER}){{2,}}(?![^\W_])")
+TOKEN = re.compile(r"(?:[^\W_]|@)+")
+FOREIGN_LETTERS = re.compile(r"[^\W\d_\u0400-\u052f]+")
+EMAIL_TAIL = re.compile(r"[\w.-]+\.[\w-]")
+REPEATED = re.compile(r"([\u0400-\u052f])\1{2,}")
+
+
+def _join_spaced(match: re.Match[str]) -> str:
+    letters: list[str] = re.findall(LETTER, match[0])
+    if all(c.casefold() in ONE_LETTER_WORDS for c in letters):
+        return match[0]
+    return "".join(letters)
+
+
+def _lookalike(char: str) -> str:
+    # A precomposed accented shape (ó, ά) counts as its base letter.
+    for candidate in (char, unicodedata.normalize("NFD", char)[0]):
+        if candidate in LOOKALIKES:
+            return LOOKALIKES[candidate]
+    return char
+
+
+def _fold_lookalikes(match: re.Match[str]) -> str:
+    if not CYRILLIC.search(match[0]):
+        return match[0]
+    return FOREIGN_LETTERS.sub(
+        lambda run: run[0] if run[0].casefold() in KEEP_LATIN else "".join(map(_lookalike, run[0])),
+        match[0],
+    )
+
+
+def _fold_symbols(match: re.Match[str]) -> str:
+    token = match[0]
+    if not CYRILLIC.search(token):
+        return token
+    chars = list(token)
+    for i, char in enumerate(token):
+        before, after = token[i - 1 : i], token[i + 1 : i + 2]
+        touches_digit = before.isdecimal() or after.isdecimal()
+        if char in DIGIT_LETTERS and not touches_digit and (before.isalpha() or after.isalpha()):
+            chars[i] = DIGIT_LETTERS[char]
+        # An address keeps its @ so the email mask still applies.
+        elif (
+            char == "@"
+            and before.isalpha()
+            and after.isalpha()
+            and not EMAIL_TAIL.match(match.string, match.start() + i + 1)
+        ):
+            chars[i] = "а"
+    return "".join(chars)
 
 
 def normalize(text: str) -> str:
     value = "".join(
-        c for c in unicodedata.normalize("NFKC", text).casefold() if unicodedata.category(c) != "Cf"
-    ).replace("ё", "е")
-    return re.sub(
-        r"[a-z\u0400-\u052f]+",
-        lambda m: m[0].translate(LOOKALIKES) if re.search(r"[\u0400-\u052f]", m[0]) else m[0],
-        value,
+        c
+        for c in unicodedata.normalize("NFKC", text)
+        if unicodedata.category(c) not in IGNORED_CATEGORIES
     )
+    value = SPACED.sub(_join_spaced, value)
+    value = TOKEN.sub(_fold_lookalikes, value).casefold().replace("ё", "е")
+    value = TOKEN.sub(_fold_symbols, value)
+    return REPEATED.sub(r"\1", value)
 
 
 MASKS = (
@@ -141,14 +210,15 @@ def mask(text: str) -> tuple[str, PrivacySummary]:
 
 # Bounded clauses avoid combining an unrelated action from a distant paragraph.
 ACTION = (
-    r"перев[ео]д|перевести|отправ|сообщ|назов|назват|введ|оплат|внес|аудар|жібер|айтың|беріңіз|төле"
+    r"перев[ео]д|перевести|отправ|соо?бщ|назов|назват|введ|оплат|внес|"
+    r"аудар|жібер|айтың|беріңіз|төле"
 )
 MONEY = r"деньг|счет|счёт|код|парол|ақша|шот|құпиясөз|otp|cvv|pin"
 RULES: dict[SignalCode, tuple[str, str]] = {
     "safe_account": (r"безопасн\w*\s+счет|резервн\w*\s+счет|қауіпсіз\s+шот", ACTION),
     "credentials": (r"смс|sms|otp|cvv|pin|код\w*\s+подтвержд|парол|растау\s+код|құпиясөз", ACTION),
     "remote_access": (
-        r"anydesk|teamviewer|удаленн\w*\s+доступ|қашықтан|экран",
+        r"anydesk|teamviewer|удален\w*\s+доступ|қашықтан|экран",
         r"установ|скача|включ|орнат|қосыңыз",
     ),
     "secrecy": (
@@ -161,7 +231,7 @@ RULES: dict[SignalCode, tuple[str, str]] = {
     ),
     "advance_fee": (
         r"приз|выигрыш|ваканси|работ\w*\s+.{0,20}(?:получ|доступ)|кредит|жүлде|ұтыс|несие|жұмыс",
-        r"предоплат|взнос|комисси|алдын\s+ала\s+төлем",
+        r"предоплат|взнос|комисс?и|алдын\s+ала\s+төлем",
     ),
 }
 COMPILED = {code: (re.compile(a), re.compile(b)) for code, (a, b) in RULES.items()}

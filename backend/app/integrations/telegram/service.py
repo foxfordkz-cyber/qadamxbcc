@@ -1,9 +1,9 @@
 import hashlib
 import secrets
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.base import utcnow
@@ -28,35 +28,8 @@ from app.services import stoplist
 from app.services.family_approval import matches_terms
 
 CONTACT_LIMIT = 5
-
-
-async def erase(session: AsyncSession, row: TrustedContact) -> None:
-    """End a permission now: wipe the address and cancel what is still queued."""
-    row.state = ContactState.REVOKED
-    row.invitation_hash = None
-    row.telegram_chat_id = None
-    row.phone_hash = None
-    row.removal_at = None
-    row.alias = ""
-    row.notifications_enabled = False
-    record(session, row.owner_id, row.id, row.id, row.state)
-    queued = await session.scalars(
-        select(ContactNotification)
-        .where(
-            ContactNotification.contact_id == row.id,
-            ContactNotification.state == NotificationState.QUEUED,
-        )
-        .with_for_update()
-    )
-    for notification in queued:
-        notification.state = NotificationState.REVOKED
-        record(
-            session,
-            row.owner_id,
-            notification.id,
-            notification.correlation_id,
-            notification.state,
-        )
+# Same 24 hours as switching off family protection or second confirmation.
+CHANGE_GRACE = timedelta(hours=24)
 
 
 class TrustedContactService:
@@ -71,7 +44,8 @@ class TrustedContactService:
         )
         if account is None:
             raise IntegrationError(404, "owner_not_found")
-        await family.finalize_removals(self.session, owner)
+        if await settle_due(self.session, owner=owner):
+            await self.session.commit()
         existing = list(
             (
                 await self.session.scalars(
@@ -111,20 +85,53 @@ class TrustedContactService:
             raise IntegrationError(404, "contact_not_found")
         if row.state == ContactState.REVOKED:
             raise IntegrationError(409, "contact_revoked")
-        if (row.alias, row.notifications_enabled, row.language) != (
-            body.alias,
-            body.notifications_enabled,
-            body.language,
-        ):
+        changed = False
+        if (row.alias, row.language) != (body.alias, body.language):
             row.alias = body.alias
-            row.notifications_enabled = body.notifications_enabled
             row.language = body.language
             record(self.session, owner, row.id, row.id, "CONTACT_PREFERENCES_UPDATED")
+            changed = True
+        if body.notifications_enabled and row.mute_at is not None:
+            row.mute_at = None
+            self._drop_unsent_notice(row)
+            record(self.session, owner, row.id, row.id, "CONTACT_MUTE_CANCELLED")
+            changed = True
+        elif body.notifications_enabled != row.notifications_enabled:
+            if body.notifications_enabled or not consented(row):
+                row.notifications_enabled = body.notifications_enabled
+                record(self.session, owner, row.id, row.id, "CONTACT_PREFERENCES_UPDATED")
+            elif row.mute_at is None:
+                # Silencing a guardian is what a scammer asks for first: it waits like removal.
+                row.mute_at = utcnow() + CHANGE_GRACE
+                row.change_notice = "queued"
+                record(self.session, owner, row.id, row.id, "CONTACT_MUTE_SCHEDULED")
+            changed = True
+        if changed:
             await self.session.commit()
         return row
 
+    async def keep(self, owner: uuid.UUID, contact_id: uuid.UUID) -> TrustedContact:
+        """Cancel the owner's pending removal or silencing; the contact stays as it was."""
+        row = await self.get_contact(contact_id)
+        if row.owner_id != owner:
+            raise IntegrationError(404, "contact_not_found")
+        if row.state == ContactState.REVOKED:
+            raise IntegrationError(409, "contact_revoked")
+        if row.revoke_at is not None or row.mute_at is not None:
+            row.revoke_at = row.mute_at = None
+            self._drop_unsent_notice(row)
+            record(self.session, owner, row.id, row.id, "CONTACT_CHANGE_CANCELLED")
+            await self.session.commit()
+        return row
+
+    @staticmethod
+    def _drop_unsent_notice(row: TrustedContact) -> None:
+        if row.change_notice == "queued" and row.revoke_at is None and row.mute_at is None:
+            row.change_notice = None
+
     async def contacts(self, owner: uuid.UUID) -> ContactsOut:
-        await family.finalize_removals(self.session, owner)
+        if await settle_due(self.session, owner=owner):
+            await self.session.commit()
         rows = list(
             (
                 await self.session.scalars(
@@ -157,6 +164,8 @@ class TrustedContactService:
         )
         if row is None:
             raise IntegrationError(404, "contact_not_found")
+        if settle(self.session, row, utcnow()):
+            await flush_revokes(self.session)
         return row
 
     async def bind(self, token: str, chat_id: int) -> TrustedContact:
@@ -224,7 +233,7 @@ class TrustedContactService:
             raise IntegrationError(409, "contact_not_pending")
         if row.phone_hash != family.phone_hash(self.cfg, phone):
             record(self.session, row.owner_id, row.id, row.id, "CONTACT_PHONE_MISMATCH")
-            await erase(self.session, row)
+            await revoke_now(self.session, row)
             await self.session.commit()
             raise IntegrationError(409, "phone_mismatch")
         row.phone_verified_at = utcnow()
@@ -257,7 +266,7 @@ class TrustedContactService:
             record(self.session, subject.owner_id, subject.id, approver.id, "CONTACT_VERIFIED")
         else:
             record(self.session, subject.owner_id, subject.id, approver.id, "CONTACT_REFUSED")
-            await erase(self.session, subject)
+            await revoke_now(self.session, subject)
         await self.session.commit()
         return subject
 
@@ -275,19 +284,21 @@ class TrustedContactService:
         ):
             raise IntegrationError(404, "contact_not_found")
         if row.state == ContactState.REVOKED:
+            await self.session.commit()  # a due removal may have just been applied
             return row
-        # A person withdrawing their own consent is immediate. The client removing a
-        # verified person waits 24 hours, so a scammer on the phone cannot silence the family.
-        if chat_id is None and row.state == ContactState.VERIFIED:
-            if row.removal_at is None:
-                row.removal_at = utcnow() + family.REMOVAL_DELAY
-                record(self.session, row.owner_id, row.id, row.id, "CONTACT_REMOVAL_SCHEDULED")
+        if chat_id is None and consented(row):
+            # The owner's request waits 24 hours; the contact is told at once and keeps
+            # receiving alerts meanwhile. The contact can always leave immediately.
+            if row.revoke_at is None:
+                row.revoke_at = utcnow() + CHANGE_GRACE
+                row.change_notice = "queued"
+                record(self.session, row.owner_id, row.id, row.id, "CONTACT_REVOCATION_SCHEDULED")
                 await family.notify(
                     self.session, row, await family.others(self.session, row), "removal"
                 )
-                await self.session.commit()
+            await self.session.commit()
             return row
-        await erase(self.session, row)
+        await revoke_now(self.session, row)
         await self.session.commit()
         return row
 
@@ -451,3 +462,90 @@ class TrustedContactService:
                     )
             await self.session.commit()
         return row
+
+
+def consented(row: TrustedContact) -> bool:
+    return row.state == ContactState.VERIFIED and row.contact_consented_at is not None
+
+
+def settle(session: AsyncSession, row: TrustedContact, now: datetime) -> bool:
+    """Apply the owner's pending change once its time has come. The row must be locked."""
+    if row.state == ContactState.REVOKED:
+        return False
+    if row.revoke_at is not None and row.revoke_at <= now:
+        session.info.setdefault(PENDING_REVOKES, []).append(row)
+        _clear_contact(session, row)
+        return True
+    if row.mute_at is not None and row.mute_at <= now:
+        row.mute_at = None
+        row.notifications_enabled = False
+        record(session, row.owner_id, row.id, row.id, "CONTACT_NOTIFICATIONS_DISABLED")
+        return True
+    return False
+
+
+async def settle_due(
+    session: AsyncSession, *, owner: uuid.UUID | None = None, limit: int = 50
+) -> int:
+    """Apply due changes (the worker calls this every tick; lists call it for one owner)."""
+    now = utcnow()
+    query = (
+        select(TrustedContact)
+        .where(
+            TrustedContact.state != ContactState.REVOKED,
+            or_(TrustedContact.revoke_at <= now, TrustedContact.mute_at <= now),
+        )
+        .order_by(TrustedContact.created_at)
+        .limit(limit)
+        .with_for_update(skip_locked=True)
+        .execution_options(populate_existing=True)
+    )
+    if owner is not None:
+        query = query.where(TrustedContact.owner_id == owner)
+    rows = list((await session.scalars(query)).all())
+    count = sum(settle(session, row, now) for row in rows)
+    await flush_revokes(session)
+    return count
+
+
+PENDING_REVOKES = "pending_contact_revokes"
+
+
+def _clear_contact(session: AsyncSession, row: TrustedContact) -> None:
+    row.state = ContactState.REVOKED
+    row.invitation_hash = None
+    row.telegram_chat_id = None
+    row.phone_hash = None
+    row.alias = ""
+    row.notifications_enabled = False
+    row.revoke_at = row.mute_at = None
+    if row.change_notice == "queued":
+        row.change_notice = None
+    record(session, row.owner_id, row.id, row.id, row.state)
+
+
+async def flush_revokes(session: AsyncSession) -> None:
+    """Withdraw queued alerts of contacts revoked by settle() in this session."""
+    for row in session.info.pop(PENDING_REVOKES, []):
+        await _withdraw_queued(session, row)
+
+
+async def revoke_now(session: AsyncSession, row: TrustedContact) -> None:
+    _clear_contact(session, row)
+    await _withdraw_queued(session, row)
+
+
+async def _withdraw_queued(session: AsyncSession, row: TrustedContact) -> None:
+    queued = await session.scalars(
+        select(ContactNotification)
+        .where(
+            ContactNotification.contact_id == row.id,
+            ContactNotification.state == NotificationState.QUEUED,
+        )
+        .with_for_update()
+    )
+    for notification in queued:
+        notification.state = NotificationState.REVOKED
+        record(
+            session, row.owner_id, notification.id, notification.correlation_id, notification.state
+        )

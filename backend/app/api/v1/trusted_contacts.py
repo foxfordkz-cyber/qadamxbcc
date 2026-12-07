@@ -116,6 +116,19 @@ async def revoke(
     return ContactOut.model_validate(row)
 
 
+@router.post("/{contact_id}/keep", response_model=ContactOut)
+async def keep(
+    contact_id: uuid.UUID,
+    session: SessionDep,
+    cfg: ConfigDep,
+    principal: CirclePrincipalDep,
+) -> ContactOut:
+    """Cancel a pending removal or silencing requested by the owner."""
+    require_role(principal, "owner")
+    row = await TrustedContactService(session, cfg).keep(principal.subject, contact_id)
+    return ContactOut.model_validate(row)
+
+
 @router.post("/transactions/{transaction_id}/notifications", response_model=NotificationOut)
 async def enqueue(
     transaction_id: uuid.UUID,

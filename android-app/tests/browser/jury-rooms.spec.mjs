@@ -102,7 +102,7 @@ test("a client shares just the selected message category with the officer for on
     expect(exposed).toEqual([]);
     await officerPage.locator('[data-nav=cases]').click();
     await officerPage.locator('[data-case="' + chosen.id + '"]').click();
-    await expect(officerPage.locator("main section li").filter({hasText:/Растау кодын сұрайды|Просят передать код/})).toBeVisible();
+    await expect(officerPage.locator("main section li").filter({hasText:/Растау кодын немесе құпиясөзді сұрайды|Просят передать код или пароль/})).toBeVisible();
     const evidence = await request(officer, guardian + "/soc/cases/" + chosen.id + "/evidence");
     expect(evidence.message_signals).toEqual(["codeRequest"]);
     expect(JSON.stringify(evidence)).not.toContain("private-fixture");

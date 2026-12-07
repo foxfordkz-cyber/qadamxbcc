@@ -35,7 +35,9 @@ class Settings(BaseSettings):
     timezone: str = "Asia/Almaty"
     latency_budget_ms: float = 15.0
     max_request_bytes: int = Field(16_384, ge=1024, le=1_048_576)
-    request_rate_limit_per_minute: int = Field(120, ge=1, le=10_000)
+    # Per client address and process. The ceiling lets a disposable load environment
+    # lift the limiter out of a 200 rps measurement; the default stays strict.
+    request_rate_limit_per_minute: int = Field(120, ge=1, le=60_000)
 
     # Site assistant. Only Haiku or Sonnet; the spend cap cannot be configured above $20.
     assistant_model: Literal["claude-haiku-5-5", "claude-sonnet-5-5"] = "claude-haiku-5-5"

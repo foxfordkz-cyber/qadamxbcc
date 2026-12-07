@@ -90,6 +90,7 @@ async def test_privacy_export_history_ownership_and_erasure(iw: IntegrationWorld
             "notifications_enabled": False,
         },
     )
+    await iw.elapse_change(cid)
     path = ROOT + "/privacy/permissions"
     response = await iw.client.get(path, headers=iw.auth())
     assert "Private synthetic alias" not in response.text
@@ -107,7 +108,7 @@ async def test_privacy_export_history_ownership_and_erasure(iw: IntegrationWorld
     assert (
         await iw.client.get(history_path, headers=iw.auth(subject=iw.recipient.id))
     ).status_code == 404
-    await iw.remove_now(cid)
+    await iw.revoke(cid)
     after = (await iw.client.get(path, headers=iw.auth())).json()["permissions"][0]
     assert not after["consent_currently_valid"]
     assert after["delivery_identifiers_erased"]
@@ -122,8 +123,13 @@ async def test_privacy_export_history_ownership_and_erasure(iw: IntegrationWorld
         cursor = page["next_after_id"]
         if cursor is None:
             break
-    assert len(events) == len(set(events)) == 6  # includes the scheduled removal
-    assert "CONTACT_REVOKED" in events
+    assert len(events) == len(set(events)) == 8
+    assert {
+        "CONTACT_MUTE_SCHEDULED",
+        "CONTACT_NOTIFICATIONS_DISABLED",
+        "CONTACT_REVOCATION_SCHEDULED",
+        "CONTACT_REVOKED",
+    } <= set(events)
 
 
 async def test_privacy_permission_pages_keep_owner_scope(iw: IntegrationWorld) -> None:

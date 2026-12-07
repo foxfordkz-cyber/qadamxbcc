@@ -56,6 +56,7 @@ from app.services import (
     family_approval,
     network_context,
     stoplist,
+    transfer_receipts,
 )
 from app.services import duress as duress_hold
 from app.services import duress_pin as duress_pin_service
@@ -909,6 +910,10 @@ class TransferService:
             await self.session.flush()
             refund.refund_transaction_id = tx.id
             self.session.add(refund)
+        # Last write before commit: the chain head lock is held only briefly.
+        await transfer_receipts.anchor_decision(
+            self.session, tx, [r.code for r in evaluation.reasons]
+        )
         await self.session.commit()
         if duress_pin:
             await self._open_duress_incident(tx.id)
@@ -1151,6 +1156,7 @@ class TransferService:
                     self.session, tx.sender_id, tx.recipient_id, float(tx.amount), now
                 )
                 self.session.add(ProjectionEvent(transaction_id=tx.id, created_at=now))
+            await transfer_receipts.anchor_resolution(self.session, tx, code)
             await self.session.commit()
             if tx.status is TransactionStatus.APPROVED:
                 await self.engine.ensure_consistent()
@@ -1287,6 +1293,7 @@ class TransferService:
             )
             if post_call_scam:
                 _post_call_event(tx, "POST_CALL_SCAM_REPORTED", now)
+            await transfer_receipts.anchor_resolution(self.session, tx, "CUSTOMER_CANCELLED")
             await self.session.commit()
             return transfer_detail(tx, tx.recipient)
 

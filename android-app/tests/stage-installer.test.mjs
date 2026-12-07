@@ -66,6 +66,20 @@ test("uses the same active manifest as the site and rejects the legacy website i
   assert.match(f.stage().stderr, /Invalid team APK manifest/);
 });
 
+test("serves the APK pinned to this wallet when the site promotes another server's build", async t => {
+  const f = await release(t, "2.9");
+  const url = `/downloads/Saq-Bol-2.9-${digest.slice(0, 12)}.apk`;
+  const pinned = { ...f.record, bytes: bytes.length, url };
+  await writeFile(path.join(f.dir, path.basename(url)), bytes);
+  await writeFile(path.join(f.dir, "current.json"), JSON.stringify({ ...pinned, api_origin: "https://saq-bol-mobile-staging.onrender.com" }));
+  assert.match(f.stage().stderr, /Invalid team APK manifest/);
+  await writeFile(path.join(f.dir, `wallet-${new URL(origin).host}.json`), JSON.stringify(pinned));
+  const result = f.stage();
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(await readFile(path.join(f.install, f.apk)), bytes);
+  assert.deepEqual(JSON.parse(await readFile(path.join(f.install, path.basename(f.manifest)), "utf8")), pinned);
+});
+
 test("rejects missing artifacts and mismatches in either release record", async t => {
   const f = await release(t, "2.7");
   function rejects(message) {

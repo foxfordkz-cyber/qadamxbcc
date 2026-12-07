@@ -373,7 +373,7 @@ async def test_notification_pagination_details_and_revocation(iw: IntegrationWor
     denied, _ = await notification_detail(iw.factory, 456, "ru", str(queued["id"]))
     malformed, _ = await notification_detail(iw.factory, 123, "ru", "not-a-uuid")
     assert denied == malformed == COPY["ru"]["unavailable"]
-    await iw.remove_now(cid)
+    await iw.revoke(cid)
     revoked, _ = await notification_detail(iw.factory, 123, "ru", str(queued["id"]))
     assert revoked == denied
     text, _ = await notification_page(iw.factory, 123, "ru")
@@ -421,7 +421,7 @@ async def test_report_history_buttons_filter_expiry_owner_and_consent(
     assert REPORT["ru"]["submitted"] in chat.last.text
     await chat.feed("r:list:1")
     assert "Страница 2" in chat.last.text
-    await iw.remove_now(cid)
+    await iw.revoke(cid)
     await chat.feed(status)
     assert chat.last.text == REPORT["ru"]["error"]
     await chat.feed(text="/reports")

@@ -57,7 +57,7 @@ class RoomPool:
         return room.active == 0 and self.clock() - room.last_used >= IDLE_SECONDS
 
     @contextmanager
-    def borrow(self, key: str | None) -> Iterator[Room | None]:
+    def borrow(self, key: str | None, *, touch: bool = True) -> Iterator[Room | None]:
         room = self.rooms.get(key or "")
         if self.stopping or room is None or self.expired(room):
             yield None
@@ -66,7 +66,8 @@ class RoomPool:
         try:
             yield room
         finally:
-            room.last_used = self.clock()
+            if touch:
+                room.last_used = self.clock()
             room.active -= 1
             if self.stopping or room.draining:
                 self.changed.set()
@@ -349,6 +350,67 @@ def enter(request: Request, key: str, destination: str = "/wallet/") -> Response
     return response
 
 
+class Window:
+    """Per-address fixed one-minute window for the public receipt check (one process)."""
+
+    def __init__(self, limit: int, clock: Callable[[], float] = monotonic) -> None:
+        self.limit, self.clock = limit, clock
+        self.hits: dict[str, tuple[float, int]] = {}
+
+    def allow(self, peer: str) -> bool:
+        now = self.clock()
+        if len(self.hits) > 4096:
+            self.hits = {k: v for k, v in self.hits.items() if now - v[0] < 60}
+        start, count = self.hits.get(peer, (now, 0))
+        if now - start >= 60:
+            start, count = now, 0
+        self.hits[peer] = (start, count + 1)
+        return count < self.limit
+
+
+def install_receipt_checks(app: FastAPI, pool: RoomPool) -> None:
+    """A QR scan carries no room cookie: ask each live room until one knows the code."""
+    from app.mobile_gateway.transfer_receipts import CHECKS_PER_MINUTE, check_page, choose
+    from app.services.transfer_receipts import PublicCheck
+
+    window = Window(CHECKS_PER_MINUTE)
+
+    async def lookup(token: str) -> PublicCheck:
+        for key in list(pool.rooms):
+            # Checking a receipt must not keep an idle room alive.
+            with pool.borrow(key, touch=False) as room:
+                checker = getattr(getattr(room, "app", None), "state", None)
+                checker = getattr(checker, "check_receipt", None)
+                if room is None or checker is None:
+                    continue
+                result: PublicCheck = await checker(token)
+                if result.status != "not_found":
+                    return result
+        return PublicCheck(status="not_found")
+
+    def peer(request: Request) -> str:
+        return request.client.host if request.client else "unknown"
+
+    @app.get("/r/{token}")
+    async def receipt_page(token: str, request: Request, lang: str | None = None) -> Response:
+        language = choose(lang, request.headers.get("accept-language", ""))
+        if not window.allow(peer(request)):
+            return check_page(None, language)
+        return check_page(await lookup(token), language)
+
+    @app.get("/mobile/v1/receipts/{token}")
+    async def receipt_json(token: str, request: Request) -> Response:
+        if not window.allow(peer(request)):
+            return JSONResponse(
+                {"detail": "receipt_check_rate_limit"},
+                status_code=429,
+                headers={"Retry-After": "60", "Cache-Control": "no-store"},
+            )
+        return JSONResponse(
+            (await lookup(token)).model_dump(), headers={"Cache-Control": "no-store"}
+        )
+
+
 def create_jury_app(
     factory: Factory,
     *,
@@ -543,6 +605,7 @@ def create_jury_app(
         return response
 
     install_demo_entry(app, enter_role, same_origin)
+    install_receipt_checks(app, pool)
     from app.mobile_gateway.jury_autopilot import install_autopilot
 
     install_autopilot(app, pool, factory, enter_room)

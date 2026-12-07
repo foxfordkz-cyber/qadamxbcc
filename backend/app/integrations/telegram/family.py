@@ -4,20 +4,17 @@ import asyncio
 import hashlib
 import hmac
 import re
-import uuid
 from datetime import timedelta
 from typing import Final
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.db.base import utcnow
 from app.integrations.config import IntegrationSettings
 from app.integrations.models import FamilyNotice, TrustedContact
 from app.integrations.telegram.adapter import ChoiceAdapter, TelegramAdapter
 from app.integrations.telegram.schemas import ContactState
 
-REMOVAL_DELAY: Final = timedelta(hours=24)
 APPROVAL_TTL: Final = timedelta(hours=24)
 
 TEXTS: Final[dict[str, dict[str, str]]] = {
@@ -87,23 +84,6 @@ async def notify(
         )
         if prior is None:
             session.add(FamilyNotice(contact_id=person.id, subject_id=subject.id, kind=kind))
-
-
-async def finalize_removals(session: AsyncSession, owner: uuid.UUID | None = None) -> int:
-    """Apply removals whose 24 hours have passed. Safe to call from anywhere."""
-    from app.integrations.telegram.service import erase
-
-    query = select(TrustedContact).where(
-        TrustedContact.removal_at <= utcnow(), TrustedContact.state != ContactState.REVOKED
-    )
-    if owner is not None:
-        query = query.where(TrustedContact.owner_id == owner)
-    rows = list(await session.scalars(query.with_for_update().limit(100)))
-    for row in rows:
-        await erase(session, row)
-    if rows:
-        await session.commit()
-    return len(rows)
 
 
 async def deliver_family(

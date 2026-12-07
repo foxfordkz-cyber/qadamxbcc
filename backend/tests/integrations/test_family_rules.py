@@ -18,6 +18,7 @@ from app.integrations.models import (
 )
 from app.integrations.telegram import family
 from app.integrations.telegram.bot import CODE_WORD, PHONE_ASK, PHONE_MISMATCH, PHONE_OK
+from app.integrations.telegram.service import settle_due
 from app.models import Transaction
 from app.models.family_approval import FamilyApproval
 from app.services.family_approval import approval_state, warn_circle
@@ -111,17 +112,18 @@ async def test_removal_by_the_client_takes_24_hours_and_warns_the_others(
     removed = await iw.client.delete(f"{ROOT}/{second}", headers=iw.auth())
     assert removed.status_code == 200
     assert removed.json()["state"] == "CONTACT_VERIFIED"
-    due = datetime.fromisoformat(removed.json()["removal_at"].replace("Z", "+00:00"))
+    due = datetime.fromisoformat(removed.json()["revoke_at"].replace("Z", "+00:00"))
     assert timedelta(hours=23) < due.astimezone(UTC) - utcnow() <= timedelta(hours=24)
     [warning] = await notices(iw, "removal")
     assert str(warning.contact_id) == first
     async with iw.factory() as db:
-        assert await family.finalize_removals(db) == 0
+        assert await settle_due(db) == 0
         row = await db.get(TrustedContact, uuid.UUID(second))
         assert row is not None
-        row.removal_at = utcnow() - timedelta(seconds=1)
+        row.revoke_at = utcnow() - timedelta(seconds=1)
         await db.commit()
-        assert await family.finalize_removals(db) == 1
+        assert await settle_due(db) == 1
+        await db.commit()
     gone = await contact(iw, second)
     assert gone.state == "CONTACT_REVOKED"
     assert gone.telegram_chat_id is None

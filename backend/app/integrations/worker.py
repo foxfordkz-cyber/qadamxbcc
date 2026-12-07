@@ -19,7 +19,10 @@ from app.integrations.observability import HEARTBEAT, configure_logging
 from app.integrations.orchestrator import process_one
 from app.integrations.telegram.adapter import AiogramTelegramAdapter, TelegramAdapter
 from app.integrations.telegram.fake_adapter import FakeTelegramAdapter
-from app.integrations.telegram.worker import deliver_one
+from app.integrations.telegram.family import deliver_family
+from app.integrations.telegram.worker import deliver_contact_change, deliver_one, settle_contacts
+
+CONTACT_CADENCE_SECONDS = 5
 
 
 async def run(*, once: bool = False, check_health: bool = False) -> None:
@@ -45,6 +48,7 @@ async def run(*, once: bool = False, check_health: bool = False) -> None:
     )
     client = GatewayClient(MockGatewayAdapter(), timeout=cfg.gateway_timeout_seconds)
     last_cleanup = 0.0
+    last_contacts = 0.0
     burst = 0
     try:
         while True:
@@ -56,9 +60,17 @@ async def run(*, once: bool = False, check_health: bool = False) -> None:
                             await expire_reports(session)
                             await expire_cases(session)
                         last_cleanup = time.monotonic()
+                    noticed = False
+                    # Pending guardian changes are rare: a slow cadence keeps rooms that share
+                    # one SQLite connection responsive; reads apply due changes themselves.
+                    if time.monotonic() - last_contacts >= CONTACT_CADENCE_SECONDS:
+                        await settle_contacts(factory)
+                        noticed = await deliver_contact_change(factory, adapter, cfg)
+                        last_contacts = time.monotonic()
                     processed = await process_one(factory, redis, cfg, client)
                     delivered = await deliver_one(factory, adapter, cfg)
-                    worked = processed or delivered
+                    asked = await deliver_family(factory, adapter, cfg)
+                    worked = processed or delivered or noticed or asked
                     await redis.set(HEARTBEAT, "ok", ex=30)
             except Exception:
                 logger.warning(
