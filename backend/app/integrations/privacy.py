@@ -29,7 +29,7 @@ class PermissionPage(BaseModel):
     exported_at: datetime
     permissions: list[PermissionOut]
     next_after_id: uuid.UUID | None
-    active_contact_limit: Literal[3] = 3
+    active_contact_limit: Literal[5] = 5
     recipients_per_notification: Literal[1] = 1
     retention_policy: Literal[
         "personal_fields_until_revoke_metadata_until_demo_database_removal"
@@ -98,6 +98,11 @@ async def permission_history(
                 "CONTACT_VERIFIED",
                 "CONTACT_REVOKED",
                 "CONTACT_PREFERENCES_UPDATED",
+                "CONTACT_REMOVAL_SCHEDULED",
+                "CONTACT_AWAITING_FAMILY",
+                "CONTACT_REFUSED",
+                "CONTACT_PHONE_VERIFIED",
+                "CONTACT_PHONE_MISMATCH",
             ]
         ),
     )

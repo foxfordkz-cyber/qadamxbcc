@@ -100,7 +100,7 @@ async def test_bot_report_confirmation_soc_and_revocation(
         assert COPY[language]["reviewed"] in request.call_args.args[1].text
         await feed("r:status:" + rid, actor=456)
         assert rid not in request.call_args.args[1].text
-        await iw.client.delete("/api/v1/trusted-contacts/" + cid, headers=iw.auth())
+        await iw.remove_now(cid)
         await feed("r:status:" + rid)
         assert request.call_args.args[1].text == COPY[language]["error"]
     finally:

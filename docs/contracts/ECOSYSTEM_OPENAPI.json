@@ -288,6 +288,18 @@
               "title": "Notifications Enabled",
               "type": "boolean"
             },
+            "removal_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Removal At"
+            },
             "state": {
               "$ref": "#/components/schemas/ContactState"
             }
@@ -953,6 +965,18 @@
               "const": true,
               "title": "Owner Consent",
               "type": "boolean"
+            },
+            "phone": {
+              "anyOf": [
+                {
+                  "pattern": "^\\+?[0-9 ()-]{10,20}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Phone"
             }
           },
           "required": [

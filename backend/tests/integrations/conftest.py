@@ -7,7 +7,7 @@ from decimal import Decimal
 import fakeredis
 import pytest
 from fastapi import FastAPI
-from httpx import ASGITransport, AsyncClient
+from httpx import ASGITransport, AsyncClient, Response
 from pydantic import SecretStr
 from redis.asyncio import Redis
 from sqlalchemy import text
@@ -21,11 +21,13 @@ from sqlalchemy.ext.asyncio import (
 from app.core.config import Settings
 from app.core.kz import make_kz_iban
 from app.core.resources import Resources
-from app.db.base import Base
+from app.db.base import Base, utcnow
 from app.db.session import build_engine
 from app.integrations.config import IntegrationSettings
+from app.integrations.models import TrustedContact
 from app.integrations.security import Principal, Role, issue_token
 from app.integrations.telegram.fake_adapter import FakeTelegramAdapter
+from app.integrations.telegram.family import finalize_removals
 from app.integrations.telegram.worker import deliver_one
 from app.main import create_app
 from app.models import Account
@@ -84,6 +86,20 @@ class IntegrationWorld:
         assert response.status_code == 201, response.text
         result: dict[str, object] = response.json()
         return result
+
+    async def remove_now(self, contact_id: str) -> Response:
+        """The client removes a person and the 24 hour delay has passed."""
+        response = await self.client.delete(
+            f"/api/v1/trusted-contacts/{contact_id}", headers=self.auth()
+        )
+        async with self.factory() as session:
+            row = await session.get(TrustedContact, uuid.UUID(contact_id))
+            assert row is not None
+            if row.removal_at is not None:
+                row.removal_at = utcnow()
+                await session.commit()
+                await finalize_removals(session)
+        return response
 
     async def verified(self, language: str = "ru") -> str:
         invite = await self.invite(language)

@@ -2,6 +2,7 @@
 
 import hashlib
 import hmac
+import re
 from collections.abc import Collection
 from datetime import timedelta
 from typing import Final, Literal
@@ -70,6 +71,8 @@ TEXT: Final[dict[Language, dict[str, str]]] = {
         "link_unknown": "не из списка банка",
         "phone_official": "номер банка",
         "phone_unknown": "не подтверждён как номер банка",
+        "code_word": "Если пишет или звонит «родственник» и просит деньги, спросите "
+        "семейное кодовое слово.",
         "rate_limited": "Слишком много проверок. Подождите несколько минут. Банк: 505",
     },
     "kk": {
@@ -84,9 +87,22 @@ TEXT: Final[dict[Language, dict[str, str]]] = {
         "link_unknown": "банк тізімінде жоқ",
         "phone_official": "банк нөмірі",
         "phone_unknown": "банк нөмірі екені расталмаған",
+        "code_word": "«Туысыңыз» ақша сұраса, одан отбасылық құпия сөзді сұраңыз.",
         "rate_limited": "Тексеру тым көп. Бірнеше минут күтіңіз. Банк: 505",
     },
 }
+
+
+RELATIVE: Final = re.compile(
+    r"\b(?:мам|пап|сын|дочк|доч|брат|сестр|внук|внучк|бабушк|дедушк|анам|әкем|ұлың|қызың|"
+    r"балаң|апам|ағам|бауырым|інім)\w*"
+)
+ASKS_MONEY: Final = re.compile(r"деньг|переве|перевод|скинь|займи|срочно|ақша|аудар|жібер|шұғыл")
+
+
+def relative_asks_money(text: str) -> bool:
+    value = normalize(text)
+    return bool(RELATIVE.search(value) and ASKS_MONEY.search(value))
 
 
 def detect_language(text: str) -> Language:
@@ -124,6 +140,8 @@ def check(request: ScamCheckRequest, registry: Collection[str] = ()) -> tuple[Ve
             shown = item.value.replace(".", "[.]").replace("@", "@ ")
             lines.append(f"• {shown} — {t[group + '_' + item.status]}")
         blocks.append("\n".join(lines))
+    if relative_asks_money(request.text):
+        blocks.append(t["code_word"])
     blocks += [t["action"] + ACTIONS[lang][verdict] + "\n" + t["bank"], t["limit"]]
     return verdict, "\n\n".join(blocks)
 

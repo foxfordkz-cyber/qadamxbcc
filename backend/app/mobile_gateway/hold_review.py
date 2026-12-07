@@ -13,6 +13,7 @@ from app.db.base import utcnow
 from app.integrations.cases.hold_case import SYSTEM, Trigger, open_hold_case
 from app.integrations.cases.models import FraudCase
 from app.integrations.models import ContactNotification, GuardianReport
+from app.integrations.telegram.family import finalize_removals
 from app.integrations.telegram.schemas import NotificationState
 from app.models import Transaction, TransactionStatus
 from app.models.family_approval import FamilyApproval
@@ -120,6 +121,8 @@ async def monitor(factory: async_sessionmaker[AsyncSession]) -> None:
             await escalate_due(factory)
             await escalate_unavailable(factory)
             await return_due(factory)
+            async with factory() as db:
+                await finalize_removals(db)
         except SQLAlchemyError:
             logging.getLogger(__name__).warning("Guardian deadline check unavailable")
         await asyncio.sleep(15)

@@ -25,9 +25,11 @@ class NotificationState(StrEnum):
 
 
 class InviteRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
     owner_consent: Literal[True]
     language: Literal["ru", "kk"] = "ru"
+    # When given, the invited person must share this number from their own Telegram.
+    phone: str | None = Field(None, pattern=r"^\+?[0-9 ()-]{10,20}$", repr=False)
 
 
 class ContactPreferences(BaseModel):
@@ -52,6 +54,7 @@ class ContactOut(BaseModel):
     state: ContactState
     language: str
     created_at: datetime
+    removal_at: datetime | None = None
 
 
 class InvitationOut(BaseModel):
@@ -95,7 +98,9 @@ class SimulatedUpdate(BaseModel):
     """Test-only equivalent of authenticated private Telegram updates."""
 
     model_config = ConfigDict(extra="forbid")
-    kind: Literal["start", "consent", "revoke", "ack", "suspect", "approve"]
+    kind: Literal[
+        "start", "consent", "revoke", "ack", "suspect", "approve", "family_yes", "family_no"
+    ]
     chat_id: int = Field(gt=0, le=2**52)
     reference: str = Field(min_length=1, max_length=80)
     message_id: str | None = Field(None, max_length=32)

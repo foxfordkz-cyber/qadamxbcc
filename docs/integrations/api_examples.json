@@ -24,7 +24,8 @@
         "id": "00000000-0000-4000-8000-000000000001",
         "state": "CONTACT_PENDING_CONSENT",
         "language": "kk",
-        "created_at": "2026-11-14T09:00:00Z"
+        "created_at": "2026-11-14T09:00:00Z",
+        "removal_at": null
       },
       "invitation_token": "EXAMPLE_ONLY_NOT_A_REAL_INVITATION",
       "expires_at": "2026-11-14T09:10:00Z"
@@ -54,7 +55,8 @@
           "id": "00000000-0000-4000-8000-000000000001",
           "state": "CONTACT_VERIFIED",
           "language": "kk",
-          "created_at": "2026-11-14T09:00:00Z"
+          "created_at": "2026-11-14T09:00:00Z",
+          "removal_at": null
         }
       ]
     }
@@ -80,7 +82,8 @@
       "id": "00000000-0000-4000-8000-000000000001",
       "state": "CONTACT_REVOKED",
       "language": "kk",
-      "created_at": "2026-11-14T09:00:00Z"
+      "created_at": "2026-11-14T09:00:00Z",
+      "removal_at": null
     }
   },
   {
@@ -456,7 +459,8 @@
       "id": "00000000-0000-4000-8000-000000000001",
       "state": "CONTACT_PENDING_CONSENT",
       "language": "kk",
-      "created_at": "2026-11-14T09:00:00Z"
+      "created_at": "2026-11-14T09:00:00Z",
+      "removal_at": null
     }
   },
   {
@@ -704,7 +708,7 @@
         }
       ],
       "next_after_id": null,
-      "active_contact_limit": 3,
+      "active_contact_limit": 5,
       "recipients_per_notification": 1,
       "retention_policy": "personal_fields_until_revoke_metadata_until_demo_database_removal"
     }

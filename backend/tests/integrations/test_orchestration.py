@@ -113,7 +113,7 @@ async def test_contact_gates_in_orchestration(iw: IntegrationWorld, scenario: st
     else:
         contact = await iw.verified()
     if scenario == "revoked":
-        await iw.client.delete(f"/api/v1/trusted-contacts/{contact}", headers=iw.auth())
+        await iw.remove_now(contact)
     if scenario == "disabled":
         iw.cfg.telegram_mode = "disabled"
     tx = await iw.transfer(cooling=scenario != "approved")

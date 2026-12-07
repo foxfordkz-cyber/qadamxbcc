@@ -11,7 +11,8 @@ from app.db.locks import serialized_identity
 from app.integrations.audit import record
 from app.integrations.config import IntegrationSettings
 from app.integrations.errors import IntegrationError
-from app.integrations.models import ContactNotification, TrustedContact
+from app.integrations.models import ContactNotification, FamilyNotice, TrustedContact
+from app.integrations.telegram import family
 from app.integrations.telegram.schemas import (
     ContactOut,
     ContactPreferences,
@@ -26,7 +27,36 @@ from app.models.family_approval import FamilyApproval
 from app.services import stoplist
 from app.services.family_approval import matches_terms
 
-CONTACT_LIMIT = 3
+CONTACT_LIMIT = 5
+
+
+async def erase(session: AsyncSession, row: TrustedContact) -> None:
+    """End a permission now: wipe the address and cancel what is still queued."""
+    row.state = ContactState.REVOKED
+    row.invitation_hash = None
+    row.telegram_chat_id = None
+    row.phone_hash = None
+    row.removal_at = None
+    row.alias = ""
+    row.notifications_enabled = False
+    record(session, row.owner_id, row.id, row.id, row.state)
+    queued = await session.scalars(
+        select(ContactNotification)
+        .where(
+            ContactNotification.contact_id == row.id,
+            ContactNotification.state == NotificationState.QUEUED,
+        )
+        .with_for_update()
+    )
+    for notification in queued:
+        notification.state = NotificationState.REVOKED
+        record(
+            session,
+            row.owner_id,
+            notification.id,
+            notification.correlation_id,
+            notification.state,
+        )
 
 
 class TrustedContactService:
@@ -41,6 +71,7 @@ class TrustedContactService:
         )
         if account is None:
             raise IntegrationError(404, "owner_not_found")
+        await family.finalize_removals(self.session, owner)
         existing = list(
             (
                 await self.session.scalars(
@@ -61,6 +92,7 @@ class TrustedContactService:
             invitation_hash=hashlib.sha256(token.encode()).hexdigest(),
             invitation_expires_at=utcnow() + timedelta(seconds=self.cfg.invitation_ttl_seconds),
             state=ContactState.PENDING,
+            phone_hash=family.phone_hash(self.cfg, body.phone) if body.phone else None,
         )
         self.session.add(contact)
         record(self.session, owner, contact.id, contact.id, "CONTACT_PENDING_CONSENT")
@@ -92,6 +124,7 @@ class TrustedContactService:
         return row
 
     async def contacts(self, owner: uuid.UUID) -> ContactsOut:
+        await family.finalize_removals(self.session, owner)
         rows = list(
             (
                 await self.session.scalars(
@@ -155,11 +188,78 @@ class TrustedContactService:
             return row
         if row.state != ContactState.PENDING or row.invitation_expires_at <= utcnow():
             raise IntegrationError(409, "contact_not_pending")
+        if row.phone_hash and not row.phone_verified_at:
+            raise IntegrationError(409, "phone_verification_required")
+        if row.contact_consented_at:  # already waiting for the family's answer
+            return row
         row.contact_consented_at = utcnow()
-        row.state = ContactState.VERIFIED
-        record(self.session, row.owner_id, row.id, row.id, row.state)
+        approvers = await family.others(self.session, row)
+        if approvers:
+            # The client approved the first person in the app; later ones need a trusted person.
+            row.invitation_expires_at = utcnow() + family.APPROVAL_TTL
+            await family.notify(self.session, row, approvers, "approve_new")
+            record(self.session, row.owner_id, row.id, row.id, "CONTACT_AWAITING_FAMILY")
+        else:
+            row.state = ContactState.VERIFIED
+            record(self.session, row.owner_id, row.id, row.id, row.state)
         await self.session.commit()
         return row
+
+    async def verify_phone(self, chat_id: int, phone: str) -> TrustedContact:
+        """The number Telegram vouches for must be the one the client typed."""
+        row = await self.session.scalar(
+            select(TrustedContact)
+            .where(
+                TrustedContact.telegram_chat_id == str(chat_id),
+                TrustedContact.state == ContactState.PENDING,
+                TrustedContact.phone_hash.is_not(None),
+                TrustedContact.phone_verified_at.is_(None),
+                TrustedContact.invitation_expires_at > utcnow(),
+            )
+            .order_by(TrustedContact.created_at.desc())
+            .with_for_update()
+            .limit(1)
+        )
+        if row is None:
+            raise IntegrationError(409, "contact_not_pending")
+        if row.phone_hash != family.phone_hash(self.cfg, phone):
+            record(self.session, row.owner_id, row.id, row.id, "CONTACT_PHONE_MISMATCH")
+            await erase(self.session, row)
+            await self.session.commit()
+            raise IntegrationError(409, "phone_mismatch")
+        row.phone_verified_at = utcnow()
+        record(self.session, row.owner_id, row.id, row.id, "CONTACT_PHONE_VERIFIED")
+        await self.session.commit()
+        return row
+
+    async def decide_member(
+        self, notice_id: uuid.UUID, chat_id: int, approve: bool
+    ) -> TrustedContact:
+        notice = await self.session.get(FamilyNotice, notice_id, with_for_update=True)
+        if notice is None or notice.kind != "approve_new":
+            raise IntegrationError(404, "notification_not_found")
+        approver = await self.get_contact(notice.contact_id)
+        subject = await self.get_contact(notice.subject_id)
+        if (
+            approver.state != ContactState.VERIFIED
+            or approver.telegram_chat_id != str(chat_id)
+            or approver.owner_id != subject.owner_id
+        ):
+            raise IntegrationError(403, "invalid_callback")
+        if (
+            subject.state != ContactState.PENDING
+            or subject.contact_consented_at is None
+            or subject.invitation_expires_at <= utcnow()
+        ):
+            raise IntegrationError(409, "contact_not_pending")
+        if approve:
+            subject.state = ContactState.VERIFIED
+            record(self.session, subject.owner_id, subject.id, approver.id, "CONTACT_VERIFIED")
+        else:
+            record(self.session, subject.owner_id, subject.id, approver.id, "CONTACT_REFUSED")
+            await erase(self.session, subject)
+        await self.session.commit()
+        return subject
 
     async def revoke(
         self,
@@ -176,29 +276,18 @@ class TrustedContactService:
             raise IntegrationError(404, "contact_not_found")
         if row.state == ContactState.REVOKED:
             return row
-        row.state = ContactState.REVOKED
-        row.invitation_hash = None
-        row.telegram_chat_id = None
-        row.alias = ""
-        row.notifications_enabled = False
-        record(self.session, row.owner_id, row.id, row.id, row.state)
-        queued = await self.session.scalars(
-            select(ContactNotification)
-            .where(
-                ContactNotification.contact_id == row.id,
-                ContactNotification.state == NotificationState.QUEUED,
-            )
-            .with_for_update()
-        )
-        for notification in queued:
-            notification.state = NotificationState.REVOKED
-            record(
-                self.session,
-                row.owner_id,
-                notification.id,
-                notification.correlation_id,
-                notification.state,
-            )
+        # A person withdrawing their own consent is immediate. The client removing a
+        # verified person waits 24 hours, so a scammer on the phone cannot silence the family.
+        if chat_id is None and row.state == ContactState.VERIFIED:
+            if row.removal_at is None:
+                row.removal_at = utcnow() + family.REMOVAL_DELAY
+                record(self.session, row.owner_id, row.id, row.id, "CONTACT_REMOVAL_SCHEDULED")
+                await family.notify(
+                    self.session, row, await family.others(self.session, row), "removal"
+                )
+                await self.session.commit()
+            return row
+        await erase(self.session, row)
         await self.session.commit()
         return row
 
@@ -302,8 +391,17 @@ class TrustedContactService:
             )
             tx = await self.session.get(Transaction, row.transaction_id)
             now = utcnow()
+            suspected = await self.session.scalar(
+                select(ContactNotification.id)
+                .where(
+                    ContactNotification.transaction_id == row.transaction_id,
+                    ContactNotification.state == NotificationState.SUSPICION,
+                )
+                .limit(1)
+            )
             if (
                 approval is None
+                or suspected is not None
                 or tx is None
                 or not matches_terms(approval, tx)
                 or tx.sender_id != row.owner_id

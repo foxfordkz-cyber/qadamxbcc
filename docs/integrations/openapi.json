@@ -6359,6 +6359,18 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "removal_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removal At"
           }
         },
         "type": "object",
@@ -8621,6 +8633,18 @@
             ],
             "title": "Language",
             "default": "ru"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\+?[0-9 ()-]{10,20}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
           }
         },
         "additionalProperties": false,
@@ -9349,9 +9373,9 @@
           },
           "active_contact_limit": {
             "type": "integer",
-            "const": 3,
+            "const": 5,
             "title": "Active Contact Limit",
-            "default": 3
+            "default": 5
           },
           "recipients_per_notification": {
             "type": "integer",
@@ -10712,7 +10736,9 @@
               "revoke",
               "ack",
               "suspect",
-              "approve"
+              "approve",
+              "family_yes",
+              "family_no"
             ],
             "title": "Kind"
           },

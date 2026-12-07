@@ -107,7 +107,7 @@ async def test_privacy_export_history_ownership_and_erasure(iw: IntegrationWorld
     assert (
         await iw.client.get(history_path, headers=iw.auth(subject=iw.recipient.id))
     ).status_code == 404
-    await iw.client.delete(contact_path, headers=iw.auth())
+    await iw.remove_now(cid)
     after = (await iw.client.get(path, headers=iw.auth())).json()["permissions"][0]
     assert not after["consent_currently_valid"]
     assert after["delivery_identifiers_erased"]
@@ -122,7 +122,7 @@ async def test_privacy_export_history_ownership_and_erasure(iw: IntegrationWorld
         cursor = page["next_after_id"]
         if cursor is None:
             break
-    assert len(events) == len(set(events)) == 5
+    assert len(events) == len(set(events)) == 6  # includes the scheduled removal
     assert "CONTACT_REVOKED" in events
 
 
