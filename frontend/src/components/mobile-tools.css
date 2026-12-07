@@ -63,3 +63,4 @@
 .market-check select { width: 100%; padding: 8px; border: 1px solid #cbd5d1; border-radius: 8px; }
 .market-check [role="status"] { border-inline-start: 3px solid #64748b; margin-top: 12px; padding-inline-start: 10px; }
 .market-check [data-order-result="mismatch"], .market-check [data-order-result="close"] { border-color: #b45309; }
+.circle-list .pending-change { display: block; margin-top: .25rem; color: #9a5b00; }

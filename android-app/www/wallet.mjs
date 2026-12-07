@@ -156,9 +156,10 @@ export function walletUI({ T, E, amount, when, button, status }) {
   function stories() {
     const tips = [
       ["call", "phone", T("Звонят «из банка»?", "«Банктен» қоңырау ма?")],
-      ["scan", "chat", T("Проверь сообщение", "Хабарламаны тексер")],
+      ["scan", "chat", T("Проверьте сообщение", "Хабарламаны тексеріңіз")],
       ["family", "family", T("Семейный щит", "Отбасы қорғанысы")],
-      ["gateway", "search", T("Проверь получателя", "Алушыны тексер")],
+      ["gateway", "search", T("Проверьте получателя", "Алушыны тексеріңіз")],
+      ["mule", "coins", T("Просят принять деньги?", "Ақша қабылдауды сұрай ма?")],
       ["report", "warning", T("Сообщить об обмане", "Алаяқтықты хабарлау")],
     ];
     return `<section class="wallet-tips"><h2>${T("Полезно знать", "Білген жөн")}</h2><nav class="tip-stories" aria-label="${T("Советы по безопасности", "Қауіпсіздік кеңестері")}">${tips
@@ -170,12 +171,12 @@ export function walletUI({ T, E, amount, when, button, status }) {
     const actions = [
       ["history", "clock", T("История", "Тарих")],
       ["safety", "shield", T("Защита", "Қорғаныс")],
-      offline ? ["check", "alert", T("Проверка","Тексеру")] : ["open-guardian", "plane", "Telegram"],
+      offline ? ["check", "alert", T("Проверка","Тексеру")] : ["scan", "alert", T("Проверить", "Тексеру")],
     ];
     const greet = `<header class="wallet-greeting"><h1><button class="profile-entry" data-action="settings" aria-label="${T("Открыть профиль", "Профильді ашу")} · ${E(a.display_name)}"><span class="avatar" aria-hidden="true">${E(initials(a.display_name))}</span><span><small>${T("Добрый день", "Қайырлы күн")}</small><strong>${E(a.display_name)}</strong></span></button></h1><button class="locale-short" data-action="language" aria-label="${T("Сменить язык", "Тілді ауыстыру")}">${T("ҚАЗ", "РУС")}</button>${offline?"":`<button data-action="inbox" aria-label="${T("Уведомления", "Хабарламалар")}">${icon("bell")}</button>`}</header>`;
     const links = actions.map(([k, g, n]) => `<button data-action="${k}"><i class="dock-icon" aria-hidden="true">${glyph(g)}</i><span>${n}</span></button>`).join("");
     const pause = a.active_pause
-      ? `<button class="wallet-check" data-detail="${E(a.active_pause)}">${icon("history")}<span>${T("Перевод на проверке", "Аударым тексерілуде")}</span>${icon("arrow")}</button>`
+      ? `<button class="wallet-check" data-detail="${E(a.active_pause)}">${icon("history")}<span><b>${T("Перевод на паузе", "Аударым кідіртілді")}</b><small>${T("Почему? Посмотрите и решите", "Неге? Қарап, шешім қабылдаңыз")}</small></span>${icon("arrow")}</button>`
       : "";
     const call = a.pending_call
       ? `<button class="wallet-check" data-call-id="${E(a.pending_call)}">${icon("call")}<span>${T("Проверка после звонка", "Қоңыраудан кейінгі тексеру")}</span>${icon("arrow")}</button>`

@@ -7,7 +7,7 @@ from typing import Any, cast
 
 import pytest
 from fastapi import FastAPI
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 
 from app.api.v1 import returns
 from app.core.config import Settings
@@ -231,7 +231,7 @@ async def test_chain_detects_an_edited_row_and_a_deleted_tail(world: World) -> N
     assert (await world.client.get(f"{API}/audit/verify")).json()["ok"] is True
     async with world.sessions() as session:
         last = max(r.seq for r in rows)
-        await session.execute(AuditChain.__table__.delete().where(AuditChain.seq == last))
+        await session.execute(delete(AuditChain).where(AuditChain.seq == last))
         await session.commit()
     tail = (await world.client.get(f"{API}/audit/verify")).json()
     assert tail["ok"] is False

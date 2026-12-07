@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import logging
+import time
 import uuid
 from datetime import timedelta
 
@@ -25,6 +26,7 @@ from app.integrations.telegram.adapter import (
 )
 from app.integrations.telegram.fake_adapter import FakeTelegramAdapter
 from app.integrations.telegram.schemas import ContactState, NotificationState
+from app.integrations.telegram.service import settle_due
 from app.integrations.telegram.templates import ALERTS
 from app.models import Transaction, TransactionStatus
 from app.models.family_approval import FamilyApproval
@@ -229,6 +231,97 @@ async def _deliver(
         await session.commit()
 
 
+CHANGE_NOTICE = {
+    ("ru", "revoke"): "попросил убрать вас из доверенных контактов",
+    ("ru", "mute"): "попросил выключить для вас уведомления о своих переводах",
+    ("kk", "revoke"): "сізді сенімді контактілерден шығаруды сұрады",
+    ("kk", "mute"): "өз аударымдары туралы хабарламаларды сізге өшіруді сұрады",
+}
+
+
+def change_notice_text(contact: TrustedContact) -> str:
+    """Tell a guardian at once that the owner asked to remove or silence them."""
+    lang = "kk" if contact.language == "kk" else "ru"
+    kind = "revoke" if contact.revoke_at is not None else "mute"
+    due = contact.revoke_at or contact.mute_at
+    assert due is not None
+    deadline = due.strftime("%Y-%m-%d %H:%M UTC")
+    if lang == "ru":
+        return (
+            f"Saq Bol · Круг доверия\nВладелец счёта {CHANGE_NOTICE[lang, kind]}. "
+            f"Это вступит в силу {deadline}, через 24 часа; до этого уведомления приходят "
+            "как раньше.\nЕсли это неожиданно, позвоните близкому: мошенники часто просят "
+            "отключить родных перед крупным переводом."
+        )
+    return (
+        f"Saq Bol · Сенім шеңбері\nШот иесі {CHANGE_NOTICE[lang, kind]}. "
+        f"Бұл {deadline} күшіне енеді, 24 сағаттан кейін; оған дейін хабарламалар "
+        "бұрынғыдай келеді.\nКүтпеген жағдай болса, жақыныңызға қоңырау шалыңыз: алаяқтар "
+        "ірі аударым алдында жақындарды ажыратуды жиі сұрайды."
+    )
+
+
+async def settle_contacts(factory: async_sessionmaker[AsyncSession]) -> int:
+    """Apply owner removals and silencing whose 24 hours have passed."""
+    async with factory() as session:
+        count = await settle_due(session)
+        if count:
+            await session.commit()
+        return count
+
+
+async def deliver_contact_change(
+    factory: async_sessionmaker[AsyncSession],
+    adapter: TelegramAdapter,
+    cfg: IntegrationSettings,
+) -> bool:
+    """Send one queued notice about a pending removal or silencing to that contact."""
+    if not cfg.enabled or cfg.telegram_mode == "disabled":
+        return False
+    async with factory() as session:
+        contact = await session.scalar(
+            select(TrustedContact)
+            .where(TrustedContact.change_notice == "queued")
+            .order_by(TrustedContact.created_at, TrustedContact.id)
+            .with_for_update(skip_locked=True)
+            .limit(1)
+        )
+        if contact is None:
+            return False
+        due = contact.revoke_at or contact.mute_at
+        if (
+            due is None
+            or contact.state != ContactState.VERIFIED
+            or contact.contact_consented_at is None
+            or not contact.telegram_chat_id
+        ):
+            contact.change_notice = "failed"
+        else:
+            notice_id = uuid.uuid5(contact.id, f"change:{due.isoformat()}")
+            try:
+                async with asyncio.timeout(cfg.adapter_timeout_seconds):
+                    await adapter.send(
+                        int(contact.telegram_chat_id),
+                        change_notice_text(contact),
+                        notice_id,
+                        contact.language,
+                    )
+                contact.change_notice = "sent"
+            except Exception:  # isolation boundary: no provider text is stored
+                contact.change_notice = "failed"
+        record(
+            session,
+            contact.owner_id,
+            contact.id,
+            contact.id,
+            "CONTACT_CHANGE_NOTICE_SENT"
+            if contact.change_notice == "sent"
+            else "CONTACT_CHANGE_NOTICE_FAILED",
+        )
+        await session.commit()
+        return True
+
+
 async def deliver_outreach(
     factory: async_sessionmaker[AsyncSession],
     adapter: TelegramAdapter,
@@ -295,10 +388,15 @@ async def run(*, once: bool = False) -> None:
     adapter: TelegramAdapter = (
         AiogramTelegramAdapter(bot, cfg.telegram_allowed_chat_ids) if bot else FakeTelegramAdapter()
     )
+    last_contacts = 0.0
     try:
         while True:
             try:
                 async with asyncio.timeout(15):
+                    if time.monotonic() - last_contacts >= 5:
+                        await settle_contacts(factory)
+                        await deliver_contact_change(factory, adapter, cfg)
+                        last_contacts = time.monotonic()
                     await deliver_one(factory, adapter, cfg)
                     await deliver_outreach(factory, adapter, cfg)
             except Exception:

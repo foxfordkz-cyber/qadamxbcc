@@ -14,7 +14,7 @@ if (typeof packageVersion !== "string" || !/^\d+\.\d+\.\d+$/.test(packageVersion
 const version = packageVersion.replace(/\.0$/, "");
 const base = `Saq-Bol-Android-${version}`;
 const apkName = `${base}.apk`;
-const canonical = await readOptional("current.json");
+const canonical = await teamManifest();
 if (canonical !== null) {
   const record = JSON.parse(canonical);
   if (record.version !== version || record.package !== "kz.qadamx.bccshield.demo" ||
@@ -35,6 +35,14 @@ if (canonical !== null) {
 const apk = await readFile(path.join(releases, apkName));
 if (!apk.length) throw Error(`Empty installer: ${apkName}`);
 const digest = createHash("sha256").update(apk).digest("hex");
+
+// The site may promote a build bound to another server. A wallet then serves the APK pinned to its
+// own API in wallet-<host>.json; without that pin the mismatched site manifest is rejected below.
+async function teamManifest() {
+  const active = await readOptional("current.json");
+  if (active === null || JSON.parse(active).api_origin === expectedOrigin) return active;
+  return (await readOptional(`wallet-${new URL(expectedOrigin).host}.json`)) ?? active;
+}
 
 async function readOptional(name) {
   try {

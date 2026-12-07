@@ -32,6 +32,8 @@ MOBILE = (
     "/mobile/v1/session",
     "/mobile/v1/requests",
     "/mobile/v1/wallet/operations",
+    "/mobile/v1/wallet/transfers/{transaction_id}/receipt",
+    "/mobile/v1/receipts/{token}",
     "/mobile/v1/wallet/soc",
     "/mobile/v1/wallet/cases",
     "/mobile/v1/admin/staff",

@@ -15,8 +15,11 @@ const caseValue = { id: caseId, report_id: reportId, source: "owner_demo", categ
 const path = ["guardian", "soc", "cases", caseId, "actions"];
 
 test("SOC can read a system-opened hold review and its original actor", () => {
-  for (const source of ["guardian_timeout", "guardian_signal"]) {
+  for (const source of ["guardian_timeout", "guardian_signal", "self_reported"]) {
     assert.equal(caseSchema.parse({...caseValue, source}).source, source);
+  }
+  for (const category of ["money_mule", "duress"]) {
+    assert.equal(caseSchema.parse({...caseValue, category}).category, category);
   }
   const history = {items:[{id:otherId, actor_id:reportId, version:1, code:"OPENED",
     actor_role:"system", timestamp:caseValue.created_at, state:"NEW", category:"other",

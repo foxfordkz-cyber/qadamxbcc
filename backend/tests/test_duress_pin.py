@@ -1,5 +1,6 @@
 """Duress PIN: identical client view, silent hold, SOC incident, quiet alert, auto-return."""
 
+import hmac
 import uuid
 from datetime import timedelta
 from decimal import Decimal
@@ -19,6 +20,7 @@ from app.integrations.models import ContactNotification, IntegrationAudit
 from app.integrations.telegram.fake_adapter import FakeTelegramAdapter
 from app.integrations.telegram.worker import deliver_one
 from app.models import Account, Transaction, TransactionStatus
+from app.models.duress import DuressPin
 from app.services import duress, duress_pin
 from app.services.demo_funds import posted_balance
 from tests.test_mobile_gateway import ADMIN_CODE, OTHER, OWNER, login
@@ -134,7 +136,7 @@ async def test_pin_is_never_stored_or_echoed(
     assert bad.status_code == 422
     assert "99" not in bad.text.replace("422", "")
     async with session_factory() as db:
-        row = await db.get(duress_pin.DuressPin, OWNER)
+        row = await db.get(DuressPin, OWNER)
         assert row
         assert NORMAL not in (row.normal_hash, row.duress_hash)
         assert row.normal_hash != row.duress_hash
@@ -377,13 +379,13 @@ async def test_both_hashes_are_always_compared(
     typed: str,
 ) -> None:
     calls: list[int] = []
-    real = duress_pin.hmac.compare_digest
+    real = hmac.compare_digest
 
     def counting(a: Any, b: Any) -> bool:
         calls.append(1)
         return bool(real(a, b))
 
-    monkeypatch.setattr(duress_pin.hmac, "compare_digest", counting)
+    monkeypatch.setattr(hmac, "compare_digest", counting)
     async with session_factory() as db:
         try:
             await duress_pin.verify(db, OWNER, typed)

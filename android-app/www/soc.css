@@ -732,3 +732,9 @@ html[data-theme="dark"] #app .sx-shell :is(#case-close > button, .sx-callback .p
 @media (min-width: 1080px) { #app.projector .sx-shell { grid-template-columns: minmax(0, 1fr); } #app.projector .sx-shell .sx-side { display: none; } }
 @media (max-width: 359px) { #app .sx-shell .sx-hero-art { display: none; } #app .sx-shell .sx-hero p { padding-right: 0; } }
 @media (min-width: 360px) and (max-width: 379px) { #app .sx-shell .sx-hero-art { width: 76px; top: 100px; } #app .sx-shell .sx-hero h2 { font-size: 1.7rem; } }
+/* Self-reported money-mule case: the client came forward themselves. */
+#app .sx-shell .sx-tag.self-reported { background: #e3f4ea; color: #0b6b43; font-weight: 600; }
+#app .sx-shell .sx-flag.good { color: #0b6b43; font-weight: 600; margin: 0 0 8px; }
+#app .sx-shell .sx-dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 10px 0 0; }
+#app .sx-shell .sx-dl dt { color: var(--sx-ink-2); }
+#app .sx-shell .sx-dl dd { margin: 0; }

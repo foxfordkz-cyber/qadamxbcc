@@ -112,6 +112,7 @@
                 "impersonation",
                 "safe_account",
                 "remote_access",
+                "money_mule",
                 "other",
                 "duress"
               ],
@@ -158,7 +159,8 @@
                 "owner_demo",
                 "trusted_contact",
                 "guardian_timeout",
-                "guardian_signal"
+                "guardian_signal",
+                "self_reported"
               ],
               "title": "Source",
               "type": "string"
@@ -242,6 +244,7 @@
                 "impersonation",
                 "safe_account",
                 "remote_access",
+                "money_mule",
                 "other",
                 "duress"
               ],
@@ -283,10 +286,34 @@
               "title": "Language",
               "type": "string"
             },
+            "mute_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Mute At"
+            },
             "notifications_enabled": {
               "default": true,
               "title": "Notifications Enabled",
               "type": "boolean"
+            },
+            "revoke_at": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Revoke At"
             },
             "state": {
               "$ref": "#/components/schemas/ContactState"
@@ -1097,6 +1124,7 @@
                 "impersonation",
                 "safe_account",
                 "remote_access",
+                "money_mule",
                 "other",
                 "duress"
               ],
@@ -1133,7 +1161,8 @@
                 "owner_demo",
                 "trusted_contact",
                 "guardian_timeout",
-                "guardian_signal"
+                "guardian_signal",
+                "self_reported"
               ],
               "title": "Source",
               "type": "string"
@@ -1180,6 +1209,7 @@
                 "impersonation",
                 "safe_account",
                 "remote_access",
+                "money_mule",
                 "other",
                 "duress"
               ],
@@ -3085,6 +3115,68 @@
           "title": "AuditEntry",
           "type": "object"
         },
+        "ClientReceipt": {
+          "properties": {
+            "check_path": {
+              "title": "Check Path",
+              "type": "string"
+            },
+            "public_key": {
+              "title": "Public Key",
+              "type": "string"
+            },
+            "reasons": {
+              "items": {
+                "$ref": "#/components/schemas/ReasonText"
+              },
+              "title": "Reasons",
+              "type": "array"
+            },
+            "receipt": {
+              "$ref": "#/components/schemas/Statement"
+            },
+            "recipient": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Party"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "record_short": {
+              "title": "Record Short",
+              "type": "string"
+            },
+            "resolution": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ReasonText"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "signature": {
+              "title": "Signature",
+              "type": "string"
+            }
+          },
+          "required": [
+            "receipt",
+            "signature",
+            "public_key",
+            "record_short",
+            "check_path",
+            "recipient",
+            "reasons",
+            "resolution"
+          ],
+          "title": "ClientReceipt",
+          "type": "object"
+        },
         "HTTPValidationError": {
           "properties": {
             "detail": {
@@ -3160,6 +3252,24 @@
           "title": "MobileCompatibility",
           "type": "object"
         },
+        "Party": {
+          "properties": {
+            "display_name": {
+              "title": "Display Name",
+              "type": "string"
+            },
+            "iban_masked": {
+              "title": "Iban Masked",
+              "type": "string"
+            }
+          },
+          "required": [
+            "display_name",
+            "iban_masked"
+          ],
+          "title": "Party",
+          "type": "object"
+        },
         "PasswordLogin": {
           "additionalProperties": false,
           "properties": {
@@ -3183,6 +3293,119 @@
             "password"
           ],
           "title": "PasswordLogin",
+          "type": "object"
+        },
+        "PublicCheck": {
+          "description": "The public answer for a QR code. Nothing that identifies a person or an account.",
+          "properties": {
+            "amount_band": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "lt_50k",
+                    "50k_200k",
+                    "200k_1m",
+                    "gte_1m"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Amount Band"
+            },
+            "date": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date"
+            },
+            "decision": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "hold",
+                    "block"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Decision"
+            },
+            "outcome": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "held",
+                    "released",
+                    "cancelled",
+                    "blocked"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Outcome"
+            },
+            "record": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Record"
+            },
+            "status": {
+              "enum": [
+                "genuine",
+                "altered",
+                "not_found"
+              ],
+              "title": "Status",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status"
+          ],
+          "title": "PublicCheck",
+          "type": "object"
+        },
+        "ReasonText": {
+          "properties": {
+            "code": {
+              "title": "Code",
+              "type": "string"
+            },
+            "reason_kk": {
+              "title": "Reason Kk",
+              "type": "string"
+            },
+            "reason_ru": {
+              "title": "Reason Ru",
+              "type": "string"
+            }
+          },
+          "required": [
+            "code",
+            "reason_kk",
+            "reason_ru"
+          ],
+          "title": "ReasonText",
           "type": "object"
         },
         "StaffCard": {
@@ -3243,6 +3466,131 @@
             "audit"
           ],
           "title": "StaffOverview",
+          "type": "object"
+        },
+        "Statement": {
+          "additionalProperties": false,
+          "description": "What the bank signs. Derived from the chain records only.",
+          "properties": {
+            "actor": {
+              "enum": [
+                "bank",
+                "client",
+                "trusted_contact",
+                "officer",
+                "timer"
+              ],
+              "title": "Actor",
+              "type": "string"
+            },
+            "amount": {
+              "pattern": "^\\d+\\.\\d{2}$",
+              "title": "Amount",
+              "type": "string"
+            },
+            "code": {
+              "pattern": "^[A-Za-z0-9_-]{22}$",
+              "title": "Code",
+              "type": "string"
+            },
+            "currency": {
+              "const": "KZT",
+              "default": "KZT",
+              "title": "Currency",
+              "type": "string"
+            },
+            "decided_at": {
+              "title": "Decided At",
+              "type": "string"
+            },
+            "decision": {
+              "enum": [
+                "hold",
+                "block"
+              ],
+              "title": "Decision",
+              "type": "string"
+            },
+            "issuer": {
+              "const": "saq-bol",
+              "default": "saq-bol",
+              "title": "Issuer",
+              "type": "string"
+            },
+            "key": {
+              "pattern": "^[0-9a-f]{16}$",
+              "title": "Key",
+              "type": "string"
+            },
+            "operation": {
+              "format": "uuid",
+              "title": "Operation",
+              "type": "string"
+            },
+            "outcome": {
+              "enum": [
+                "held",
+                "released",
+                "cancelled",
+                "blocked"
+              ],
+              "title": "Outcome",
+              "type": "string"
+            },
+            "reasons": {
+              "items": {
+                "type": "string"
+              },
+              "title": "Reasons",
+              "type": "array"
+            },
+            "record": {
+              "pattern": "^[0-9a-f]{64}$",
+              "title": "Record",
+              "type": "string"
+            },
+            "resolution_code": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Resolution Code"
+            },
+            "resolved_at": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Resolved At"
+            },
+            "v": {
+              "const": 1,
+              "default": 1,
+              "title": "V",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "code",
+            "operation",
+            "amount",
+            "decision",
+            "decided_at",
+            "reasons",
+            "outcome",
+            "actor",
+            "record",
+            "key"
+          ],
+          "title": "Statement",
           "type": "object"
         },
         "TransactionStatus": {
@@ -3488,6 +3836,45 @@
             }
           },
           "summary": "Compatibility"
+        }
+      },
+      "/mobile/v1/receipts/{token}": {
+        "get": {
+          "operationId": "public_json_mobile_v1_receipts__token__get",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "token",
+              "required": true,
+              "schema": {
+                "title": "Token",
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/PublicCheck"
+                  }
+                }
+              },
+              "description": "Successful Response"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              },
+              "description": "Validation Error"
+            }
+          },
+          "summary": "Public Json"
         }
       },
       "/mobile/v1/requests": {
@@ -3879,6 +4266,51 @@
             }
           ],
           "summary": "Soc"
+        }
+      },
+      "/mobile/v1/wallet/transfers/{transaction_id}/receipt": {
+        "get": {
+          "operationId": "issue_mobile_v1_wallet_transfers__transaction_id__receipt_get",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "transaction_id",
+              "required": true,
+              "schema": {
+                "format": "uuid",
+                "title": "Transaction Id",
+                "type": "string"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/ClientReceipt"
+                  }
+                }
+              },
+              "description": "Successful Response"
+            },
+            "422": {
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/HTTPValidationError"
+                  }
+                }
+              },
+              "description": "Validation Error"
+            }
+          },
+          "security": [
+            {
+              "HTTPBearer": []
+            }
+          ],
+          "summary": "Issue"
         }
       }
     }

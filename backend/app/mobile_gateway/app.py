@@ -49,6 +49,7 @@ CLIENT_PATHS = [
     ("GET", r"trusted-contacts"),
     ("POST", r"trusted-contacts"),
     ("DELETE", rf"trusted-contacts/{UUID_PATTERN}"),
+    ("POST", rf"trusted-contacts/{UUID_PATTERN}/keep"),
     ("PATCH", rf"trusted-contacts/{UUID_PATTERN}/preferences"),
     ("GET", rf"trusted-contacts/transactions/{UUID_PATTERN}/notifications"),
     ("GET", r"integrations/guardian/reports"),
@@ -285,6 +286,9 @@ def create_mobile_app(
     install_cash_window(app)
     install_brand_inventory(app)
     install_dispute_accounts(app)
+    from app.mobile_gateway.mule_report import install_mule_report
+
+    install_mule_report(app)
     install_staff(app, cfg)
     install_technical_metrics(app)
     install_accounts(app, integrations_enabled=core.state.integration_settings.enabled)
@@ -293,6 +297,9 @@ def create_mobile_app(
 
         install_transfer_keys(app, transfer_key_origin)
     install_protection(app, core.state.integration_settings)
+    from app.mobile_gateway.transfer_receipts import install_transfer_receipts
+
+    install_transfer_receipts(app, cfg.receipt_key.get_secret_value())
     install_client_rules(app)
     install_outreach(app)
     install_callbacks(app, cfg, core.state.integration_settings.enabled)
@@ -559,7 +566,6 @@ def create_mobile_app(
             "offset": offset,
         }
 
-    @app.api_route("/mobile/v1/api/{path:path}", methods=["GET", "POST", "DELETE", "PATCH"])
     async def proxy(
         path: str, request: Request, principal: IdentityDep, session: SessionDep
     ) -> Response:
@@ -643,6 +649,14 @@ def create_mobile_app(
         # This also prevents deadlock on the single-connection SQLite test pool.
         await session.rollback()
         return await dispatch(request, principal, path, body)
+
+    for proxy_method in ("GET", "POST", "DELETE", "PATCH"):
+        app.add_api_route(
+            "/mobile/v1/api/{path:path}",
+            proxy,
+            methods=[proxy_method],
+            operation_id=f"mobile_proxy_{proxy_method.lower()}",
+        )
 
     index = WEB_ASSETS / "index.html"
     if index.is_file():

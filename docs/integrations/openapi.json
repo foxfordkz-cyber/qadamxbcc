@@ -3226,6 +3226,55 @@
         }
       }
     },
+    "/api/v1/trusted-contacts/{contact_id}/keep": {
+      "post": {
+        "tags": [
+          "trusted contacts (advisory)"
+        ],
+        "summary": "Keep",
+        "description": "Cancel a pending removal or silencing requested by the owner.",
+        "operationId": "keep_api_v1_trusted_contacts__contact_id__keep_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "contact_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Contact Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/trusted-contacts/transactions/{transaction_id}/notifications": {
       "post": {
         "tags": [
@@ -5944,6 +5993,7 @@
               "impersonation",
               "safe_account",
               "remote_access",
+              "money_mule",
               "other",
               "duress"
             ],
@@ -5967,7 +6017,8 @@
               "owner_demo",
               "trusted_contact",
               "guardian_timeout",
-              "guardian_signal"
+              "guardian_signal",
+              "self_reported"
             ],
             "title": "Source"
           },
@@ -6018,7 +6069,8 @@
               "owner_demo",
               "trusted_contact",
               "guardian_timeout",
-              "guardian_signal"
+              "guardian_signal",
+              "self_reported"
             ],
             "title": "Source"
           },
@@ -6028,6 +6080,7 @@
               "impersonation",
               "safe_account",
               "remote_access",
+              "money_mule",
               "other",
               "duress"
             ],
@@ -6157,6 +6210,7 @@
               "impersonation",
               "safe_account",
               "remote_access",
+              "money_mule",
               "other",
               "duress"
             ],
@@ -6359,6 +6413,30 @@
             "type": "string",
             "format": "date-time",
             "title": "Created At"
+          },
+          "revoke_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoke At"
+          },
+          "mute_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mute At"
           }
         },
         "type": "object",
@@ -6874,6 +6952,7 @@
               "impersonation",
               "safe_account",
               "remote_access",
+              "money_mule",
               "other",
               "duress"
             ],
@@ -10114,7 +10193,8 @@
               "owner_demo",
               "trusted_contact",
               "guardian_timeout",
-              "guardian_signal"
+              "guardian_signal",
+              "self_reported"
             ],
             "title": "Source"
           },
@@ -10124,6 +10204,7 @@
               "impersonation",
               "safe_account",
               "remote_access",
+              "money_mule",
               "other",
               "duress"
             ],
@@ -10191,6 +10272,7 @@
               "impersonation",
               "safe_account",
               "remote_access",
+              "money_mule",
               "other",
               "duress"
             ],
@@ -10503,7 +10585,7 @@
           "ruleset_version": {
             "type": "string",
             "title": "Ruleset Version",
-            "default": "scam-rules-1.0.0"
+            "default": "scam-rules-1.1.0"
           },
           "language": {
             "type": "string",

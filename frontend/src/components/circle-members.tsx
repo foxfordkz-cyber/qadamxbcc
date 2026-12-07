@@ -7,7 +7,7 @@ import { mobileText } from "@/lib/mobile-copy";
 import type { ContactState } from "@/lib/trusted-circle";
 import { CircleLogin, circleLogoutLabel, isCircleGuest } from "./circle-login";
 
-interface Member { id: string; alias: string; state: ContactState }
+interface Member { id: string; alias: string; state: ContactState; revoke_at?: string | null }
 interface Invitation { contact: Member; invitation_token: string; expires_at: string; telegram_invitation_url?: string }
 type CopyKey = Parameters<typeof mobileText>[1];
 const path = "trusted-circle/members";
@@ -77,14 +77,16 @@ export function CircleMembers() {
     } catch (failure) { report(failure); }
     finally { pending.current = false; setBusy(false); }
   }
-  async function change(contactId?: string) {
+  async function change(contactId?: string, keep = false) {
     if (pending.current || Date.now() < retryAt.current || (!contactId && !consent)) return;
     pending.current = true;
     ++readVersion.current;
     setBusy(true); setError(null);
     try {
       if (contactId) {
-        const member = await api<Member>(path, { method: "DELETE", body: JSON.stringify({ contact_id: contactId }) });
+        const member = keep
+          ? await api<Member>(path, { method: "POST", body: JSON.stringify({ contact_id: contactId, action: "keep" }) })
+          : await api<Member>(path, { method: "DELETE", body: JSON.stringify({ contact_id: contactId }) });
         setMembers(previous => previous?.map(item => item.id === member.id ? member : item) ?? null);
         setInvitation(old => old?.contact.id === contactId ? null : old);
         setConfirm(null);
@@ -109,8 +111,12 @@ export function CircleMembers() {
     {members && <>
       {!members.length && <p className="muted">{m("emptyCircle")}</p>}
       <ul className="circle-list">{members.map(member => <li key={member.id}>
-        <span><b>{member.alias || `${m("member")} · ${member.id.slice(-4)}`}</b><small>{m(member.state)}</small></span>
-        {member.state !== "CONTACT_REVOKED" && (confirm === member.id ? <div>
+        <span><b>{member.alias || `${m("member")} · ${member.id.slice(-4)}`}</b><small>{m(member.state)}</small>
+          {member.revoke_at && <small className="pending-change">{m("pendingRemoval")} · {new Date(member.revoke_at).toLocaleString(lang === "kk" ? "kk-KZ" : "ru-KZ", { dateStyle: "short", timeStyle: "short" })}</small>}</span>
+        {member.state !== "CONTACT_REVOKED" && (member.revoke_at
+          ? <button className="secondary" disabled={busy} onClick={() => void change(member.id, true)}>{m("keepMember")}</button>
+          : confirm === member.id ? <div>
+          {member.state === "CONTACT_VERIFIED" && <p className="muted">{m("revokeDelay")}</p>}
           <button className="danger-button" disabled={busy} onClick={() => void change(member.id)}>{m("confirmRevoke")}</button>
           <button className="secondary" disabled={busy} onClick={() => setConfirm(null)}>{m("back")}</button></div>
           : <button className="secondary" disabled={busy} onClick={() => setConfirm(member.id)}>{m("revoke")}</button>)}

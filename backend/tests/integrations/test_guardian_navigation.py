@@ -85,7 +85,7 @@ async def test_recipient_view_rechecks_consent_and_identity(iw: IntegrationWorld
     own = await recipient_view(iw.factory, 123, "security", "ru")
     assert "Активных согласий: 1" in own
     assert TEXT["ru"]["empty"] in await recipient_view(iw.factory, 456, "alerts", "ru")
-    await iw.client.delete(f"/api/v1/trusted-contacts/{contact}", headers=iw.auth())
+    await iw.revoke(contact)
     assert TEXT["ru"]["empty"] in await recipient_view(iw.factory, 123, "history", "ru")
 
 

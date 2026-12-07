@@ -1,0 +1,98 @@
+{
+  "generated_by": "backend/scripts/load/transfer_load.py",
+  "target": "local in-process, SQLite + in-memory Redis, 120 seeded accounts",
+  "load_model": "open loop; fixed send schedule per stage; latency is client-observed",
+  "traffic": "80% ordinary, 10% call scam preset, 10% drop-hub preset",
+  "stages": [
+    {
+      "target_rps": 25,
+      "seconds": 20,
+      "requests": 500,
+      "send_rate_rps": 25.1,
+      "completed_rps": 25.0,
+      "samples": 500,
+      "p50_ms": 31.8,
+      "p95_ms": 71.64,
+      "p99_ms": 119.45,
+      "max_ms": 148.71,
+      "successful_requests": {
+        "samples": 500,
+        "p50_ms": 31.8,
+        "p95_ms": 71.64,
+        "p99_ms": 119.45,
+        "max_ms": 148.71
+      },
+      "error_rate": 0.0,
+      "errors": {},
+      "peak_in_flight": 4,
+      "status_mix": {
+        "hub:blocked": 50,
+        "ordinary:approved": 356,
+        "ordinary:blocked": 4,
+        "ordinary:cooling_off": 40,
+        "scam:blocked": 1,
+        "scam:cooling_off": 49
+      }
+    },
+    {
+      "target_rps": 50,
+      "seconds": 20,
+      "requests": 1000,
+      "send_rate_rps": 50.1,
+      "completed_rps": 35.1,
+      "samples": 1000,
+      "p50_ms": 4993.49,
+      "p95_ms": 8101.18,
+      "p99_ms": 8503.75,
+      "max_ms": 8539.42,
+      "successful_requests": {
+        "samples": 1000,
+        "p50_ms": 4993.49,
+        "p95_ms": 8101.18,
+        "p99_ms": 8503.75,
+        "max_ms": 8539.42
+      },
+      "error_rate": 0.0,
+      "errors": {},
+      "peak_in_flight": 325,
+      "status_mix": {
+        "hub:blocked": 100,
+        "ordinary:approved": 685,
+        "ordinary:blocked": 6,
+        "ordinary:cooling_off": 109,
+        "scam:blocked": 2,
+        "scam:cooling_off": 98
+      }
+    },
+    {
+      "target_rps": 100,
+      "seconds": 20,
+      "requests": 2000,
+      "send_rate_rps": 100.1,
+      "completed_rps": 39.6,
+      "samples": 2000,
+      "p50_ms": 16647.65,
+      "p95_ms": 28669.84,
+      "p99_ms": 30237.21,
+      "max_ms": 30504.2,
+      "successful_requests": {
+        "samples": 2000,
+        "p50_ms": 16647.65,
+        "p95_ms": 28669.84,
+        "p99_ms": 30237.21,
+        "max_ms": 30504.2
+      },
+      "error_rate": 0.0,
+      "errors": {},
+      "peak_in_flight": 1301,
+      "status_mix": {
+        "hub:blocked": 200,
+        "ordinary:approved": 140,
+        "ordinary:blocked": 13,
+        "ordinary:cooling_off": 1447,
+        "scam:blocked": 3,
+        "scam:cooling_off": 197
+      }
+    }
+  ]
+}

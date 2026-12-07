@@ -488,9 +488,14 @@ async def test_room_contact_can_approve_only_its_own_request(
         assert resolution["outcome"] == "confirmed_fraud"
         assert resolution["balance"] == opening_balance
         path = BASE + "/api/trusted-contacts/" + config["contacts"][0]["id"]
-        assert (await client.delete(path, headers=access)).status_code == 200
-        assert "Запросов пока нет" in (await contact.get(CONTACT_INBOX + "?lang=ru")).text
-        assert (await contact.post(decision[1], headers=origin)).status_code == 404
+        # Removing the guardian waits 24 hours; the room's client can change their mind.
+        removal = await client.delete(path, headers=access)
+        assert removal.status_code == 200
+        assert removal.json()["state"] == "CONTACT_VERIFIED"
+        assert removal.json()["revoke_at"]
+        kept = await client.post(path + "/keep", headers=access, json={})
+        assert kept.status_code == 200
+        assert kept.json()["revoke_at"] is None
 
 
 async def test_history_room_keeps_shared_baseline_and_isolates_its_case_catalog(

@@ -98,6 +98,12 @@ async def permission_history(
                 "CONTACT_VERIFIED",
                 "CONTACT_REVOKED",
                 "CONTACT_PREFERENCES_UPDATED",
+                "CONTACT_REVOCATION_SCHEDULED",
+                "CONTACT_MUTE_SCHEDULED",
+                "CONTACT_MUTE_CANCELLED",
+                "CONTACT_CHANGE_CANCELLED",
+                "CONTACT_NOTIFICATIONS_DISABLED",
+                "CONTACT_CHANGE_NOTICE_SENT",
             ]
         ),
     )
