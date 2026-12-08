@@ -1,0 +1,644 @@
+{
+ "generated_by": "backend/scripts/load/transfer_load.py",
+ "target": "http://127.0.0.1:8100",
+ "load_model": "open loop; fixed send schedule per stage; latency is client-observed",
+ "traffic": "80% ordinary, 10% call scam preset, 10% drop-hub preset",
+ "stages": [
+  {
+   "target_rps": 50,
+   "seconds": 120,
+   "requests": 6000,
+   "send_rate_rps": 50.0,
+   "completed_rps": 47.6,
+   "samples": 6000,
+   "p50_ms": 42.15,
+   "p95_ms": 65.59,
+   "p99_ms": 88.32,
+   "max_ms": 276.06,
+   "successful_requests": {
+    "samples": 5718,
+    "p50_ms": 42.55,
+    "p95_ms": 66.36,
+    "p99_ms": 89.44,
+    "max_ms": 276.06
+   },
+   "error_rate": 0.047,
+   "errors": {
+    "http_503": 282
+   },
+   "peak_in_flight": 11,
+   "status_mix": {
+    "hub:blocked": 470,
+    "ordinary:approved": 764,
+    "ordinary:blocked": 61,
+    "ordinary:cooling_off": 3942,
+    "scam:blocked": 8,
+    "scam:cooling_off": 473
+   }
+  },
+  {
+   "target_rps": 100,
+   "seconds": 120,
+   "requests": 12000,
+   "send_rate_rps": 99.3,
+   "completed_rps": 43.3,
+   "samples": 8746,
+   "p50_ms": 15123.44,
+   "p95_ms": 76944.57,
+   "p99_ms": 105143.19,
+   "max_ms": 132924.82,
+   "successful_requests": {
+    "samples": 6771,
+    "p50_ms": 15064.09,
+    "p95_ms": 76225.45,
+    "p99_ms": 104151.71,
+    "max_ms": 132924.82
+   },
+   "error_rate": 0.43575,
+   "errors": {
+    "http_503": 1973,
+    "transport_ReadError": 2,
+    "client_in_flight_limit": 3254
+   },
+   "peak_in_flight": 2000,
+   "status_mix": {
+    "ordinary:approved": 241,
+    "ordinary:cooling_off": 6530
+   }
+  },
+  {
+   "target_rps": 200,
+   "seconds": 120,
+   "requests": 24000,
+   "send_rate_rps": 198.2,
+   "completed_rps": 38.6,
+   "samples": 7950,
+   "p50_ms": 24467.59,
+   "p95_ms": 91004.34,
+   "p99_ms": 126257.27,
+   "max_ms": 152900.99,
+   "successful_requests": {
+    "samples": 6137,
+    "p50_ms": 24665.68,
+    "p95_ms": 92363.48,
+    "p99_ms": 126522.22,
+    "max_ms": 152900.99
+   },
+   "error_rate": 0.74429,
+   "errors": {
+    "http_503": 1811,
+    "client_in_flight_limit": 16050,
+    "transport_ReadError": 2
+   },
+   "peak_in_flight": 2000,
+   "status_mix": {
+    "ordinary:approved": 207,
+    "ordinary:cooling_off": 5930
+   }
+  }
+ ],
+ "environment": {
+  "machine": "Linux VM, 4 vCPU Intel Xeon 2.1 GHz, 15 GB; load generator on the same machine",
+  "postgres": "16",
+  "redis": "7",
+  "api": "uvicorn app.main:app --workers 2, BCC_SHARED_GRAPH_READS=true",
+  "seed": "scripts.seed_bcc --accounts 120 (124 accounts) before the run",
+  "code": "origin/main 7eca540"
+ },
+ "cpu_percent_of_one_core_5s_samples": [
+  {
+   "t": 1796729292,
+   "postgres": 24.2,
+   "redis": 1.0,
+   "api": 84.5
+  },
+  {
+   "t": 1796729297,
+   "postgres": 33.0,
+   "redis": 2.0,
+   "api": 124.1
+  },
+  {
+   "t": 1796729302,
+   "postgres": 30.8,
+   "redis": 1.6,
+   "api": 114.1
+  },
+  {
+   "t": 1796729307,
+   "postgres": 32.2,
+   "redis": 1.8,
+   "api": 115.5
+  },
+  {
+   "t": 1796729312,
+   "postgres": 34.2,
+   "redis": 2.0,
+   "api": 118.5
+  },
+  {
+   "t": 1796729317,
+   "postgres": 36.2,
+   "redis": 2.0,
+   "api": 121.5
+  },
+  {
+   "t": 1796729322,
+   "postgres": 37.4,
+   "redis": 1.8,
+   "api": 118.9
+  },
+  {
+   "t": 1796729327,
+   "postgres": 35.4,
+   "redis": 2.0,
+   "api": 120.3
+  },
+  {
+   "t": 1796729332,
+   "postgres": 38.4,
+   "redis": 2.2,
+   "api": 121.1
+  },
+  {
+   "t": 1796729337,
+   "postgres": 40.2,
+   "redis": 2.2,
+   "api": 121.3
+  },
+  {
+   "t": 1796729342,
+   "postgres": 37.8,
+   "redis": 2.2,
+   "api": 112.1
+  },
+  {
+   "t": 1796729347,
+   "postgres": 40.6,
+   "redis": 2.2,
+   "api": 117.7
+  },
+  {
+   "t": 1796729352,
+   "postgres": 39.6,
+   "redis": 2.2,
+   "api": 118.1
+  },
+  {
+   "t": 1796729357,
+   "postgres": 38.6,
+   "redis": 2.4,
+   "api": 112.9
+  },
+  {
+   "t": 1796729362,
+   "postgres": 40.6,
+   "redis": 2.2,
+   "api": 116.7
+  },
+  {
+   "t": 1796729367,
+   "postgres": 39.8,
+   "redis": 2.6,
+   "api": 113.9
+  },
+  {
+   "t": 1796729372,
+   "postgres": 42.8,
+   "redis": 2.6,
+   "api": 121.7
+  },
+  {
+   "t": 1796729377,
+   "postgres": 42.6,
+   "redis": 2.8,
+   "api": 121.1
+  },
+  {
+   "t": 1796729382,
+   "postgres": 41.4,
+   "redis": 2.6,
+   "api": 113.7
+  },
+  {
+   "t": 1796729387,
+   "postgres": 41.2,
+   "redis": 2.2,
+   "api": 105.9
+  },
+  {
+   "t": 1796729392,
+   "postgres": 44.6,
+   "redis": 2.0,
+   "api": 110.5
+  },
+  {
+   "t": 1796729397,
+   "postgres": 44.4,
+   "redis": 2.0,
+   "api": 106.9
+  },
+  {
+   "t": 1796729402,
+   "postgres": 47.4,
+   "redis": 2.0,
+   "api": 112.3
+  },
+  {
+   "t": 1796729407,
+   "postgres": 47.8,
+   "redis": 2.4,
+   "api": 109.9
+  },
+  {
+   "t": 1796729412,
+   "postgres": 15.4,
+   "redis": 0.6,
+   "api": 35.0
+  },
+  {
+   "t": 1796729417,
+   "postgres": 52.1,
+   "redis": 2.2,
+   "api": 126.4
+  },
+  {
+   "t": 1796729422,
+   "postgres": 79.7,
+   "redis": 3.2,
+   "api": 189.2
+  },
+  {
+   "t": 1796729427,
+   "postgres": 85.4,
+   "redis": 3.4,
+   "api": 185.4
+  },
+  {
+   "t": 1796729432,
+   "postgres": 68.1,
+   "redis": 3.4,
+   "api": 183.1
+  },
+  {
+   "t": 1796729437,
+   "postgres": -20.6,
+   "redis": 3.4,
+   "api": 174.6
+  },
+  {
+   "t": 1796729442,
+   "postgres": -131.9,
+   "redis": 2.6,
+   "api": 128.5
+  },
+  {
+   "t": 1796729447,
+   "postgres": 32.2,
+   "redis": 1.4,
+   "api": 71.3
+  },
+  {
+   "t": 1796729452,
+   "postgres": 57.6,
+   "redis": 2.2,
+   "api": 107.7
+  },
+  {
+   "t": 1796729457,
+   "postgres": 49.8,
+   "redis": 2.4,
+   "api": 103.1
+  },
+  {
+   "t": 1796729462,
+   "postgres": 44.5,
+   "redis": 1.8,
+   "api": 81.9
+  },
+  {
+   "t": 1796729467,
+   "postgres": -222.3,
+   "redis": 3.4,
+   "api": 141.3
+  },
+  {
+   "t": 1796729472,
+   "postgres": -138.0,
+   "redis": 1.6,
+   "api": 72.1
+  },
+  {
+   "t": 1796729477,
+   "postgres": 61.8,
+   "redis": 2.6,
+   "api": 123.9
+  },
+  {
+   "t": 1796729482,
+   "postgres": 74.9,
+   "redis": 3.0,
+   "api": 131.1
+  },
+  {
+   "t": 1796729487,
+   "postgres": 38.3,
+   "redis": 1.8,
+   "api": 77.8
+  },
+  {
+   "t": 1796729492,
+   "postgres": 84.2,
+   "redis": 3.6,
+   "api": 152.7
+  },
+  {
+   "t": 1796729497,
+   "postgres": 27.0,
+   "redis": 1.4,
+   "api": 49.4
+  },
+  {
+   "t": 1796729502,
+   "postgres": 73.0,
+   "redis": 2.8,
+   "api": 129.9
+  },
+  {
+   "t": 1796729507,
+   "postgres": 85.2,
+   "redis": 3.2,
+   "api": 143.9
+  },
+  {
+   "t": 1796729512,
+   "postgres": 50.6,
+   "redis": 2.2,
+   "api": 87.5
+  },
+  {
+   "t": 1796729517,
+   "postgres": 84.3,
+   "redis": 3.4,
+   "api": 136.7
+  },
+  {
+   "t": 1796729522,
+   "postgres": 55.8,
+   "redis": 2.2,
+   "api": 92.9
+  },
+  {
+   "t": 1796729527,
+   "postgres": -62.7,
+   "redis": 2.6,
+   "api": 105.7
+  },
+  {
+   "t": 1796729532,
+   "postgres": -127.6,
+   "redis": 3.4,
+   "api": 142.4
+  },
+  {
+   "t": 1796729537,
+   "postgres": -361.0,
+   "redis": 2.8,
+   "api": 104.1
+  },
+  {
+   "t": 1796729542,
+   "postgres": 59.1,
+   "redis": 2.2,
+   "api": 96.8
+  },
+  {
+   "t": 1796729547,
+   "postgres": -174.3,
+   "redis": 2.8,
+   "api": 113.9
+  },
+  {
+   "t": 1796729552,
+   "postgres": 82.5,
+   "redis": 3.4,
+   "api": 136.0
+  },
+  {
+   "t": 1796729557,
+   "postgres": 41.8,
+   "redis": 2.6,
+   "api": 87.3
+  },
+  {
+   "t": 1796729562,
+   "postgres": 32.9,
+   "redis": 4.2,
+   "api": 160.0
+  },
+  {
+   "t": 1796729567,
+   "postgres": 22.2,
+   "redis": 2.0,
+   "api": 72.4
+  },
+  {
+   "t": 1796729572,
+   "postgres": 53.2,
+   "redis": 2.0,
+   "api": 77.2
+  },
+  {
+   "t": 1796729577,
+   "postgres": 42.0,
+   "redis": 1.8,
+   "api": 76.5
+  },
+  {
+   "t": 1796729582,
+   "postgres": 109.5,
+   "redis": 4.4,
+   "api": 159.4
+  },
+  {
+   "t": 1796729587,
+   "postgres": 32.8,
+   "redis": 1.4,
+   "api": 49.7
+  },
+  {
+   "t": 1796729592,
+   "postgres": 85.1,
+   "redis": 3.2,
+   "api": 119.4
+  },
+  {
+   "t": 1796729597,
+   "postgres": 57.0,
+   "redis": 2.2,
+   "api": 77.6
+  },
+  {
+   "t": 1796729602,
+   "postgres": -217.4,
+   "redis": 3.2,
+   "api": 126.8
+  },
+  {
+   "t": 1796729607,
+   "postgres": -101.6,
+   "redis": 3.2,
+   "api": 119.6
+  },
+  {
+   "t": 1796729612,
+   "postgres": 48.3,
+   "redis": 2.2,
+   "api": 68.8
+  },
+  {
+   "t": 1796729617,
+   "postgres": -11.6,
+   "redis": 3.0,
+   "api": 122.7
+  },
+  {
+   "t": 1796729623,
+   "postgres": 63.7,
+   "redis": 2.8,
+   "api": 93.5
+  },
+  {
+   "t": 1796729628,
+   "postgres": 70.0,
+   "redis": 2.8,
+   "api": 92.9
+  },
+  {
+   "t": 1796729633,
+   "postgres": 90.3,
+   "redis": 3.6,
+   "api": 121.5
+  },
+  {
+   "t": 1796729638,
+   "postgres": 65.8,
+   "redis": 2.8,
+   "api": 95.3
+  },
+  {
+   "t": 1796729643,
+   "postgres": 20.0,
+   "redis": 4.4,
+   "api": 155.1
+  },
+  {
+   "t": 1796729648,
+   "postgres": -8.0,
+   "redis": 1.4,
+   "api": 45.0
+  },
+  {
+   "t": 1796729653,
+   "postgres": -198.4,
+   "redis": 4.6,
+   "api": 155.9
+  },
+  {
+   "t": 1796729658,
+   "postgres": 22.4,
+   "redis": 1.6,
+   "api": 50.9
+  },
+  {
+   "t": 1796729663,
+   "postgres": -183.4,
+   "redis": 4.2,
+   "api": 137.7
+  },
+  {
+   "t": 1796729668,
+   "postgres": 71.1,
+   "redis": 3.0,
+   "api": 94.5
+  },
+  {
+   "t": 1796729673,
+   "postgres": -200.4,
+   "redis": 3.4,
+   "api": 116.9
+  },
+  {
+   "t": 1796729678,
+   "postgres": 62.5,
+   "redis": 2.4,
+   "api": 87.5
+  },
+  {
+   "t": 1796729683,
+   "postgres": -19.6,
+   "redis": 4.8,
+   "api": 148.0
+  },
+  {
+   "t": 1796729688,
+   "postgres": 34.8,
+   "redis": 1.8,
+   "api": 47.8
+  },
+  {
+   "t": 1796729693,
+   "postgres": -143.9,
+   "redis": 4.4,
+   "api": 153.1
+  },
+  {
+   "t": 1796729698,
+   "postgres": -5.6,
+   "redis": 1.8,
+   "api": 47.0
+  },
+  {
+   "t": 1796729703,
+   "postgres": -114.4,
+   "redis": 4.2,
+   "api": 144.5
+  },
+  {
+   "t": 1796729708,
+   "postgres": 28.6,
+   "redis": 2.6,
+   "api": 67.2
+  },
+  {
+   "t": 1796729713,
+   "postgres": 85.3,
+   "redis": 4.6,
+   "api": 135.9
+  },
+  {
+   "t": 1796729718,
+   "postgres": 80.7,
+   "redis": 3.4,
+   "api": 101.7
+  },
+  {
+   "t": 1796729723,
+   "postgres": 133.4,
+   "redis": 4.8,
+   "api": 147.2
+  },
+  {
+   "t": 1796729728,
+   "postgres": 66.6,
+   "redis": 2.4,
+   "api": 73.0
+  },
+  {
+   "t": 1796729733,
+   "postgres": 8.8,
+   "redis": 4.8,
+   "api": 150.2
+  }
+ ]
+}
