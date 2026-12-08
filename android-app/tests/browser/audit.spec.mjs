@@ -44,6 +44,11 @@ async function enter(page,baseURL,fixture={}) {
         ask_about_call: body.review_amount ? Number(body.review_amount) >= 50000 : undefined};
     }
     else if(path==="requests")json={request_id:ids[0]};
+    else if(path===`api/transfers/${ids[0]}/postpone`){
+      fixture.postponed=(fixture.postponed||0)+1;
+      json={...items[0],status:"cooling_off",cooling_off_until:new Date(Date.now()+3600000).toISOString(),server_time:new Date().toISOString(),recipient:{display_name:"Арман"},risk_score:60,context:{},
+        reasons:[{code:"CUSTOMER_POSTPONED",layer:"questionnaire",reason_ru:"Клиент отложил перевод на час.",reason_kk:"Кейінге қалдырылды."}]};
+    }
     else if(path==="api/transfers/evaluate"){
       fixture.evaluated=route.request().postDataJSON();
       if(fixture.pins && fixture.evaluated.pin!==fixture.pins.pin)return route.fulfill({status:403,json:{detail:"pin_invalid"},headers:{"access-control-allow-origin":"*"}});
@@ -560,4 +565,15 @@ test("the client sets two PINs and the transfer carries the typed one",async({pa
   await page.locator("[data-action=submit-transfer]").click();
   await expect(page.locator("#confirm-pin")).toHaveCount(0);
   expect(fixture.evaluated.pin).toBe("4821");
+});
+
+test("a held transfer can be postponed once and never offers to send itself",async({page,baseURL})=>{
+  const held={...items[0],status:"cooling_off",cooling_until:new Date(Date.now()+600000).toISOString(),risk_score:60,
+    reasons:[{code:"ACTIVE_CALL",layer:"behavioral",score_delta:25,reason_ru:"Идёт звонок",reason_kk:"Қоңырау",evidence:{}}]};
+  const fixture={operations:[held]};await enter(page,baseURL,fixture);
+  await page.locator(`[data-detail="${ids[0]}"]`).first().click();
+  await page.locator("[data-action=postpone-transfer]").click();
+  await expect(page.locator("[data-action=postpone-transfer]")).toHaveCount(0);
+  await expect(page.locator(".hold-card [role=status]")).toContainText("отложен на час");
+  expect(fixture.postponed).toBe(1);
 });

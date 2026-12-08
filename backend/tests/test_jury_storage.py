@@ -113,6 +113,7 @@ async def test_room_key_and_signed_partner_advisory(
             await db.commit()
         wrong = await http.post(evaluate, json=body | {"pin": "0000"}, headers=owner)
         assert wrong.status_code == 403, wrong.text
+        assert wrong.json() == {"detail": "pin_invalid"}
         paid = await http.post(evaluate, json=body | {"pin": "4821"}, headers=owner)
         assert paid.status_code == 200, paid.text
         route = BASE + f"/wallet/cases/{case_id}/partner-signal"

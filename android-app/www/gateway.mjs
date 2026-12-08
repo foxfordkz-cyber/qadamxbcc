@@ -110,7 +110,7 @@ export class Gateway {
         if (response.status === 409 && detail === "disputed_amount_reserved") {
           throw Object.assign(new GatewayError(409), {code:"disputed_amount_reserved"});
         }
-        if (["pin_required", "pin_invalid", "pin_locked"].includes(detail)) {
+        if (["pin_required", "pin_invalid", "pin_locked", "soc_review_required"].includes(detail)) {
           throw Object.assign(new GatewayError(response.status, response.headers.get("Retry-After")), {code:detail});
         }
         throw new GatewayError(

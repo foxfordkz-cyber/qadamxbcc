@@ -282,6 +282,7 @@ const errText = (code) =>
   })[code] ?? T("Не удалось выполнить действие.", "Әрекет орындалмады.");
 let failureState = null;
 function failureText({status,login,offline,mutation,report,code}) {
+  if (code === "soc_review_required") return T("Риск всё ещё высокий. Перевод проверит сотрудник банка. Деньги на счёте.", "Тәуекел әлі жоғары. Аударымды банк қызметкері тексереді. Ақша шотта.");
   if (code === "pin_required") return T("Введите PIN подтверждения.", "Растау PIN-ін енгізіңіз.");
   if (code === "pin_invalid") return T("Неверный PIN. Перевод не отправлен.", "PIN қате. Аударым жіберілмеді.");
   if (code === "pin_locked") return T("Слишком много неверных PIN. Повторите через 15 минут.", "Қате PIN тым көп. 15 минуттан кейін қайталаңыз.");
@@ -920,6 +921,7 @@ function questionnaireView() {
   }
   return `${title(T("Проверка во время паузы", "Үзіліс кезіндегі тексеру"))}<div class="progress">${questions.map((_, i) => `<span class="${i <= step ? "filled" : ""}"></span>`).join("")}</div><span class="eyebrow">${step + 1} / 5</span><div class="question-card"><h2>${T(questions[step][1], questions[step][2])}</h2></div><div class="answer-grid">${button("answer-yes", T("Да", "Иә"))}${button("answer-no", T("Нет", "Жоқ"), "secondary")}</div>`;
 }
+const postponed = tx => (tx.reasons ?? []).some(r => r?.code === "CUSTOMER_POSTPONED");
 function coolingReceipt(tx, admin, explain = true) {
   const saved = savedAnswers(tx);
   const family = familyCheck(tx);
@@ -935,7 +937,7 @@ function coolingReceipt(tx, admin, explain = true) {
     <div class="pause-next"><p class="pause-calm">${T("Не спешите. Мошенники всегда торопят", "Асықпаңыз. Алаяқтар әрқашан асықтырады")}</p><p>${T("По истечении таймера деньги останутся на счёте. Для перевода потребуется ваше подтверждение.", "Таймер аяқталғанда ақша шотта қалады. Аудару үшін сіздің растауыңыз қажет.")}</p>
     ${admin || !explain ? "" : pauseWhy(tx, T, E, lang)}
     ${saved && !admin ? `<details><summary>${T("Сохранённые ответы", "Сақталған жауаптар")}</summary>${questions.map(([key, ru, kk]) => `<p>${T(ru,kk)} <strong>${saved[key] ? T("Да","Иә") : T("Нет","Жоқ")}</strong></p>`).join("")}</details>` : ""}
-    ${coSign}${admin ? "" : `<div class="inline-actions">${button("questionnaire",reviewLabel)}${button("cancel-confirm",T("Отменить перевод","Аударымды тоқтату"),"secondary")}</div>`}</div></section>`;
+    ${coSign}${admin ? "" : postponed(tx) ? `<p class="fine" role="status">${T("Перевод отложен на час. Сам он не отправится.", "Аударым бір сағатқа кейінге қалдырылды. Өзі жіберілмейді.")}</p>` : button("postpone-transfer",T("Отложить на час","Бір сағатқа кейінге қалдыру"),"text-button")}${admin ? "" : `<div class="inline-actions">${button("questionnaire",reviewLabel)}${button("cancel-confirm",T("Отменить перевод","Аударымды тоқтату"),"secondary")}</div>`}</div></section>`;
 }
 function moneyOutcome(state) {
   const wording={
@@ -2345,6 +2347,16 @@ root.addEventListener("click", async (event) => {
       step = 0;
     });
     if(product && !error)await open("detail",selectedId,false);
+    return;
+  }
+  if (act === "postpone-transfer") {
+    const id = selectedId;
+    if (gateway?.role !== "client" || !id || id !== evaluation?.transaction_id || evaluation.status !== "cooling_off") return;
+    await perform(async () => {
+      const updated = await api(`transfers/${id}/postpone`, "POST", {});
+      if (updated.transaction_id !== id) throw new Error("transaction_mismatch");
+      accept(updated);
+    });
     return;
   }
   if (act === "cancel-confirm") {
