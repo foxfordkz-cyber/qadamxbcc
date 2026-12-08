@@ -16,6 +16,7 @@ from app.integrations.models import (
     FamilyNotice,
     TrustedContact,
 )
+from app.integrations.scam_check import Language, ScamCheckRequest
 from app.integrations.telegram import family
 from app.integrations.telegram.bot import CODE_WORD, PHONE_ASK, PHONE_MISMATCH, PHONE_OK
 from app.integrations.telegram.service import settle_due
@@ -180,13 +181,14 @@ async def test_wrong_number_cancels_the_invitation(iw: IntegrationWorld, chat: C
 async def test_codeword_command_and_reminder(iw: IntegrationWorld, chat: Chat) -> None:
     await chat.feed(text="/codeword")
     assert chat.last.text == CODE_WORD
-    for lang, text in (
+    samples: tuple[tuple[Language, str], ...] = (
         ("ru", "Мама, срочно переведи деньги, я попал в аварию"),
         ("kk", "Анам, шұғыл ақша жіберші"),
-    ):
-        _, reply = bot_scan.check(bot_scan.ScamCheckRequest(text=text, language=lang))
+    )
+    for lang, text in samples:
+        _, reply = bot_scan.check(ScamCheckRequest(text=text, language=lang))
         assert bot_scan.TEXT[lang]["code_word"] in reply
-    _, plain = bot_scan.check(bot_scan.ScamCheckRequest(text="Мама, я дома", language="ru"))
+    _, plain = bot_scan.check(ScamCheckRequest(text="Мама, я дома", language="ru"))
     assert bot_scan.TEXT["ru"]["code_word"] not in plain
 
 
