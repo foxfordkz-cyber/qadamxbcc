@@ -6,6 +6,7 @@ import { api, ApiError, type Status } from "@/lib/contracts";
 import type { FundsTrace } from "@/lib/funds-trace";
 import { errorKey, money, useLocale } from "@/lib/i18n";
 import styles from "./funds-trace-panel.module.css";
+import { kzDateTime } from "@/lib/kz-datetime";
 
 const copy = {
   ru: {
@@ -61,9 +62,7 @@ export function FundsTracePanel({ id, status, initiallyOpen = false }: { id: str
     return () => { active = false; clearTimeout(timeout); controller.abort(); };
   }, [id, status, open, revision]);
 
-  const time = (value: string) => new Date(value).toLocaleString(lang === "ru" ? "ru-KZ" : "kk-KZ", {
-    timeZone: "Asia/Almaty", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit",
-  });
+  const time = (value: string) => kzDateTime(value, { timeZone: "Asia/Almaty", date: "day-month" });
   return <section ref={panel} className={styles.panel} data-testid="funds-trace">
     <div className={styles.head}><h3><Route size={18} />{c.title}</h3>
       {status === "approved" && <button type="button" className={styles.button} aria-label={c.title} aria-expanded={open}
