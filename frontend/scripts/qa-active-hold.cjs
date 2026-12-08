@@ -60,7 +60,8 @@ const seconds = value => { const [m, s] = value.trim().split(':').map(Number); r
     check('mobile_brand_and_layout_fit_320px', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
     check('full_identity_visible_on_phone', (await page.locator('.brand').innerText()).includes('Saq Bol'));
     await page.screenshot({ path: path.join(output, 'mobile-320.png'), fullPage: true });
-    check('no_browser_runtime_errors', report.errors.length === 0);
+    // Name the errors: the CI log is all that survives a failed run.
+    check(`no_browser_runtime_errors${report.errors.length ? ': ' + report.errors.join(' | ').slice(0, 800) : ''}`, report.errors.length === 0);
     report.status = 'PASS'; console.log(JSON.stringify({ status: report.status, checks: report.checks.length, output }));
   } catch (error) {
     report.status = 'FAIL'; report.failure = String(error.stack || error);
