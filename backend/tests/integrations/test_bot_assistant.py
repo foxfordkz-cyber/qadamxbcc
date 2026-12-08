@@ -18,6 +18,7 @@ from sqlalchemy import func, select
 from app.db.base import utcnow
 from app.integrations import bot_scan
 from app.integrations.models import ContactNotification, GuardianReport, TrustedContact
+from app.integrations.scam_check import Language
 from app.integrations.telegram.assistant_ui import COMMANDS, COPY, configure_commands, display
 from app.integrations.telegram.bot import build_ingress_router
 from app.integrations.telegram.guardian import TEXT, menu
@@ -450,7 +451,9 @@ async def test_command_registration_private_localized_and_no_sends(chat: Chat) -
 
 
 @pytest.mark.parametrize("lang", ["ru", "kk"])
-async def test_private_scan_menu_language_and_no_raw_persistence(chat: Chat, lang: str) -> None:
+async def test_private_scan_menu_language_and_no_raw_persistence(
+    chat: Chat, lang: Language
+) -> None:
     await chat.feed("g:" + lang)
     await chat.feed("s:begin")
     assert chat.last.text == SCAN[lang]["prompt"]

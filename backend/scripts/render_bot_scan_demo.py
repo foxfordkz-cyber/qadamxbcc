@@ -7,7 +7,7 @@ Needs Pillow, which is not a backend dependency:
 import textwrap
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont  # type: ignore[import-not-found, unused-ignore]
 
 from app.integrations import bot_scan
 from app.integrations.scam_check import ScamCheckRequest
