@@ -1241,13 +1241,27 @@ function firstActionLabel(record, sample) {
   const minutes = Math.ceil(remaining / 60000);
   return T("До конца первого часа " + minutes + " мин", "Бірінші сағаттың аяқталуына " + minutes + " мин қалды");
 }
+function firstActionPanel() {
+  return (data?.sampled_at ? '<section class="paper"><h2>'+T("Первый час после обращения","Өтініш түскеннен кейінгі алғашқы сағат")+'</h2><p>'+
+      T("Учебная цель — первое действие сотрудника в течение 60 минут с момента обращения.","Оқу мақсаты — өтініш түскеннен кейін 60 минут ішінде қызметкердің алғашқы әрекетін тіркеу.")+'</p>'+
+      '<button class="secondary" data-action="first-action-filter" aria-pressed="'+awaitingFirstAction+'">'+
+      (awaitingFirstAction ? T("Показать все дела","Барлық істі көрсету") : T("Ждут сотрудника · сначала давние","Қызметкерді күткендер · ерте түскені алдымен"))+'</button></section>' : "");
+}
+function disputePanel() {
+  return (!juryWallet || !disputeQueue?.items?.length ? "" :
+    '<section class="paper"><h2>'+T("Спорные зачисления на проверке", "Тексеріліп жатқан даулы түсімдер")+'</h2>'+
+    disputeQueue.items.map(r=>'<button class="graph-record" data-detail="'+E(r.id)+'"><strong>'+amount(r.amount)+'</strong><small>'+E(when(r.at))+' · '+E(r.id.slice(-8))+'</small></button>').join("")+
+    (disputeQueue.has_more?'<small>'+T("Последние 25 обращений", "Соңғы 25 өтініш")+'</small>':"")+'</section>');
+}
+function deviceReceiptPanel() {
+  return (deviceReceipt?.id === selectedId && deviceReceipt?.verified
+    ? '<section class="paper"><strong>' + T("Клиент подтвердил перевод ключом устройства", "Клиент аударымды құрылғы кілтімен растады") + '</strong><p>' +
+      E(ledgerTime(deviceReceipt.verified_at)) + " · " + amount(deviceReceipt.amount) + '</p></section>' : "");
+}
 function casesView() {
   if(product)return title(T("Дела SOC","SOC істері"))+desk.queue(queueSnapshot)+button("reports",T("Обращения клиентов","Клиент өтініштері"),"secondary")+
     '<form id="case-filter" class="ledger-filter"><label>'+T("Статус дела","Істің күйі")+'<select name="state"><option value="">'+T("Все дела","Барлық істер")+'</option>'+Object.keys(caseStates).map(k=>'<option value="'+k+'" '+(caseFilter===k?'selected':'')+'>'+caseState(k)+'</option>').join("")+'</select></label><button class="secondary">'+T("Применить","Қолдану")+'</button></form>'+
-    (data?.sampled_at ? '<section class="paper"><h2>'+T("Первый час после обращения","Өтініш түскеннен кейінгі алғашқы сағат")+'</h2><p>'+
-      T("Учебная цель — первое действие сотрудника в течение 60 минут с момента обращения.","Оқу мақсаты — өтініш түскеннен кейін 60 минут ішінде қызметкердің алғашқы әрекетін тіркеу.")+'</p>'+
-      '<button class="secondary" data-action="first-action-filter" aria-pressed="'+awaitingFirstAction+'">'+
-      (awaitingFirstAction ? T("Показать все дела","Барлық істі көрсету") : T("Ждут сотрудника · сначала давние","Қызметкерді күткендер · ерте түскені алдымен"))+'</button></section>' : "")+
+    firstActionPanel()+
     ((data?.items||[]).map(c=>'<button class="live-row" data-case="'+E(c.id)+'"><div><strong>'+E(label(c.category))+'</strong><span class="status-pill">'+caseState(c.state)+'</span></div><small>'+when(c.reported_at ?? c.created_at)+'</small>'+
       (data.sampled_at ? '<small>'+E(firstActionLabel(c,data.sampled_at))+'</small>' : "")+'</button>').join("")||'<p class="empty">'+T("По этому фильтру дел нет.","Бұл сүзгі бойынша іс жоқ.")+'</p>')+
     (caseOffset?button("case-prev",T("Назад","Артқа"),"secondary"):"")+(data?.has_more?button("case-next",T("Ещё","Тағы"),"secondary"):"");
@@ -1383,9 +1397,7 @@ const screens = {
   history: historyView,
   transfer: transferView,
   review: reviewView,
-  detail: () => detailView() + (deviceReceipt?.id === selectedId && deviceReceipt?.verified
-    ? '<section class="paper"><strong>' + T("Клиент подтвердил перевод ключом устройства", "Клиент аударымды құрылғы кілтімен растады") + '</strong><p>' +
-      E(ledgerTime(deviceReceipt.verified_at)) + " · " + amount(deviceReceipt.amount) + '</p></section>' : "") +
+  detail: () => detailView() + deviceReceiptPanel() +
     participantStatements(participantView,T,E,button,juryWallet,interviewHref)+(evaluation && gateway?.role === "admin" ? officerCallEvidence(evaluation)+disputeView(dispute,"admin",certificate,certificateCheck,T,E,amount,button) : ""),
   questionnaire: questionnaireView,
   receipt: () => receiptView(data, {T, E, amount, lang, button, origin: gateway?.origin || location.origin}),
@@ -1397,10 +1409,7 @@ const screens = {
   graph: graphView,
   timeline: timelineView,
   system: systemView,
-  cases: () => casesView() + (!juryWallet || !disputeQueue?.items?.length ? "" :
-    '<section class="paper"><h2>'+T("Спорные зачисления на проверке", "Тексеріліп жатқан даулы түсімдер")+'</h2>'+
-    disputeQueue.items.map(r=>'<button class="graph-record" data-detail="'+E(r.id)+'"><strong>'+amount(r.amount)+'</strong><small>'+E(when(r.at))+' · '+E(r.id.slice(-8))+'</small></button>').join("")+
-    (disputeQueue.has_more?'<small>'+T("Последние 25 обращений", "Соңғы 25 өтініш")+'</small>':"")+'</section>'),
+  cases: () => casesView() + disputePanel(),
   case: () => caseView() + (juryWallet && data?.id ? partnerSignalView() : ""),
   enrichment: enrichmentView,
   gateway: gatewayView,
@@ -1478,8 +1487,8 @@ let socCasesAt="";
   const own={
     brandReports:()=>brandReports(data,T,E),
     home:()=>soc.home({summary,feed:data,filter,query,offset,projector})+button("brand-reports",T("Сообщения о подделках","Жалған ресурстар туралы хабарламалар"),"secondary"),
-    detail:()=>evaluation?soc.detail(evaluation,{timer:timerText(),callEvidence:officerCallEvidence(evaluation)})+participantStatements(participantView,T,E,button,juryWallet,interviewHref):"",
-    cases:()=>soc.cases({data,queue:queueSnapshot,filter:caseFilter,offset:caseOffset,caseState,states:caseStates,updated:socCasesAt}),
+    detail:()=>evaluation?soc.detail(evaluation,{timer:timerText(),callEvidence:officerCallEvidence(evaluation)})+deviceReceiptPanel()+participantStatements(participantView,T,E,button,juryWallet,interviewHref)+(gateway.role==="admin"?disputeView(dispute,"admin",certificate,certificateCheck,T,E,amount,button):""):"",
+    cases:()=>soc.cases({data,queue:queueSnapshot,filter:caseFilter,offset:caseOffset,caseState,states:caseStates,updated:socCasesAt})+firstActionPanel()+disputePanel(),
     graph:()=>data?soc.graph(data):"",
     socAnalytics:()=>soc.analytics(data),
     system:()=>soc.system(data),
@@ -1494,7 +1503,7 @@ let socCasesAt="";
       const linked=caseTransaction && caseTransaction.transaction_id===caseEvidence?.transaction_id;
       return soc.caseView({data,events:caseEvents.map(e=>({...e,outcome:desk.outcomeLabel(e.reason)})),
         tx:linked?caseTransaction:null,evidence:linked?caseEvidence:null,network:linked?caseNetwork:null,
-        actions,closeForm:desk.closeCase(data),callback:desk.officerCallback(data,callbackView),selfReport:selfReport?.case_id===data.id?selfReport:null})+participantStatements(participantView,T,E,button,juryWallet,interviewHref);
+        actions,closeForm:desk.closeCase(data),callback:desk.officerCallback(data,callbackView),selfReport:selfReport?.case_id===data.id?selfReport:null})+(juryWallet&&data.id?partnerSignalView():"")+participantStatements(participantView,T,E,button,juryWallet,interviewHref);
     },
   };
   for(const key of Object.keys(screens)){

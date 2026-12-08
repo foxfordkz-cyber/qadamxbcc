@@ -150,8 +150,8 @@ test("a juror can select a saved recipient and an officer can inspect the same p
     await queueFilter.click();
     await expect(queueFilter).toHaveAttribute("aria-pressed", "false");
     await officerPage.locator(`[data-case="${linked.id}"]`).click();
-    const source = officerPage.locator(".reason-groups").locator(
-      `[data-detail="${reports[0].transaction_id}"]`,
+    const source = officerPage.locator(
+      `.sx-linked-row[data-detail="${reports[0].transaction_id}"]`,
     );
     await expect(source).toBeVisible();
     await source.click();
@@ -167,7 +167,7 @@ test("a juror can select a saved recipient and an officer can inspect the same p
     expect(Date.parse(first.settled_at)).toBeLessThan(Date.parse(evidence.recipient_ledger.before_time));
     await officerPage.locator('[data-nav="cases"]').click();
     await officerPage.locator(`[data-case="${incomingCase.id}"]`).click();
-    const receipt = officerPage.locator(`.case-ledger [data-detail="${first.transaction_id}"]`);
+    const receipt = officerPage.locator(`.sx-ledger-row[data-detail="${first.transaction_id}"]`);
     await expect(receipt).toContainText(/₸/);
     await receipt.click();
     await expect(officerPage.locator('[data-screen="detail"]')).toBeVisible();
@@ -235,7 +235,7 @@ async function enter(page, login, expectedRole, readme) {
   const identity = await reply.json();
   expect(identity.role).toBe(expectedRole);
   expect(identity).not.toHaveProperty("token");
-  await expect(page.locator('[data-nav="home"]')).toBeVisible();
+  await expect(page.locator('[data-nav="home"]').first()).toBeVisible();
   return { page, subject: identity.subject };
 }
 
