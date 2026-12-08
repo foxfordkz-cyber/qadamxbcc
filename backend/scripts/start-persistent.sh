@@ -27,5 +27,27 @@ case "${1:-api}" in
     fi
     exec python -m app.integrations.worker
     ;;
-  *) echo 'Expected api, staging-api, migrate or worker.' >&2; exit 1 ;;
+  all)
+    # One container for both, when the plan has no spare service. Run exactly one replica.
+    if [ "${BCC_INTEGRATIONS_TELEGRAM_MODE:-fake}" = test ]; then
+      python -m app.integrations.telegram.hosted &
+    else
+      python -m app.integrations.worker &
+    fi
+    worker=$!
+    uvicorn app.mobile_gateway.app:factory --factory --host 0.0.0.0 --port "${PORT:-10000}" &
+    api=$!
+    stopping=0
+    trap 'stopping=1' TERM INT
+    while [ "$stopping" = 0 ] && kill -0 "$worker" 2>/dev/null && kill -0 "$api" 2>/dev/null; do
+      sleep 1 &
+      wait $! || true
+    done
+    kill -TERM "$worker" "$api" 2>/dev/null || true
+    wait "$worker" 2>/dev/null || true
+    wait "$api" 2>/dev/null || true
+    # Either process dying on its own is a failure, so the platform restarts both.
+    [ "$stopping" = 1 ] || exit 1
+    ;;
+  *) echo 'Expected api, staging-api, migrate, worker or all.' >&2; exit 1 ;;
 esac
