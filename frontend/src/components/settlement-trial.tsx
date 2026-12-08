@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useLocale } from "@/lib/i18n";
 import trial from "@/lib/settlement-trial.json";
 import styles from "./model-trial.module.css";
+import { kzDateTime } from "@/lib/kz-datetime";
 
 const modes = {
   valid: ["Действующее подтверждение", "Жарамды растау"],
@@ -21,9 +22,9 @@ export function SettlementTrial() {
   const [mode, setMode] = useState<Mode>("valid");
   const sample = trial.examples[mode];
   const { observed, contextual } = trial.cohort;
-  const time = (date: string) => new Intl.DateTimeFormat(kk ? "kk-KZ" : "ru-KZ", {
-    timeZone: "Asia/Almaty", hour: "2-digit", minute: "2-digit", second: "2-digit",
-  }).format(new Date(date));
+  // Rendered on the server too: kzDateTime prints the same text there and in a
+  // browser without Kazakh locale data, so hydration holds.
+  const time = (date: string) => kzDateTime(date, { timeZone: "Asia/Almaty", date: "none" });
   const status = (key: string) => t(key === "approved" ? "approved" : key === "blocked" ? "blocked" : "cooling_off");
   return <section className={styles.panel} id="settlement-proof" aria-labelledby="settlement-title">
     <h3 id="settlement-title">{kk ? "Жинақтың заңды төлемін қалай танимыз?" : "Как распознать выплату из честного сбора?"}</h3>

@@ -25,6 +25,8 @@ async function checkReturnAppeal(browser, baseURL, output, owner, payer) {
     const receiptPath = '/api/v1/returns/' + id;
     const reviewPath = '/api/v1/soc/returns/' + id + '/review';
     const clientPanel = customer.locator('.return-tool');
+    // The status line also carries the reserved amount (disputed-credit reserve), so match it by content.
+    const outcome = text => clientPanel.locator('.safety-result[role="status"]', { hasText: text });
     const officerPanel = soc.locator('.investigation-card[data-transaction-id="' + id + '"] .return-review');
 
     async function confirm(scope, page, route, expectedState) {
@@ -63,7 +65,7 @@ async function checkReturnAppeal(browser, baseURL, output, owner, payer) {
     await button(officerPanel, 'Сохранить ограничение').click();
     await confirm(officerPanel, soc, reviewPath, 'upheld');
     await refreshCustomer('upheld');
-    await clientPanel.getByText('Служба безопасности сохранила ограничение.', { exact: true }).waitFor();
+    await outcome('Служба безопасности сохранила ограничение.').waitFor();
     await button(clientPanel, 'Попросить пересмотр').click();
     await confirm(clientPanel, customer, receiptPath, 'appealed');
 
@@ -78,7 +80,7 @@ async function checkReturnAppeal(browser, baseURL, output, owner, payer) {
     assert.equal(stale.status(), 409);
     await confirm(officerPanel, soc, reviewPath, 'cleared');
     await refreshCustomer('cleared');
-    await clientPanel.getByText('Служба безопасности разрешила возврат первоначальному отправителю.', { exact: true }).waitFor();
+    await outcome('Служба безопасности разрешила возврат первоначальному отправителю.').waitFor();
     await button(clientPanel, 'Вернуть отправителю').waitFor();
     await customer.screenshot({ path: path.join(output, 'return-appeal-cleared.png') });
     assert.deepEqual(errors, []);

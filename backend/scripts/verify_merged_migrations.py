@@ -94,6 +94,7 @@ async def sentinel(url: str, *, insert: bool, contact: bool, mobile: bool = Fals
                             language="kk",
                             state="CONTACT_REVOKED",
                             notifications_enabled=False,
+                            owner_consented_at=utcnow(),
                             created_at=utcnow(),
                         )
                     )
