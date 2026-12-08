@@ -2,7 +2,13 @@ from app.ml.features import FEATURE_NAMES
 from app.services import antifraud
 from scripts.benchmark_final import Stream, run
 
-TOGGLED = ("NEW_PAYEE_DAILY_LIMIT_KZT", "SPLIT_PATTERN_MIN_PAYMENTS", "PROBE_MAX_KZT")
+TOGGLED = (
+    "NEW_PAYEE_DAILY_LIMIT_KZT",
+    "SPLIT_PATTERN_MIN_PAYMENTS",
+    "PROBE_MAX_KZT",
+    "ESTABLISHED_PAIR_MIN_SETTLED",
+    "COLLECTION_SHARE_MAX_KZT",
+)
 PROTECTED = {"age", "gender", "home city", "nationality", "income"}
 
 
@@ -21,12 +27,15 @@ async def test_a_small_benchmark_is_reproducible_and_leaves_the_rules_on() -> No
         "rules_plus_shipped_model",
         "rules_plus_time_split_model",
         "rules_only_without_new_payee_rules",
+        "rules_only_without_established_rule",
+        "rules_plus_shipped_model_without_established_rule",
     }
     for variant in report["variants"].values():
         production = variant["production"]
         assert production["pause_threshold"] == antifraud.COOLING_OFF_THRESHOLD
         assert 0 <= production["false_block_rate"] <= production["false_pause_rate"] <= 1
         assert 0 <= production["fraud_money_stopped"] <= 1
+        assert production["honest_pauses"] == sum(production["honest_pauses_by_kind"].values())
         for fixed in variant["fixed_false_pause"]:
             assert fixed["false_pause_rate"] <= fixed["target_false_pause"]
     assert report["test_honest_transfers"] < report["test_transfers"] < report["transfers"]
