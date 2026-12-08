@@ -75,7 +75,10 @@ Render остаётся запасным до финала: ничего на н
    `scripts.ensure_database` создаёт `saq_bol_wallet`, если её нет. Хэши паролей и ключ подписи
    вводит человек в Railway Variables (те же значения, что у `saq-bol-mobile` на Render, иначе
    перенесённые входы команды не совпадут): не в git и не в чат.
-2. Первый деплой: pre-deploy создаёт базу, применяет `alembic upgrade head` и демо-данные.
+2. Первый деплой: pre-deploy создаёт базу, применяет `alembic upgrade head` и демо-данные. Для новой
+   пустой базы нужен `BCC_BOOTSTRAP_DEMO=true` (засев идёт только в пустую базу), иначе вход
+   `client_demo` отвечает `503 mobile_fixtures_missing`. Свидетельства скорости хаба привязаны ко
+   времени: перед финалом пересеять стенд не раньше чем за час.
 3. Перенос данных Render → Railway (адреса только в переменных окружения):
    ```bash
    pg_dump --format=custom --no-owner --no-acl "$SOURCE_DATABASE_URL" -f render.dump
