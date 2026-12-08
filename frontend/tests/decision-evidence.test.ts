@@ -98,3 +98,13 @@ test("bilingual headings and count labels stay readable without duplicate model 
   const value = decisionEvidence(saved(["ML_RISK_UPLIFT"], "approved", 25));
   assert.equal(Object.values(value.groups).flat().length, 1);
 });
+
+test("established-recipient relief is recognized and explained in both languages", () => {
+  const value = decisionEvidence(saved(["ESTABLISHED_RECIPIENT", "RECIPIENT_TRANSIT_RATIO", "FAN_IN_VELOCITY"], "approved"));
+  assert.equal(value.focus, "established");
+  assert.equal(value.incomplete, false, "the relief code is a documented check, not an unknown signal");
+  assert.equal(value.groups.checks.length, 1);
+  assert.equal(value.groups.network.length, 2, "the neutralised network signals stay visible");
+  assert.match(evidenceText("ru", value.focus), /При звонке или жалобе правило не применяется/);
+  assert.match(evidenceText("kk", value.focus), /Қоңырау немесе шағым болса/);
+});
