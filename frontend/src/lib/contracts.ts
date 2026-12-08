@@ -24,6 +24,10 @@ export const contextSchema = z.object({
   recipient_input_length: z.number().int().min(0).max(128).nullable().optional(),
   hesitation_ms: z.number().int().min(0).max(300_000).nullable().optional(),
   bank_call_check_id: z.uuid().optional(),
+  /** Remote-control apps the device reports as installed (same set as the backend contract). */
+  remote_access_apps: z.array(z.enum(["anydesk", "rustdesk", "teamviewer", "quicksupport"])).max(4).optional(),
+  /** A screen share or remote session is active right now. */
+  screen_share_active: z.boolean().optional(),
   /** Silent alarm («тихий код»): the client held the confirm button. */
   duress: z.boolean().optional(),
 }).strict();
