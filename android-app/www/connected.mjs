@@ -1901,7 +1901,7 @@ root.addEventListener("click", async (event) => {
   if (act === "mule") { await open("mule"); window.scrollTo(0,0); return; }
   if (act === "mule-back") { mule={...mule,step:1}; render(); window.scrollTo(0,0); return; }
   if (act === "mule-freeze" && page==="mule" && mule.selected.length) {
-    mule.requestId ||= newRequestId();
+    if (!mule.requestId) mule.requestId = newRequestId();
     await perform(async()=>{
       const receipt=await gateway.request("/wallet/mule-report","POST",muleBody(mule),mule.requestId);
       mule={...mule,step:3,receipt};
