@@ -40,7 +40,7 @@ def request(
 def ready() -> None:
     for _ in range(60):
         try:
-            if request("/ready") == {"status": "ready"}:
+            if request("/ready").get("status") == "ready":
                 return
         except (OSError, ValueError):
             pass
