@@ -16,6 +16,10 @@ const check = (name, value) => { assert.ok(value, name); report.checks.push(name
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, locale: 'ru-RU' });
   const serverApiRequests = [];
   page.on('request', request => { if (new URL(request.url()).pathname.includes('/api/')) serverApiRequests.push(request.url()); });
+  const failed = [];
+  // Synthetic demo only: status and server reason, never request bodies.
+  page.on('response', async response => { if (response.status() >= 400) failed.push(`${response.status()} ${new URL(response.url()).pathname} ${(await response.text().catch(() => '')).slice(0, 200)}`); });
+  page.on('requestfailed', request => failed.push(`${request.failure()?.errorText} ${new URL(request.url()).pathname}`));
   page.on('pageerror', error => report.errors.push(error.message));
   const screenshot = async name => {
     const file = path.join(output, `${name}.png`);
@@ -26,7 +30,7 @@ const check = (name, value) => { assert.ok(value, name); report.checks.push(name
     await page.locator(`.phone-receipt .badge.${status}`).waitFor().catch(async error => {
       // Say what the phone shows instead: the CI log is all that survives a failed run.
       const shown = await page.locator('.phone-frame').innerText().catch(() => 'no phone frame');
-      throw new Error(`expected ${status}; phone shows: ${shown.slice(0, 600)}`, { cause: error });
+      throw new Error(`expected ${status}; failed requests: ${failed.slice(-8).join(' | ') || 'none'}; phone shows: ${shown.slice(0, 600)}`, { cause: error });
     });
     return page.locator('.phone-receipt').getAttribute('data-transaction-id');
   };
