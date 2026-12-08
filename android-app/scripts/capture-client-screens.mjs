@@ -36,12 +36,18 @@ export function receipt(id) {
 export async function mock(page, state = {}) {
   await page.route("https://wallet.test/**", async (route) => {
     const u = new URL(route.request().url());
+    if (u.pathname === "/api/v1/demo/sessions") {
+      (state.calls ||= []).push({ path: "demo", method: "POST", body: route.request().postDataJSON() });
+      if (state.demo === false) return route.fulfill({ status: 404, json: { detail: "Not Found" } });
+      return route.fulfill({ json: { token: "demo-session", subject: "00000000-0000-4000-8000-000000000001", role: "client", expires_in: 1800, demo: true, lang: "ru" } });
+    }
     if (!u.pathname.startsWith("/mobile/v1/")) return route.fulfill({ response: await route.fetch({ url: base + u.pathname }) });
     const p = u.pathname.slice(11), method = route.request().method();
     (state.calls ||= []).push({ path: p, method, body: method === "GET" ? null : route.request().postDataJSON() });
     let json = {}, status = 200;
     if (p === "compatibility") json = { api_major: 1, minimum_android_build: 0 };
     else if (p === "auth/login") json = { role: "client", subject: "capture", token: "capture-session" };
+    else if (p === "session") json = { role: "client", subject: "00000000-0000-4000-8000-000000000001", mode: "synthetic-test" };
     else if (p === "account") json = { display_name: "Алия", card_last4: "1001", balance: "1240500", active_pause: state.pause === false ? null : ids[0], recipients: [{ name: "Арман", phone: "+77010000002" }, { name: "Дана", phone: "+77010000003" }] };
     else if (p === "wallet/operations") json = { items: operations };
     else if (p === "wallet/analytics") json = { outgoing: "162500", incoming: "85000", count: 3, series: [] };
@@ -73,6 +79,7 @@ export async function mock(page, state = {}) {
 export async function signIn(page, lang) {
   await page.addInitScript((l) => localStorage.setItem("qadam.language", l), lang);
   await page.goto("https://wallet.test/");
+  await page.locator("[data-action=password-login]").click();
   await page.locator("[name=login]").fill("client_demo");
   await page.locator("[name=password]").fill("capture");
   await page.locator("#personal-login [type=submit]").click();

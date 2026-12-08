@@ -121,6 +121,32 @@ export class Gateway {
       clearTimeout(timeout);
     }
   }
+  // "Try the demo": the stand's POST /api/v1/demo/sessions (role=client). The team stand answers
+  // with a session; the jury stand answers with a single-use link the browser must open.
+  async demo(lang) {
+    const headers = { "Content-Type": "application/json" };
+    if (this.webSession) headers["X-Qadam-Web"] = "1";
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 60000);
+    try {
+      const response = await this.fetcher(`${this.origin}/api/v1/demo/sessions`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ role: "client", lang: lang === "ru" ? "ru" : "kk" }),
+        cache: "no-store",
+        credentials: this.webSession ? "same-origin" : "omit",
+        redirect: "error",
+        signal: controller.signal,
+      }, 60000);
+      if (!response.ok) throw new GatewayError(response.status, response.headers.get("Retry-After"));
+      return await response.json();
+    } catch (error) {
+      if (error instanceof GatewayError) throw error;
+      throw new GatewayError(error instanceof SyntaxError ? 502 : 0);
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
   async login(code) {
     const result = await this.request("/sessions", "POST", { code });
     if (

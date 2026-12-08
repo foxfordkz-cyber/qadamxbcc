@@ -136,13 +136,11 @@ test("text shared before sign-in waits for the client and is checked after login
   await mock(page, state);
   await page.addInitScript(() => localStorage.setItem("qadam.language", "kk"));
   await page.goto("https://wallet.test/");
-  await page.locator("[name=login]").waitFor();
+  await page.locator("[data-action=try-demo]").waitFor();
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("qadam-share", { detail: { kind: "text", text: "Кодты ешкімге айтпаңыз, қауіпсіз шотқа аударыңыз" } })));
   await expect(page.locator(".shared-note")).toContainText("Кіріңіз");
   expect(state.calls.filter((c) => c.path.endsWith("scam-check"))).toHaveLength(0);
-  await page.locator("[name=login]").fill("client_demo");
-  await page.locator("[name=password]").fill("capture");
-  await page.locator("#personal-login [type=submit]").click();
+  await page.locator("[data-action=try-demo]").click();
   await expect(page.locator("#app")).toHaveAttribute("data-screen", "scan");
   await expect(page.locator("#scan-form textarea")).toHaveValue(/қауіпсіз шотқа/);
   await expect.poll(() => state.calls.filter((c) => c.path.endsWith("scam-check")).length).toBe(1);
@@ -168,4 +166,38 @@ test("shared screenshot is read on the phone and only its text is checked", asyn
   expect(checks).toHaveLength(1);
   expect(typeof checks[0].body.text).toBe("string");
   expect(state.calls.some((c) => JSON.stringify(c.body || "").includes("data:image"))).toBe(false);
+});
+
+test("'Try the demo' opens the client home in one tap, without typing", async ({ page }) => {
+  const state = { calls: [] };
+  await mock(page, state);
+  await page.addInitScript(() => localStorage.setItem("qadam.language", "kk"));
+  const started = Date.now();
+  await page.goto("https://wallet.test/");
+  const demo = page.locator("[data-action=try-demo]");
+  await expect(demo).toContainText("Демоны байқап көру");
+  await expect(page.locator("#personal-login")).toBeHidden();
+  const box = await demo.boundingBox();
+  expect(box.height).toBeGreaterThanOrEqual(48);
+  await demo.click();
+  await page.locator("[data-nav=home]").waitFor();
+  expect(Date.now() - started).toBeLessThan(10000);
+  const demoCalls = state.calls.filter((c) => c.path === "demo");
+  expect(demoCalls).toEqual([{ path: "demo", method: "POST", body: { role: "client", lang: "kk" } }]);
+  expect(state.calls.some((c) => c.path === "auth/login")).toBe(false);
+  await expect(page.locator(".wallet-greeting")).toBeVisible();
+});
+
+test("password sign-in stays one tap away and a stand without demo says so", async ({ page }) => {
+  const state = { calls: [], demo: false };
+  await mock(page, state);
+  await page.addInitScript(() => localStorage.setItem("qadam.language", "ru"));
+  await page.goto("https://wallet.test/");
+  await page.locator("[data-action=try-demo]").click();
+  await expect(page.getByRole("alert")).toContainText("Демо на этом сервере выключено");
+  await expect(page.locator("#personal-login")).toBeVisible();
+  await page.locator("[name=login]").fill("client_demo");
+  await page.locator("[name=password]").fill("capture");
+  await page.locator("#personal-login [type=submit]").click();
+  await page.locator("[data-nav=home]").waitFor();
 });

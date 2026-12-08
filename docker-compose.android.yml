@@ -31,6 +31,7 @@ services:
       BCC_REDIS_URL: redis://redis:6379/0
       BCC_MOBILE_ACCESS_DIR: /mobile-access
       BCC_MOBILE_AUTH_MODE: ${QADAM_MOBILE_AUTH_MODE:-password}
+      BCC_MOBILE_DEMO_SESSIONS: ${QADAM_MOBILE_DEMO_SESSIONS:-true}
     volumes:
       - "./.local-checks/mobile-access:/mobile-access"
       - "./backend/.qadam-web:/app/.qadam-web:ro"

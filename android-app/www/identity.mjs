@@ -90,6 +90,26 @@ export async function signIn(login, password, remember = true) {
   gateway.ephemeralStore = result.ephemeral_store === true;
   return {gateway,subject:result.subject};
 }
+// One tap, no typing. The device is remembered: reopening the app goes straight to home, and
+// an expired demo session is renewed silently instead of showing the password form.
+export async function demoSignIn(lang) {
+  const gateway = await getGateway();
+  gateway.remember = true;
+  const result = await gateway.demo(lang);
+  if (web && typeof result.url === "string") {
+    const link = new URL(result.url, location.origin);
+    if (link.origin !== location.origin || !/^\/jury\/enter\/[\w.-]+$/.test(link.pathname)) throw new GatewayError(502);
+    location.assign(link.href);
+    return null;
+  }
+  if (result.role !== "client" || typeof result.subject !== "string" || (!web && typeof result.token !== "string")) throw new GatewayError(502);
+  gateway.role = "client"; gateway.token = web ? "cookie" : result.token; gateway.subject = result.subject;
+  gateway.ephemeralStore = result.ephemeral_store === true;
+  await write("session", null);
+  if (web) localStorage.setItem("qadam.session", JSON.stringify({origin, subject: result.subject, remember: true, demo: true}));
+  else await write("session", {origin, token: result.token, remember: true, demo: true});
+  return {gateway, subject: result.subject};
+}
 export async function initialize(onLogin,onFailure) {
   const saved = await read("session");
   if (!saved) return;
@@ -105,6 +125,13 @@ export async function initialize(onLogin,onFailure) {
     gateway.ephemeralStore = user.ephemeral_store === true;
     await onLogin(gateway,user.subject);
   } catch(e) {
+    if ((e.status === 401 || e.status === 403) && saved.demo) {
+      try {
+        const renewed = await demoSignIn(saved.lang || (typeof localStorage !== "undefined" && localStorage.getItem("qadam.language")) || "kk");
+        if (renewed) { await onLogin(renewed.gateway, renewed.subject); return; }
+        if (web) return;
+      } catch (again) { e = again; }
+    }
     if (e.status === 401 || e.status === 403) await write("session",null);
     onFailure(e);
   }

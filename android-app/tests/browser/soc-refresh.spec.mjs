@@ -40,6 +40,7 @@ for (const width of [393,1440]) test(`SOC ${width}: same receipt, graph evidence
   await page.addInitScript(()=>localStorage.setItem("qadam.language","ru"));
   await page.goto("https://wallet.test/");
   const login=async name=>{
+    await page.locator("[data-action=password-login], #personal-login:visible").first().waitFor(); if (await page.locator("[data-action=password-login]").isVisible()) await page.locator("[data-action=password-login]").click();
     await page.locator("[name=login]").fill(name);
     await page.locator("[name=password]").fill("fixture");
     await page.locator("#personal-login [type=submit]").click();

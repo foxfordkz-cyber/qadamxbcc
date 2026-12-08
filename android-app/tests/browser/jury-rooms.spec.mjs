@@ -21,7 +21,7 @@ async function startRoom(page, origin, route = "/jury/start") {
   const reply = page.waitForResponse(r => r.url() === origin + route);
   await page.locator(`form[action="${route}"] [type=submit]`).click();
   expect((await reply).status()).toBe(303);
-  await page.locator("#personal-login").waitFor();
+  await page.locator("[data-action=try-demo]").waitFor();
   await page.goto(origin);
   const href = await page.locator("a[href^='/jury/join/']").getAttribute("href");
   const invitation = new URL(href, origin);
@@ -225,6 +225,7 @@ async function enter(page, login, expectedRole, readme) {
   if (!row) throw new Error("Missing published fixture for " + login);
   const password = row.split("|")[3]?.trim().match(/^`([^`]+)`$/)?.[1];
   if (!password) throw new Error("Missing published password for " + login);
+  await page.locator("[data-action=password-login], #personal-login:visible").first().waitFor(); if (await page.locator("[data-action=password-login]").isVisible()) await page.locator("[data-action=password-login]").click();
   const form = page.locator("#personal-login");
   await form.locator("[name=login]").fill(login);
   await form.locator("[name=password]").fill(password);
@@ -336,7 +337,7 @@ test("jurors can invite colleagues without sharing transfers, metrics or employe
     }
     // Switching rooms in the same browser must also end the original wallet session.
     await secondOfficerPage.goto(roomA);
-    await expect(secondOfficerPage.locator("#personal-login")).toBeVisible();
+    await expect(secondOfficerPage.locator("[data-action=try-demo]")).toBeVisible();
     await request(officerB, "/session", 401);
   } finally {
     await Promise.all(contexts.map(context => context.close()));

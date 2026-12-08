@@ -13,11 +13,11 @@ test("the team sign-in shows the brand card and links directly to jury rooms", a
     await expect(page.locator('#personal-login select, [data-role]')).toHaveCount(0);
     await expect(page.locator(".access-art picture")).toHaveCount(0);
     await expect(page.locator(".access-card")).toBeVisible({ visible: width !== 360 });
-    const form = await page.locator("#personal-login").boundingBox();
+    const form = await page.locator(".demo-entry").boundingBox();
     const artwork = await page.locator(".access-art").boundingBox();
     if (width === 360) expect(form.y).toBeGreaterThanOrEqual(artwork.y + artwork.height - 4);
     else expect(form.x).toBeGreaterThanOrEqual(artwork.x + artwork.width - 12);
-    await expect(page.locator("#personal-login button[type=submit]")).toBeInViewport({ratio: 1});
+    await expect(page.locator("[data-action=try-demo]")).toBeInViewport({ratio: 1});
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
 });
@@ -126,6 +126,7 @@ test("sign-in can recover from a service outage without granting a role early", 
   await page.addInitScript(() => localStorage.setItem("qadam.language", "ru"));
   await page.goto("https://wallet.test/");
   await expect(page.locator("#personal-login [type=submit]")).toBeEnabled();
+  await page.locator("[data-action=password-login]").click();
   await page.locator("[name=login]").fill("sandbox_client");
   await page.locator('[data-action="language"]').first().click();
   await expect(page.locator("[name=login]")).toHaveValue("sandbox_client");

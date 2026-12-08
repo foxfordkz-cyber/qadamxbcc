@@ -14,6 +14,7 @@ async function login(page,baseURL,role,handle) {
   });
   await page.addInitScript(()=>localStorage.setItem("qadam.language","ru"));
   await page.goto("https://wallet.test/");
+  await page.locator("[data-action=password-login], #personal-login:visible").first().waitFor(); if (await page.locator("[data-action=password-login]").isVisible()) await page.locator("[data-action=password-login]").click();
   await page.locator("[name=login]").fill("fixture");
   await page.locator("[name=password]").fill("fixture");
   await page.locator("#personal-login [type=submit]").click();

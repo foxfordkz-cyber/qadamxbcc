@@ -34,6 +34,7 @@ let dispute = null, certificate = null, certificateCheck = null, disputeQueue = 
 let ownerScope = "", account = null, reportDraft = null, invitation = null, caseEvents = [];
 const defaultLedger=()=>({q:"",status:"",direction:"",day:"",through:"",days:""});
 let mule=emptyMule();
+let passwordLogin=false;
 let sharedItem=null, sharedScan=null;
 let ledgerFilter=defaultLedger(),summary=null,circle=null,reportHistory=[],requests=[],caseEvidence=null,selfReport=null;
 let callbackView=null, queueSnapshot=null, callbackAttempt=null;
@@ -595,6 +596,10 @@ async function readReport(session,id) {
   const callback=product && session.role==="client" ? readCallback(session,"/reports/"+id+"/callback") : null;
   return Promise.all([session.api(path),session.api(path+"/history"),questions,callback]);
 }
+function demoEntry() {
+  return `<div class="demo-entry">${feedbackView()}<button class="primary demo-button" data-action="try-demo" ${loading ? "disabled" : ""}><span>${T("Попробовать демо","Демоны байқап көру")}</span><small>${T("Учебные деньги · без пароля","Оқу ақшасы · құпиясөзсіз")}</small></button>
+    ${passwordLogin ? "" : button("password-login",T("Войти с паролем","Құпиясөзбен кіру"),"text-button password-link")}</div>`;
+}
 function loginView() {
   if (product && webWallet) {
     const place = juryWallet ? T("Комната жюри", "Қазылар бөлмесі") : T("Кошелёк команды", "Команда әмияны");
@@ -605,11 +610,11 @@ function loginView() {
     <div class="access-art"><div class="access-card" aria-hidden="true"><img class="access-card-mark" src="mark.svg" alt=""><span class="access-card-chip"></span><span class="access-card-name">Saq Bol</span><span class="access-card-number">•••• 4821</span></div>
     <p class="access-caption">${juryWallet ? T("Комната жюри","Қазылар бөлмесі") : T("Защита переводов","Аударымдарды қорғау")}</p></div>
     <div class="access-panel"><header class="access-heading"><small>${place}</small><h1>${T("Вход в кабинет","Кабинетке кіру")}</h1></header>
-    <p class="access-hint">${juryWallet ? T("Введите логин и пароль для комнаты жюри.", "Қазылар бөлмесіне арналған логин мен құпиясөзді енгізіңіз.") : T("Используйте логин и пароль, выданные команде.", "Командаға берілген логин мен құпиясөзді енгізіңіз.")}</p>
-    ${otherEntrance}
+    <p class="access-hint">${passwordLogin ? (juryWallet ? T("Введите логин и пароль для комнаты жюри.", "Қазылар бөлмесіне арналған логин мен құпиясөзді енгізіңіз.") : T("Используйте логин и пароль, выданные команде.", "Командаға берілген логин мен құпиясөзді енгізіңіз.")) : T("Откройте кошелёк одним нажатием. Деньги учебные.", "Әмиянды бір басумен ашыңыз. Ақша — оқу ақшасы.")}</p>
     ${restoreFailed ? button("restore-access",T("Восстановить сессию","Сессияны қалпына келтіру"),"secondary") : ""}
-    <form id="personal-login" class="form-stack">
-    ${feedbackView()}
+    ${otherEntrance}
+    ${demoEntry()}
+    <form id="personal-login" class="form-stack"${passwordLogin ? "" : " hidden"}>
     ${input("login",T("Логин","Логин"),loginName, "text",'autocomplete="username" required maxlength="64" autocapitalize="none" spellcheck="false"')}
     <label>${T("Пароль","Құпиясөз")}<span class="password-field"><input type="password" name="password" required minlength="1" maxlength="128" autocomplete="current-password">
     <button type="button" data-action="show-password" aria-pressed="false">${T("Показать","Көрсету")}</button></span></label>
@@ -618,10 +623,10 @@ function loginView() {
     <div class="access-footer">${webWallet && document.documentElement.hasAttribute("data-install")?'<a href="install/">'+T("Установить на Android","Android жүйесіне орнату")+'</a>':""}${webWallet ? '<a href="https://saq-bol-bcc.zerdeliportald.workers.dev/">'+T("На главную Saq Bol","Saq Bol басты беті")+'</a>' : button("web-client",T("Веб-клиент","Веб-клиент"),"text-button")+button("offline",T("Офлайн-обзор","Офлайн шолу"),"text-button")}</div></div></section>`;
   }
   if (product) return `<section class="sign-hero"><p class="sign-brand"><img src="mark.svg" alt="">Saq Bol × BCC</p></section>
-    <section class="entry sign-in"><div class="sign-heading"><div><h1>${T("Вход в Saq Bol","Saq Bol-ға кіру")}</h1><small>${T("Введите логин и пароль учебного аккаунта.","Оқу аккаунтының логині мен құпиясөзін енгізіңіз.")}</small></div></div>
+    <section class="entry sign-in"><div class="sign-heading"><div><h1>${T("Вход в Saq Bol","Saq Bol-ға кіру")}</h1><small>${passwordLogin ? T("Введите логин и пароль учебного аккаунта.","Оқу аккаунтының логині мен құпиясөзін енгізіңіз.") : T("Откройте кошелёк одним нажатием. Деньги учебные.","Әмиянды бір басумен ашыңыз. Ақша — оқу ақшасы.")}</small></div></div>
     ${restoreFailed ? button("restore-access",T("Восстановить сессию","Сессияны қалпына келтіру"),"secondary") : ""}
-    <form id="personal-login" class="form-stack">
-    ${feedbackView()}
+    ${demoEntry()}
+    <form id="personal-login" class="form-stack"${passwordLogin ? "" : " hidden"}>
     <label><span class="field-label">${T("Логин","Логин")}</span><input name="login" type="text" value="${E(loginName)}" autocomplete="username" required maxlength="64" autocapitalize="none" spellcheck="false"></label>
     <label><span class="field-label">${T("Пароль","Құпиясөз")}</span><span class="password-field"><input type="password" name="password" required minlength="1" maxlength="128" autocomplete="current-password">
     <button type="button" data-action="show-password" aria-pressed="false">${T("Показать","Көрсету")}</button></span></label>
@@ -2106,6 +2111,25 @@ root.addEventListener("click", async (event) => {
     return;
   }
   if (act === "restore-access") { await restoreSession(); return; }
+  if (act === "password-login") { passwordLogin=true; error=""; render(); root.querySelector('#personal-login [name="login"]')?.focus(); return; }
+  if (act === "try-demo") {
+    if (initializingAccount) return;
+    initializingAccount=true;
+    try {
+      let result;
+      await perform(async () => {
+        restoreFailed=false;
+        try { result=await identity.demoSignIn(lang); }
+        catch (e) {
+          if (![403,404,405].includes(e.status)) throw e;
+          passwordLogin=true;
+          error=T("Демо на этом сервере выключено. Войдите с паролем.","Бұл серверде демо өшірулі. Құпиясөзбен кіріңіз.");
+        }
+      });
+      if (result) await loadOwner(result.gateway,result.subject);
+    } finally { initializingAccount=false; render(); }
+    return;
+  }
   if (act === "remember-settings") {
     if (!window.confirm(T("Войти заново и изменить сохранение входа?", "Қайта кіріп, кіруді сақтау параметрін өзгерту керек пе?"))) return;
     rememberLogin = !gateway.remember;

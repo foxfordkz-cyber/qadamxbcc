@@ -82,6 +82,7 @@ async function enter(page,baseURL,fixture={}) {
   });
   await page.addInitScript(()=>localStorage.setItem("qadam.language","ru"));
   await page.goto("https://wallet.test/");
+  await page.locator("[data-action=password-login]").click();
   await page.locator("[name=login]").fill("client_demo");
   await page.locator("[name=password]").fill("fixture");
   await page.locator("#personal-login [type=submit]").click();

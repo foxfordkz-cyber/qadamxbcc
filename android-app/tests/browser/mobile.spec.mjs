@@ -14,7 +14,7 @@ test("both wallet entry points open without APIs introduced after WebView 83", a
     }
   });
   await page.goto("/");
-  await expect(page.locator("#personal-login")).toBeVisible();
+  await expect(page.locator("[data-action=try-demo]")).toBeVisible();
   await page.goto("/index.html?offline=1");
   await expect(page.locator('.bottom-nav [data-route="home"]')).toBeVisible();
 });
@@ -28,6 +28,7 @@ test("welcome exposes personal sign-in and explains unavailable deployment", asy
   await page.goto("/");
   await expect(page.locator(".sign-hero")).toContainText("Saq Bol × BCC");
   await expect(page.locator(".sign-heading h1")).toHaveText(/Saq Bol-ға кіру|Вход в Saq Bol/);
+  await page.locator("[data-action=password-login], #personal-login:visible").first().waitFor(); if (await page.locator("[data-action=password-login]").isVisible()) await page.locator("[data-action=password-login]").click();
   await page.locator('[name="login"]').fill("client_demo");
   await page.locator('[name="password"]').fill("example");
   await page.locator('[data-action="show-password"]').click();

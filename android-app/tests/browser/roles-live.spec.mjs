@@ -21,6 +21,7 @@ async function signIn(context, origin, login, password, role) {
     ? route.continue() : route.abort());
   const page = await context.newPage();
   await page.goto(origin + "/wallet/");
+  await page.locator("[data-action=password-login]").click();
   const form = page.locator("#personal-login");
   await expect(form).toBeVisible();
   await form.locator("[name=login]").fill(login);

@@ -355,6 +355,36 @@ def create_mobile_app(
             )
         return result
 
+    if cfg.demo_sessions and not demo_entry:
+        from app.mobile_gateway.jury_entry import DemoSessionRequest
+
+        @app.post("/api/v1/demo/sessions")
+        async def demo_session(
+            body: DemoSessionRequest, request: Request, response: Response
+        ) -> dict[str, Any]:
+            """One tap into the synthetic client wallet. Staff roles still need a password."""
+            if body.role != "client":
+                raise HTTPException(403, "password_required")
+            res: Resources = request.app.state.resources
+            peer = request.client.host if request.client else "unknown"
+            await quota(res, f"demo:{digest(peer)}", 10)
+            web = request.headers.get("x-qadam-web") == "1"
+            if web:
+                check_web_origin(request)
+            result = await issue_session(res, Identity(role="client", subject=cfg.customer_id))
+            response.headers["Cache-Control"] = "no-store"
+            if web:
+                response.set_cookie(
+                    WEB_COOKIE,
+                    result.pop("token"),
+                    max_age=cfg.session_seconds,
+                    httponly=True,
+                    secure=True,
+                    samesite="strict",
+                    path="/",
+                )
+            return {**result, "lang": body.lang, "demo": True}
+
     @app.post("/mobile/v1/sessions")
     async def login(body: Login, request: Request) -> dict[str, Any]:
         if cfg.auth_mode != "rehearsal":
