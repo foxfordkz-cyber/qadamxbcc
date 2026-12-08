@@ -5,7 +5,7 @@ import { connectedWalletAvailable } from "./wallet-link.mjs";
 test("Pages links to the signed-in wallet entry only when it serves the product HTML", async () => {
   const html = { headers: { "content-type": "text/html; charset=utf-8" } };
   assert.equal(await connectedWalletAvailable(async (url, options) => {
-    assert.equal(url, "https://saq-bol-mobile.onrender.com/wallet/");
+    assert.equal(url, "https://saq-bol-wallet-production.up.railway.app/wallet/");
     assert.equal(options.redirect, "error");
     return new Response('<html lang="kk" data-web-wallet data-install>', html);
   }), true);

@@ -132,7 +132,7 @@ flowchart LR
 3. **Граф.** Агрегаты в PostgreSQL общие для всех процессов скоринга, расчёт на NetworkX: fan-in, транзит, общие устройства, мгновенный вывод.
 4. **ML.** Random Forest на синтетике ([`model.py`](backend/app/ml/model.py), [`training.py`](backend/app/ml/training.py)) добавляет не больше 15 баллов и не блокирует в одиночку.
 
-Решение принимают правила, поэтому у каждого балла есть причина. Внешние ИИ-сервисы не нужны. Сайт — Next.js на Cloudflare Workers, API — Render (FastAPI, PostgreSQL, Redis), Android — Capacitor, локально — Docker Compose.
+Решение принимают правила, поэтому у каждого балла есть причина. Внешние ИИ-сервисы не нужны. Сайт — Next.js на Cloudflare Workers, API — Railway (FastAPI, PostgreSQL, Redis), Android — Capacitor, локально — Docker Compose.
 
 ## Результаты · Нәтижелер
 
@@ -176,7 +176,9 @@ docker compose -f docker-compose.jury.yml run --rm --publish 127.0.0.1:18003:800
 
 Затем откройте [локальные комнаты](http://localhost:18003/jury).
 
-**API · Render.** Blueprint из [`deploy/render-api.yaml`](deploy/render-api.yaml): FastAPI, PostgreSQL и Redis. После миграций проверьте `/health`.
+**Railway (финал).** Проект `angelic-clarity`: core API `saq-bol` (https://saq-bol-production.up.railway.app), комната жюри `qadamxbcc` (https://saq-bol-jury.up.railway.app), постоянный кошелёк и SOC `saq-bol-wallet` (https://saq-bol-wallet-production.up.railway.app), PostgreSQL `saq-bol-db` и Redis. Core API и жюри деплоятся из `main` автоматически. Схема сервисов, переменные и порядок переноса — в [`docs/DEPLOY.md`](docs/DEPLOY.md#перенос-постоянного-backend-с-render-на-railway-финал). После деплоя проверьте `/health` и `/ready`.
+
+**Render (запасной).** Blueprint из [`deploy/render-api.yaml`](deploy/render-api.yaml) и [`deploy/render-persistent.yaml`](deploy/render-persistent.yaml). Кошелёк `saq-bol-mobile` и Telegram-воркер работают там до финала как резерв.
 
 **Сайт · Cloudflare Workers.** Имя Worker и адреса — в [`frontend/wrangler.jsonc`](frontend/wrangler.jsonc), служебные ключи — в секретах Worker.
 </details>

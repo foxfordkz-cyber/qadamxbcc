@@ -1,8 +1,8 @@
 {
-  "apiOrigin": "https://saq-bol-mobile.onrender.com",
-  "url": "https://saq-bol-mobile.onrender.com/wallet/",
-  "socUrl": "https://saq-bol-mobile.onrender.com/soc/",
-  "platformUrl": "https://saq-bol-mobile.onrender.com/wallet/",
+  "apiOrigin": "https://saq-bol-wallet-production.up.railway.app",
+  "url": "https://saq-bol-wallet-production.up.railway.app/wallet/",
+  "socUrl": "https://saq-bol-wallet-production.up.railway.app/soc/",
+  "platformUrl": "https://saq-bol-wallet-production.up.railway.app/wallet/",
   "juryUrl": "https://saq-bol-jury.up.railway.app/",
   "readiness": {
     "team": {

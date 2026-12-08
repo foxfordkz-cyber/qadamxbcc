@@ -11,7 +11,7 @@
     "BCC_ENVIRONMENT": "demo",
     "BCC_API_MODE": "live",
     "BCC_EDGE_SUBMISSION_LIMITS": "true",
-    "BCC_API_URL": "https://saq-bol-api.onrender.com",
+    "BCC_API_URL": "https://saq-bol-production.up.railway.app",
     "BCC_DEMO_PUBLIC_ORIGIN": "https://saq-bol-bcc.zerdeliportald.workers.dev",
     "BCC_REQUIRE_DEMO_UPSTREAM": "true",
     "BCC_CIRCLE_WEB_LOGIN": "true",
