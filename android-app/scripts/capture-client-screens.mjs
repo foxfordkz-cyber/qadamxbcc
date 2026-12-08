@@ -17,6 +17,7 @@ const operations = [
   { transaction_id: ids[1], counterparty: "Алия С.", amount: "12500", status: "approved", direction: "outgoing", created_at: iso(240) },
   { transaction_id: ids[2], counterparty: "Дана К.", amount: "85000", status: "approved", direction: "incoming", created_at: iso(60 * 26) },
 ];
+const baseReasons = operations[0].reasons;
 const incoming = [
   { original_id: ids[2], received_at: iso(60 * 26), amount: "85000.00", restricted_amount: "0.00", payer: { display_name: "Дана К.", iban_masked: "KZ•• •••• 4410" }, review_state: "none", can_appeal: false },
   { original_id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", received_at: iso(60 * 50), amount: "240000.00", restricted_amount: "0.00", payer: { display_name: "Ерлан Т.", iban_masked: "KZ•• •••• 7731" }, review_state: "none", can_appeal: false },
@@ -34,12 +35,21 @@ export function receipt(id) {
 }
 
 export async function mock(page, state = {}) {
+  operations[0].reasons = baseReasons;
+  if (state.ownRule) operations[0].reasons = [{ code: "CLIENT_RULE_BREACH", reason_ru: "Этот перевод нарушает правило, которое вы задали сами. Оно стоит ради вашей защиты.", reason_kk: "Бұл аударым сіз белгілеген ережені бұзады. Ереже қауіпсіздігіңіз үшін тұр.", evidence: { rules: "max_new_recipient", limit: "100 000 ₸", amount: "150 000 ₸" } }, ...baseReasons];
   await page.route("https://wallet.test/**", async (route) => {
     const u = new URL(route.request().url());
     if (u.pathname === "/api/v1/demo/sessions") {
       (state.calls ||= []).push({ path: "demo", method: "POST", body: route.request().postDataJSON() });
       if (state.demo === false) return route.fulfill({ status: 404, json: { detail: "Not Found" } });
       return route.fulfill({ json: { token: "demo-session", subject: "00000000-0000-4000-8000-000000000001", role: "client", expires_in: 1800, demo: true, lang: "ru" } });
+    }
+    if (u.pathname === "/remote-access.mjs" && state.remote) {
+      // The browser cannot see installed apps: stand in for the native plugin's answer.
+      const original = await (await route.fetch({ url: base + u.pathname })).text();
+      const body = original.replace("export async function checkRemoteAccess(native = Capacitor.isNativePlatform(), bridge = plugin) {",
+        "export async function checkRemoteAccess() { return normalizeRemote(" + JSON.stringify(state.remote) + ");\n}\nasync function unused(native, bridge) {");
+      return route.fulfill({ body, contentType: "text/javascript" });
     }
     if (!u.pathname.startsWith("/mobile/v1/")) return route.fulfill({ response: await route.fetch({ url: base + u.pathname }) });
     const p = u.pathname.slice(11), method = route.request().method();
@@ -60,7 +70,49 @@ export async function mock(page, state = {}) {
       json = { case_id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", report_id: ids[1], reported_at: new Date(now).toISOString(), reserved_kzt: "240000.00", available_kzt: "1000500.00", payments: body.original_ids.map((id) => ({ original_id: id, amount: "240000.00" })), code: "SB-7KQ4-M9DX", source: "self_reported" };
       state.mule = json;
     } else if (p === "wallet/mule-report" && method === "GET") json = state.mule ? { items: [state.mule] } : { items: [] };
+    else if (p === "protection/pin" && method === "GET") json = { configured: !!state.pin };
+    else if (p === "protection/pin" && method === "PUT") { state.pin = true; json = { configured: true }; }
+    else if (p === "protection/pin/unlock") {
+      const pin = route.request().postDataJSON().pin;
+      if (pin === "0000") status = 403;
+      else json = { unlocked: true, safe_check: pin === "4821" ? state.held || [] : [] };
+    } else if (p === "protection/safe") json = { received: true };
+    else if (p === "protection/rules" && method === "GET") json = state.rules ||= { max_new_recipient_kzt: null, night_transfers_off: false, relax_delay_hours: 24, pending: [] };
+    else if (p === "protection/rules" && method === "POST") {
+      const body = route.request().postDataJSON(), rules = state.rules ||= { max_new_recipient_kzt: null, night_transfers_off: false, relax_delay_hours: 24, pending: [] };
+      const tomorrow = new Date(now + 24 * 3600 * 1000).toISOString();
+      if ("max_new_recipient_kzt" in body) {
+        const next = body.max_new_recipient_kzt, cur = rules.max_new_recipient_kzt;
+        const stricter = next !== null && (cur === null || Number(next) < Number(cur));
+        if (stricter) { rules.max_new_recipient_kzt = next + ".00"; rules.pending = rules.pending.filter((x) => x.field !== "max_new_recipient_kzt"); }
+        else rules.pending = [...rules.pending.filter((x) => x.field !== "max_new_recipient_kzt"), { field: "max_new_recipient_kzt", value: next, effective_at: tomorrow }];
+      }
+      if ("night_transfers_off" in body) {
+        if (body.night_transfers_off) { rules.night_transfers_off = true; rules.pending = rules.pending.filter((x) => x.field !== "night_transfers_off"); }
+        else rules.pending = [...rules.pending.filter((x) => x.field !== "night_transfers_off"), { field: "night_transfers_off", value: false, effective_at: tomorrow }];
+      }
+      json = rules;
+    } else if (p === "protection/credit-lock") {
+      const lock = state.lock ||= { enabled: false, disable_at: null };
+      if (method === "POST") {
+        const action = route.request().postDataJSON().action;
+        if (action === "enable") { lock.enabled = true; lock.disable_at = null; } else lock.disable_at = new Date(now + 24 * 3600 * 1000).toISOString();
+      }
+      json = lock;
+    } else if (p === "protection/second-confirmation") {
+      const second = state.second ||= { threshold_kzt: "200000", default_limit_kzt: "200000", wait_hours: 24, channel: "telegram", owner_channel_ready: true, contact_id: null, disable_at: null, contacts: [{ id: "aaaa1111-aaaa-4aaa-8aaa-aaaaaaaaaaaa", alias: "Айдар" }] };
+      if (method === "POST") {
+        const body = route.request().postDataJSON();
+        if (body.action === "enable") { second.contact_id = body.contact_id; second.disable_at = null; if (body.limit_kzt) second.threshold_kzt = body.limit_kzt; }
+        else second.disable_at = new Date(now + 24 * 3600 * 1000).toISOString();
+      }
+      json = second;
+    } else if (p === "protection/family") json = { enabled: false, disable_at: null };
+    else if (/^protection\/[^/]+\/check$/.test(p)) json = { transaction_id: ids[0], review_report_id: null, state: "none", server_time: new Date().toISOString(),
+      second_confirmation: state.family ? { state: "pending", expires_at: new Date(Date.now() + (23 * 3600 + 59 * 60 + 12) * 1000).toISOString(), contact_alias: "Айдар", approved: false } : null };
     else if (p.startsWith("protection/")) json = { transaction_id: ids[0], review_report_id: null };
+    else if (p === "api/payee-check") { const b = route.request().postDataJSON(); json = { recipient: b.recipient, bank: b.bank, status: "identified", display_name: "Арман Б.", source: "synthetic_directory", ask_about_call: false }; }
+    else if (p === "api/transfers/evaluate") json = { ...operations[1], transaction_id: "ffffffff-ffff-4fff-8fff-ffffffffffff", status: "approved", amount: String(route.request().postDataJSON().amount), reasons: [], recipient: { display_name: "Арман Б." }, headline_ru: "Перевод выполнен", headline_kk: "Аударым орындалды" };
     else if (p.startsWith("api/transfers/")) json = { ...operations.find((r) => r.transaction_id === p.split("/").at(-1)), recipient: { display_name: "Арман Б." } };
     else if (/^wallet\/transfers\/[^/]+\/receipt$/.test(p)) json = receipt(p.split("/")[2]);
     else if (p.startsWith("wallet/participant-statements/")) status = 404;
@@ -97,6 +149,72 @@ async function shot(page, file) {
   await page.screenshot({ path: file, animations: "disabled" });
   await page.setViewportSize({ width: 390, height: 844 });
   console.log("saved", path.relative(process.cwd(), file));
+}
+
+// Screens of the client safety suite: demo sign-in, family protection, my rules, duress PIN,
+// the remote-control banner.
+async function safetySuite(browser, lang) {
+  const fresh = async (state) => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    await mock(page, state);
+    return page;
+  };
+  let page = await fresh({});
+  await page.addInitScript((l) => localStorage.setItem("qadam.language", l), lang);
+  await page.goto("https://wallet.test/");
+  await page.locator("[data-action=try-demo]").waitFor();
+  await shot(page, path.join(out, `11-sign-in-demo-${lang}.png`));
+  await page.close();
+
+  const state = { ownRule: true, held: [ids[1]] };
+  page = await fresh(state);
+  await signIn(page, lang);
+  await page.locator("[data-nav=settings]").click();
+  await shot(page, path.join(out, `12-profile-safety-${lang}.png`));
+  await page.locator("[data-action=family]").click();
+  await page.locator(".family-limits").waitFor();
+  await shot(page, path.join(out, `13-family-protection-${lang}.png`));
+  await page.locator("[data-action=second-on]").click();
+  await page.locator("[data-action=second-off]").waitFor();
+  state.family = true;
+  await page.locator("[data-nav=home]").click();
+  await page.locator(`[data-detail="${ids[0]}"]`).first().click();
+  await page.locator(".family-state").waitFor();
+  await shot(page, path.join(out, `14-family-waiting-${lang}.png`));
+  await page.locator("[data-nav=settings]").click();
+  await page.locator("[data-action=rules]").click();
+  await page.locator('[data-action=rule-limit][data-value="100000"]').click();
+  await page.locator("[data-action=rule-night]").click();
+  await page.locator("[data-action=credit-lock]").click();
+  await page.locator('[data-action=rule-limit][data-value=""]').click();
+  await page.locator(".rule-wait").first().waitFor();
+  await shot(page, path.join(out, `15-my-rules-${lang}.png`));
+  await page.locator("[data-nav=settings]").click();
+  await page.locator("[data-action=pin-setup]").click();
+  await page.locator("#pin-form").waitFor();
+  await shot(page, path.join(out, `16-duress-pin-${lang}.png`));
+  await page.locator("[name=pin]").fill("4821");
+  await page.locator("[name=duress_pin]").fill("1357");
+  await page.locator("#pin-form [type=submit]").click();
+  await page.locator(".pin-on").waitFor();
+  await page.locator("[data-nav=settings]").click();
+  await page.locator("[data-action=logout]").click();
+  await page.locator("[data-action=try-demo]").click();
+  await page.locator("#unlock-form").waitFor();
+  await shot(page, path.join(out, `17-pin-unlock-${lang}.png`));
+  await page.locator("[name=unlock-pin]").fill("4821");
+  await page.locator("#unlock-form [type=submit]").click();
+  await page.locator("[data-nav=history]").click();
+  await page.locator(".safe-now").waitFor();
+  await shot(page, path.join(out, `18-im-safe-now-${lang}.png`));
+  await page.close();
+
+  page = await fresh({ remote: { apps: ["rustdesk"], screenCapture: false, captureKnown: true } });
+  await signIn(page, lang);
+  await page.locator(".transfer-primary").first().click();
+  await page.locator(".remote-banner").waitFor();
+  await shot(page, path.join(out, `19-remote-control-banner-${lang}.png`));
+  await page.close();
 }
 
 if (import.meta.url === "file://" + process.argv[1]) {
@@ -139,6 +257,7 @@ if (import.meta.url === "file://" + process.argv[1]) {
     await page.locator(".verdict-title").waitFor();
     await shot(page, path.join(out, `10-share-check-${lang}.png`));
     await page.close();
+    await safetySuite(browser, lang);
   }
   await browser.close();
 }

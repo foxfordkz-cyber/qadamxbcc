@@ -37,56 +37,71 @@ export function checkView(d,T,B,when,label) {
    (!on?'<section class="paper"><h2>'+T("Ответ доверенного лица","Сенімді адамның жауабы")+'</h2><p>'+ (d.contact_state?label(d.contact_state):T("Ответа пока нет","Әзірге жауап жоқ"))+'</p>'+(!d.contact_state && d.family_enabled && d.state!=="none"?B("notify-family",T("Попросить перезвонить","Қайта қоңырау шалуды сұрау"),"secondary"):"")+'</section>':"")+B("refresh-detail",T("Открыть квитанцию","Түбіртекті ашу"),"secondary");
 }
 
-export function secondSettingsView(settings, T, button, when, amount, escape, webWallet) {
+// "Family protection" (Senim's idea for older clients). Profile → Safety.
+export const FAMILY_LIMITS = ["100000", "200000", "500000"];
+export function secondSettingsView(settings, T, button, when, amount, escape, webWallet, chosenLimit) {
   if (!settings) return "";
   const on = Boolean(settings.contact_id);
   const contacts = settings.contacts || [];
-  const choose = T("Кто подтвердит перевод?", "Аударымды кім растайды?");
   const names = contacts.map((contact, index) => [
     contact.id, contact.alias || T("Контакт ", "Сенімді адам ") + (index + 1)
   ]);
   const current = names.find(([id]) => id === settings.contact_id);
   const jury = settings.channel === "jury";
   const delivery = jury ? T("в учебном кабинете", "оқу кабинетінде") :
-    settings.channel === "telegram" ? T("в личном чате Telegram", "Telegram-дағы жеке чатта") :
+    settings.channel === "telegram" ? T("в Telegram", "Telegram-да") :
     T("в симуляторе уведомлений", "хабарлама симуляторында");
+  const limit = chosenLimit || settings.default_limit_kzt || settings.threshold_kzt;
+  const why = '<p class="family-why">' + T(
+    "Мошенники торопят. Крупный перевод новому получателю ждёт подтверждения близкого ",
+    "Алаяқтар асықтырады. Жаңа алушыға ірі аударым жақыныңыздың растауын ") + delivery +
+    T(" — или 24 часа.", " күтеді — немесе 24 сағат.") + '</p>';
   const control = on
-    ? '<p><strong>' + (current ? escape(current[1]) : T("Контакт недоступен", "Сенімді адам қолжетімсіз")) + '</strong></p>' +
-      (settings.disable_at ? '<p>' + T("Отключение после ", "Өшірілетін уақыт ") + escape(when(settings.disable_at)) + '</p>' +
-          (current ? button("second-on", T("Оставить подтверждение включённым", "Растауды қосулы қалдыру"), "secondary") : "") :
-        button("second-off", T("Отключить через 24 часа", "24 сағаттан кейін өшіру"), "secondary"))
-    : names.length ? '<label>' + choose + '<select name="approval-contact">' +
+    ? '<dl class="family-facts"><dt>' + T("Подтверждает", "Растайды") + '</dt><dd>' + (current ? escape(current[1]) : T("Контакт недоступен", "Сенімді адам қолжетімсіз")) + '</dd>' +
+      '<dt>' + T("Лимит", "Шек") + '</dt><dd>' + T("от ", "") + escape(amount(settings.threshold_kzt)) + T("", " бастап") + '</dd></dl>' +
+      (settings.disable_at ? '<p class="family-off">' + T("Выключится ", "Өшіріледі: ") + escape(when(settings.disable_at)) + '</p>' +
+          (current ? button("second-on", T("Оставить защиту включённой", "Қорғанысты қосулы қалдыру"), "secondary") : "") :
+        button("second-off", T("Выключить (через 24 часа)", "Өшіру (24 сағаттан кейін)"), "secondary") +
+        '<p class="fine">' + T("Выключение вступает в силу через 24 часа, чтобы мошенник не уговорил вас сделать это во время звонка.", "Алаяқ қоңырау кезінде көндіре алмауы үшін өшіру 24 сағаттан кейін күшіне енеді.") + '</p>')
+    : names.length ? '<label>' + T("Кто подтвердит перевод?", "Аударымды кім растайды?") + '<select name="approval-contact">' +
         names.map(([id, name]) => '<option value="' + escape(id) + '">' + escape(name) + '</option>').join("") + '</select></label>' +
-        button("second-on", T("Включить второе подтверждение", "Екінші растауды қосу")) :
+        '<fieldset class="family-limits"><legend>' + T("Перевод новому получателю от", "Жаңа алушыға аударым") + '</legend>' +
+        FAMILY_LIMITS.map(v => '<label><input type="radio" name="family-limit" value="' + v + '"' + (Number(v) === Number(limit) ? " checked" : "") + '><span>' + escape(amount(v)) + '</span></label>').join("") + '</fieldset>' +
+        button("second-on", T("Включить семейную защиту", "Отбасылық қорғанысты қосу")) :
       settings.owner_channel_ready === false
-        ? '<p>' + T("Для подключения оператор стенда должен привязать ваш собственный Telegram. Затем выберите отдельный контакт близкого.", "Қосу үшін стенд операторы сіздің Telegram аккаунтыңызды байланыстыруы керек. Содан кейін жақыныңыздың жеке контактісін таңдаңыз.") + '</p>'
-        : '<p>' + T("Добавьте доверенного человека и дождитесь его согласия.", "Сенімді адамды қосып, оның келісімін күтіңіз.") + '</p>' +
+        ? '<p>' + T("Для подключения оператор стенда должен привязать ваш собственный Telegram. Затем выберите близкого.", "Қосу үшін стенд операторы сіздің Telegram аккаунтыңызды байланыстыруы керек. Содан кейін жақыныңызды таңдаңыз.") + '</p>'
+        : '<p>' + T("Сначала добавьте доверенного человека и дождитесь его согласия в Telegram.", "Алдымен сенімді адамды қосып, оның Telegram-дағы келісімін күтіңіз.") + '</p>' +
           button("contacts", T("Открыть доверенные контакты", "Сенімді адамдарды ашу"), "secondary");
-  return '<section class="paper family-panel"><h2>' + T("Второе подтверждение", "Екінші растау") + '</h2><p>' +
-    T("При первом переводе получателю на сумму от ", "Жаңа алушыға алғаш рет ") + escape(amount(settings.threshold_kzt)) +
-    T(" выбранный человек увидит ", " немесе одан көп аударсаңыз, таңдаған адамыңыз ") + delivery +
-    T(" сумму и скрытые реквизиты. После его согласия и защитной паузы вы сами подтверждаете отправку.", " соманы және жартылай жасырылған деректемелерді көреді. Оның келісімі мен қорғаныс кідірісінен кейін аударымды өзіңіз растайсыз.") +
-    '</p>' + control + (jury && webWallet ? '<p><a href="/jury">' + T("Приглашение доверенному лицу", "Сенімді адамға шақыру") + '</a></p>' : "") + '</section>';
+  return '<section class="paper family-panel"><h2>' + T("Семейная защита", "Отбасылық қорғаныс") + (on ? ' <span class="family-badge">' + T("включена", "қосулы") + '</span>' : "") + '</h2>' +
+    why + control + (jury && webWallet ? '<p><a href="/jury">' + T("Приглашение доверенному лицу", "Сенімді адамға шақыру") + '</a></p>' : "") + '</section>';
 }
 
-export function secondConfirmationView(approval, T, when) {
+export function countdown(until, now = Date.now()) {
+  const left = Math.max(0, Math.floor((Date.parse(until) - now) / 1000));
+  const pad = (n) => String(n).padStart(2, "0");
+  return pad(Math.floor(left / 3600)) + ":" + pad(Math.floor(left % 3600 / 60)) + ":" + pad(left % 60);
+}
+
+export function secondConfirmationView(approval, T, when, escape = String, offline = false) {
   if (!approval) return "";
+  const who = approval.contact_alias ? escape(approval.contact_alias) : T("близкого", "жақыныңыздың");
+  const timer = approval.expires_at ? '<b class="family-timer" data-countdown="' + escape(approval.expires_at) + '">' + countdown(approval.expires_at) + '</b>' : "";
   const statuses = {
-    pending: ["Ждём подтверждения суммы и получателя от доверенного человека.", "Сенімді адамның сома мен алушыны растауын күтеміз."],
-    confirmed: ["Сумма и получатель подтверждены. После паузы решение об отправке принимаете вы.", "Сома мен алушы расталды. Кідірістен кейін жіберу туралы шешімді өзіңіз қабылдайсыз."],
-    closed: ["Перевод завершён. Запрос доверенному человеку закрыт.", "Аударым аяқталды. Сенімді адамға жіберілген сұрау жабылды."],
-    suspicious: ["Доверенный человек сообщил о подозрении. Отмените перевод или обратитесь в службу безопасности.", "Сенімді адам күдіктенетінін хабарлады. Аударымды тоқтатыңыз немесе қауіпсіздік қызметіне хабарласыңыз."],
-    expired: ["Срок подтверждения истёк. Деньги остаются у вас. Отмените перевод или отправьте обращение.", "Растау мерзімі аяқталды. Ақша шотыңызда қалды. Аударымды тоқтатыңыз немесе өтініш жіберіңіз."],
-    unavailable: ["Подтверждение недоступно. Можно отменить перевод или отправить обращение.", "Растау қолжетімсіз. Аударымды тоқтатуға немесе өтініш жіберуге болады."]
+    pending: [T("Ждём подтверждения ", "Растауын күтеміз: ") + who + (timer ? ' · ' + T("или ", "немесе ") + timer : ""),
+      T("Без подтверждения перевод можно будет отправить, когда время выйдет. Отменить можно в любой момент.", "Растаусыз аударымды уақыт біткенде жіберуге болады. Кез келген сәтте тоқтатуға болады.")],
+    confirmed: [who + T(" подтвердил(а) перевод", " аударымды растады"), T("Сумма и получатель подтверждены. Отправку подтверждаете вы.", "Сома мен алушы расталды. Жіберуді өзіңіз растайсыз.")],
+    closed: [T("Запрос закрыт", "Сұрау жабылды"), T("Перевод завершён. Запрос доверенному человеку закрыт.", "Аударым аяқталды. Сенімді адамға жіберілген сұрау жабылды.")],
+    suspicious: [who + T(" сомневается", " күмәнданады"), T("Доверенный человек сообщил о подозрении. Отмените перевод или позвоните в банк: 505.", "Сенімді адам күдіктенетінін хабарлады. Аударымды тоқтатыңыз немесе банкке қоңырау шалыңыз: 505.")],
+    expired: [T("24 часа прошли", "24 сағат өтті"), T("Подтверждения не было. Теперь перевод можно отправить или отменить.", "Растау болмады. Енді аударымды жіберуге не тоқтатуға болады.")],
+    unavailable: [T("Подтверждение недоступно", "Растау қолжетімсіз"), T("Можно отменить перевод или отправить обращение.", "Аударымды тоқтатуға немесе өтініш жіберуге болады.")]
   };
   const handedOff = approval.state === "unavailable" && approval.handed_to_officer === true;
-  const message = handedOff
-    ? ["Второе подтверждение недоступно, дело передано сотруднику банка. Перевод удержан, деньги остаются на вашем счёте.", "Екінші растау қолжетімсіз, іс банк қызметкеріне берілді. Аударым ұсталды, ақша шотыңызда қалады."]
+  const [head, body] = handedOff
+    ? [T("Дело у сотрудника банка", "Іс банк қызметкерінде"), T("Второе подтверждение недоступно, дело передано сотруднику банка. Перевод удержан, деньги остаются на вашем счёте.", "Екінші растау қолжетімсіз, іс банк қызметкеріне берілді. Аударым ұсталды, ақша шотыңызда қалады.")]
     : statuses[approval.state] || statuses.unavailable;
-  const validUntil = approval.expires_at && ["pending","confirmed"].includes(approval.state)
-    ? ' ' + T("Действует до ", "Растау мерзімі ") + when(approval.expires_at) + '.' : '';
-  return '<div class="callout" role="status"><strong>' + T("Второе подтверждение", "Екінші растау") + '</strong><p>' +
-    T(...message) + validUntil + '</p></div>';
+  const why = approval.state === "pending" ? '<p class="family-why">' + T("Это семейная защита: крупный перевод новому получателю ждёт подтверждения близкого или 24 часа.", "Бұл — отбасылық қорғаныс: жаңа алушыға ірі аударым жақыныңыздың растауын не 24 сағат күтеді.") + '</p>' : "";
+  const net = offline ? '<p class="family-offline" role="status">' + T("Нет сети. Показан последний известный статус; он обновится, когда телефон подключится.", "Желі жоқ. Соңғы белгілі күй көрсетілген; телефон қосылғанда жаңарады.") + '</p>' : "";
+  return '<div class="callout family-state ' + escape(approval.state) + '" role="status"><strong>' + head + '</strong><p>' + body + '</p>' + why + net + '</div>';
 }
 export function packetContent(d,T,when,status) {
   const heading=T("Qadam Shield · Пакет инцидента","Qadam Shield · Оқиға құжаттары");

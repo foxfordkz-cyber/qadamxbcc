@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(DeviceVault.class);
         registerPlugin(PacketPrinter.class);
         registerPlugin(ShareInbox.class);
+        registerPlugin(RemoteAccess.class);
         super.onCreate(state);
     }
 }

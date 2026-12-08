@@ -201,3 +201,128 @@ test("password sign-in stays one tap away and a stand without demo says so", asy
   await page.locator("#personal-login [type=submit]").click();
   await page.locator("[data-nav=home]").waitFor();
 });
+
+test("family protection: turn on with a limit, then the pause shows Aidar and the 24-hour countdown", async ({ page }) => {
+  const state = { calls: [] };
+  await mock(page, state);
+  await signIn(page, "ru");
+  await page.locator("[data-nav=settings]").click();
+  await page.locator("[data-action=family]").click();
+  const panel = page.locator(".family-panel").first();
+  await expect(panel).toContainText("Семейная защита");
+  await expect(panel).toContainText("или 24 часа");
+  await panel.locator(".family-limits label").filter({ hasText: "100 000" }).click();
+  await panel.locator("[data-action=second-on]").click();
+  await expect(panel).toContainText("включена");
+  const on = state.calls.find((c) => c.path === "protection/second-confirmation" && c.method === "POST");
+  expect(on.body).toEqual({ action: "enable", contact_id: "aaaa1111-aaaa-4aaa-8aaa-aaaaaaaaaaaa", limit_kzt: "100000" });
+  await expect(panel.locator("[data-action=second-off]")).toContainText("через 24 часа");
+  state.family = true;
+  await page.locator("[data-nav=home]").click();
+  await page.locator('[data-detail="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"]').first().click();
+  const family = page.locator(".family-state");
+  await expect(family).toContainText(/Ждём подтверждения Айдар · или 23:59:\d\d/);
+  await expect(family).toContainText("Отменить можно в любой момент");
+  const cancel = page.locator('[data-action="cancel-transfer"], [data-action="cancel-confirm"]').first();
+  await expect(cancel).toBeVisible();
+  expect((await cancel.boundingBox()).height).toBeGreaterThanOrEqual(48);
+});
+
+test("my rules: tightening is instant, relaxing says when it takes effect, the pause names my rule first", async ({ page }) => {
+  const state = { calls: [], ownRule: true };
+  await mock(page, state);
+  await signIn(page, "ru");
+  await page.locator("[data-nav=settings]").click();
+  await page.locator("[data-action=rules]").click();
+  await page.locator('[data-action=rule-limit][data-value="100000"]').click();
+  await expect(page.locator('[data-action=rule-limit][data-value="100000"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".rule-wait")).toHaveCount(0);
+  await page.locator("[data-action=rule-night]").click();
+  await expect(page.locator("[data-action=rule-night]")).toHaveAttribute("aria-checked", "true");
+  await page.locator('[data-action=rule-limit][data-value=""]').click();
+  await expect(page.locator(".rule-wait").first()).toContainText(/Ослабление вступит в силу завтра в \d\d:\d\d/);
+  await page.locator("[data-action=credit-lock]").click();
+  await expect(page.locator("[data-action=credit-lock]")).toHaveAttribute("aria-checked", "true");
+  for (const b of await page.locator(".rule-choice, .rule-toggle").all()) expect((await b.boundingBox()).height).toBeGreaterThanOrEqual(48);
+  await page.locator("[data-nav=home]").click();
+  await page.locator('[data-detail="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"]').first().click();
+  await expect(page.locator(".why-list .why, .why-pause li").first()).toContainText("Ваше правило: новому получателю — не больше 100 000 ₸");
+});
+
+test("duress PIN: set, unlock at sign-in, confirm with either PIN alike, 'I'm safe now' only after the normal PIN", async ({ page }) => {
+  const state = { calls: [], held: ["bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"] };
+  await mock(page, state);
+  await signIn(page, "ru");
+  await page.locator("[data-nav=settings]").click();
+  await page.locator("[data-action=pin-setup]").click();
+  await expect(page.locator(".pin-explain")).toContainText("Если вас заставляют сделать перевод, введите этот PIN");
+  await page.locator("[name=pin]").fill("4821");
+  await page.locator("[name=duress_pin]").fill("4821");
+  await page.locator("#pin-form [type=submit]").click();
+  await expect(page.getByRole("alert")).toContainText("должен отличаться");
+  await page.locator("[name=pin]").fill("4821");
+  await page.locator("[name=duress_pin]").fill("1357");
+  await page.locator("#pin-form [type=submit]").click();
+  await expect(page.locator(".pin-on")).toBeVisible();
+  // Sign in again: the PIN unlock comes first. The duress PIN opens the wallet as usual.
+  await page.locator("[data-nav=settings]").click();
+  await page.locator("[data-action=logout]").click();
+  await page.locator("[data-action=try-demo]").click();
+  await page.locator("#unlock-form").waitFor();
+  await page.locator("[name=unlock-pin]").fill("1357");
+  await page.locator("#unlock-form [type=submit]").click();
+  await page.locator("[data-nav=home]").waitFor();
+  await page.locator("[data-nav=history]").click();
+  await expect(page.locator(".safe-now")).toHaveCount(0);
+  // The PIN is never kept in storage.
+  const stored = await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }));
+  expect(stored).not.toContain("1357");
+  expect(stored).not.toContain("4821");
+  await page.locator("[data-nav=settings]").click();
+  await page.locator("[data-action=logout]").click();
+  await page.locator("[data-action=try-demo]").click();
+  await page.locator("[name=unlock-pin]").fill("4821");
+  await page.locator("#unlock-form [type=submit]").click();
+  await page.locator("[data-nav=history]").click();
+  const safe = page.locator(".safe-now");
+  await expect(safe).toContainText("Вы в безопасности?");
+  await safe.locator("[name=safe-pin]").fill("4821");
+  await safe.locator("[type=submit]").click();
+  await expect(page.locator(".safe-done")).toContainText("Банк получил ваше сообщение");
+  expect(state.calls.filter((c) => c.path === "protection/safe")).toHaveLength(1);
+});
+
+test("a transfer with PINs set sends the PIN once and clears the field", async ({ page }) => {
+  const state = { calls: [], pin: true };
+  await mock(page, state);
+  await signIn(page, "ru");
+  await page.locator("[name=unlock-pin]").fill("1357");
+  await page.locator("#unlock-form [type=submit]").click();
+  await page.locator(".transfer-primary").first().click();
+  await page.locator("#transfer-form").waitFor();
+  await page.locator("#transfer-form").evaluate((form) => {
+    form.elements.recipient_phone.value = "+77010000002";
+    form.elements.amount.value = "15000";
+    form.requestSubmit();
+  });
+  const pin = page.locator("[name=transfer-pin]");
+  await pin.waitFor();
+  await pin.fill("1357");
+  await page.locator("[data-action=submit-transfer]").click();
+  await expect.poll(() => state.calls.filter((c) => c.path === "api/transfers/evaluate").length).toBe(1);
+  const sent = state.calls.find((c) => c.path === "api/transfers/evaluate").body;
+  expect(sent.pin).toBe("1357");
+});
+
+test("remote-control app found: calm banner on the transfer screen and REMOTE_ACCESS_APP sent", async ({ page }) => {
+  const state = { calls: [], remote: { apps: ["rustdesk"], screenCapture: false, captureKnown: true } };
+  await mock(page, state);
+  await signIn(page, "kk");
+  await page.locator(".transfer-primary").first().click();
+  const banner = page.locator(".remote-banner");
+  await expect(banner).toContainText("RustDesk");
+  await expect(banner).toContainText("Банк оны орнатуды ешқашан сұрамайды");
+  await page.locator("[data-action=language]:visible").first().click();
+  await expect(banner).toContainText("Найдено приложение для удалённого управления (RustDesk). ");
+  await expect(banner).toContainText("Банк никогда не просит его устанавливать. Закройте его, прежде чем продолжить.");
+});

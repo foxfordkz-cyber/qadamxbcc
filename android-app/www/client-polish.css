@@ -550,3 +550,278 @@ html[data-product] #app[data-actor="client"] :is(.recipient-card select, select[
 #app #personal-login[hidden] {
   display: none;
 }
+
+/* Family protection */
+#app .family-panel h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+#app .family-badge {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--brand-soft);
+  color: var(--brand-text);
+  font-size: 14px;
+  font-weight: 600;
+}
+#app .family-why {
+  margin: 0 0 12px;
+  line-height: 1.45;
+}
+#app .family-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  margin: 0 0 12px;
+}
+#app .family-facts dt {
+  color: var(--muted);
+}
+#app .family-facts dd {
+  margin: 0;
+  font-weight: 600;
+}
+#app .family-limits {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 12px 0;
+  padding: 0;
+  border: 0;
+}
+#app .family-limits legend {
+  grid-column: 1 / -1;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+#app .family-limits label {
+  position: relative;
+  margin: 0;
+}
+#app .family-limits input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+}
+#app .family-limits span {
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  padding: 0 4px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--r-ctl);
+  font-weight: 600;
+  white-space: nowrap;
+  font-size: 15px;
+}
+#app .family-limits input:checked + span {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+#app .family-limits input:focus-visible + span {
+  box-shadow: var(--focus);
+}
+#app .family-state strong {
+  display: block;
+  font-size: 1.1rem;
+  line-height: 1.35;
+}
+#app .family-timer {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#app .family-offline {
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--r-ctl);
+  background: var(--fill);
+  font-weight: 500;
+}
+
+/* Duress PIN */
+#app .pin-head h1,
+#app .unlock h1 {
+  margin: 4px 0 12px;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+}
+#app .pin-explain p:first-child {
+  font-size: 1.05rem;
+  line-height: 1.45;
+  font-weight: 500;
+}
+#app .pin-on {
+  padding: 10px 12px;
+  border-radius: var(--r-ctl);
+  background: var(--brand-soft);
+  color: var(--brand-text);
+  font-weight: 600;
+}
+#app .pin-field {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+#app .pin-field input {
+  min-height: 52px;
+  font-size: 1.4rem;
+  letter-spacing: 0.3em;
+  text-align: center;
+}
+#app .transfer-pin {
+  margin: 12px 0;
+}
+#app .unlock {
+  display: grid;
+  gap: 12px;
+  max-width: 420px;
+  margin: 48px auto 0;
+  text-align: center;
+}
+#app .unlock .text-button {
+  justify-self: center;
+  min-height: 48px;
+}
+#app .safe-now {
+  border: 1px solid var(--brand-soft);
+}
+#app .safe-row {
+  display: grid;
+  gap: 10px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+#app .safe-row > div {
+  display: grid;
+  gap: 2px;
+}
+#app .safe-row button {
+  min-height: 52px;
+}
+#app .safe-done {
+  padding: 14px 16px;
+  background: var(--brand-soft);
+  color: var(--brand-text);
+  font-weight: 600;
+}
+
+/* My rules and the credit lock */
+#app .rules-head h1 {
+  margin: 4px 0 8px;
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+}
+#app .rules-head p {
+  margin: 0 0 16px;
+  line-height: 1.45;
+}
+#app .rule-choices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+#app .rule-choice {
+  min-height: 52px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--r-ctl);
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+}
+#app .rule-choice[aria-pressed="true"] {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--brand-text);
+}
+#app .rule-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 64px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  text-align: start;
+}
+#app .rule-toggle span {
+  display: grid;
+  gap: 4px;
+}
+#app .rule-toggle b {
+  font-size: 1.05rem;
+}
+#app .rule-toggle small {
+  color: var(--muted);
+}
+#app .rule-toggle .switch {
+  flex: 0 0 auto;
+}
+#app .rule-wait {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: var(--r-ctl);
+  background: var(--warn-soft);
+  color: var(--warn-text);
+  font-weight: 600;
+}
+
+/* Remote-control app found: calm, not alarming */
+#app .remote-banner {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  gap: 12px;
+  align-items: start;
+  margin: 0 0 12px;
+  padding: 14px 16px;
+  border-radius: var(--r-tile);
+  background: var(--warn-soft);
+  color: var(--warn-text);
+}
+#app .remote-banner strong {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 1.02rem;
+  line-height: 1.35;
+}
+#app .remote-banner p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+/* Fixes after the 390 px review */
+#app .demo-button small {
+  color: inherit;
+  opacity: 0.92;
+}
+#app .password-link {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--brand-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#app .family-panel label select {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 6px;
+}
+#app .callout.family-state {
+  display: block;
+  margin: 0 0 12px;
+}
+#app .callout.family-state p {
+  margin: 6px 0 0;
+}
+#app .unlock .text-button {
+  min-width: 96px;
+  font-size: 15px;
+  font-weight: 600;
+}

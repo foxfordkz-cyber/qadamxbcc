@@ -1,11 +1,17 @@
+import { ownRuleFirst, ownRuleText } from "./rules.mjs";
 // "Почему пауза?": explains a held transfer using only what the server returned.
 // The comparison row is built from the server's own reason evidence (synthetic
 // training data) and is labelled so it is never read as real bank statistics.
 const SKIP = new Set(["CUSTOMER_CANCELLED"]);
 
+// The client's own rule comes first and is named in their words.
 export function pauseReasons(tx) {
   const reasons = Array.isArray(tx?.reasons) ? tx.reasons : [];
-  return reasons.filter(r => r && !SKIP.has(r.code) && (r.reason_ru || r.reason_kk));
+  return ownRuleFirst(reasons.filter(r => r && !SKIP.has(r.code) && (r.reason_ru || r.reason_kk))).map(r => {
+    if (r.code !== "CLIENT_RULE_BREACH") return r;
+    const ru = ownRuleText(r, (x) => x), kk = ownRuleText(r, (_, x) => x);
+    return ru ? {...r, reason_ru: ru + ". " + r.reason_ru, reason_kk: kk + ". " + r.reason_kk} : r;
+  });
 }
 
 export function amountComparison(tx) {

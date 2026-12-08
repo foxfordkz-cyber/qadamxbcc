@@ -11,9 +11,12 @@ import { brandReports } from "./brand-reports.mjs";
 import { participantStatements } from "./participant-statements.mjs";
 import { disputeView } from "./dispute.mjs";
 import { emptyMule, muleView, requestBody as muleBody } from "./mule.mjs";
+import { pinProblem, pinSetupView, safeView, transferPinField, unlockView } from "./duress.mjs";
+import { rulesView } from "./rules.mjs";
+import { checkRemoteAccess, remoteBanner, remoteContext } from "./remote-access.mjs";
 import { walletUI, icon, cardThumbnail, formatTenge as amount } from "./wallet.mjs";
 import { serviceDesk } from "./service-desk.mjs";
-import { familyView, checkView, packetContent, secondConfirmationView, secondSettingsView } from "./guardian.mjs";
+import { familyView, checkView, packetContent, secondConfirmationView, secondSettingsView, countdown } from "./guardian.mjs";
 import { packetView } from "./packet.mjs";
 import { pauseReasons, pauseWhy } from "./pause-why.mjs";
 import { hasReceipt, receiptView } from "./transfer-receipt.mjs";
@@ -35,6 +38,9 @@ let ownerScope = "", account = null, reportDraft = null, invitation = null, case
 const defaultLedger=()=>({q:"",status:"",direction:"",day:"",through:"",days:""});
 let mule=emptyMule();
 let passwordLogin=false;
+let familyLimit=null;
+let pinState=null, safeCheck=[], locked=false, safeDone=false;
+let remoteState=null;
 let sharedItem=null, sharedScan=null;
 let ledgerFilter=defaultLedger(),summary=null,circle=null,reportHistory=[],requests=[],caseEvidence=null,selfReport=null;
 let callbackView=null, queueSnapshot=null, callbackAttempt=null;
@@ -131,6 +137,11 @@ async function loadOwner(g, subject) {
     if(valid(id))target=["detail",id];else if(valid(report))target=["reportDetail",report];
     history.replaceState({wallet:true,page:"home",scope:ownerScope,depth:0},"",location.pathname);
   }
+  pinState = null; safeCheck = []; locked = false;
+  if (product && g.role === "client") {
+    pinState = await g.request("/protection/pin").catch(() => null);
+    if (pinState?.configured) { locked = true; page = "unlock"; render(); return; }
+  }
   await open("home");
   if(target && g.role!=="platform_admin")await open(...target);
   if(sharedItem && g.role==="client")await deliverShared();
@@ -138,7 +149,7 @@ async function loadOwner(g, subject) {
 function clearVisible() {
   viewRevision++;pollBackoff=new PollBackoff();pollFailure="";projector=false;loginName="";
   if(webWallet)history.replaceState({wallet:true},"",location.pathname);
-  mule=emptyMule(); scanText=""; privateMatches=null; signalChoices=[]; attachedTo=null; reportChoice=false; drafts=readDrafts(null);
+  mule=emptyMule(); pinState=null; safeCheck=[]; locked=false; scanText=""; privateMatches=null; signalChoices=[]; attachedTo=null; reportChoice=false; drafts=readDrafts(null);
   workspaceRead=null; lastRead=null;
   deviceReceipt = partnerSignal = graphAnchor = null;
   participantView = null; interviewHref = "";
@@ -369,6 +380,7 @@ async function readWorkspace(next) {
   await Promise.all(panels.map(load=>load()));
 }
 async function open(next, id, remember=true) {
+  if (locked && next !== "unlock") { page = "unlock"; render(); return; }
   if (loading) return;
   if (!gateway?.token && next !== "login") return;
   if (gateway?.role==="platform_admin" && !["home","staff","settings","login"].includes(next)) next="home";
@@ -420,6 +432,10 @@ async function open(next, id, remember=true) {
   }
   await perform(async () => {
     if (next==="cash") data=await gateway.request("/wallet/cash");
+    else if (next==="rules") {
+      const [rules,lock]=await Promise.all([gateway.request("/protection/rules"),gateway.request("/protection/credit-lock")]);
+      data={rules,lock};
+    }
     else if (next==="mule") {
       const [incoming,mine]=await Promise.all([gateway.request("/wallet/mule-report/incoming"),
         gateway.request("/wallet/mule-report").catch(e=>{if(e.status===401)throw e;return {items:[]};})]);
@@ -476,6 +492,7 @@ async function open(next, id, remember=true) {
       data = await gateway.request("/protection/"+selectedId+(next === "guard"?"/check":"/packet"));
       guardReceived=Date.now();
     } else if (product && next === "transfer") {
+      remoteState = await checkRemoteAccess();
       account = await gateway.request("/account");
     } else if (product && next === "review" && draft?.payee) {
       const reviewed = draft;
@@ -663,7 +680,7 @@ function balanceHidden() {
   return getLocal("qadam.mask."+ownerScope,"0")==="1";
 }
 function historyView() {
-  if(product && gateway.role==="client")return page==="history"?wallet.history(data,ledgerFilter):wallet.home(account,data,summary,balanceHidden(),pending)+button("cash-open",T("Учебный банкомат","Оқу банкоматы"),"secondary");
+  if(product && gateway.role==="client")return page==="history"?(safeDone?'<p class="safe-done paper" role="status">'+T("Банк получил ваше сообщение. Сотрудник свяжется с вами.","Банк хабарламаңызды алды. Қызметкер сізбен хабарласады.")+'</p>':"")+safeView(safeCheck,data?.items,{T,E,amount,when})+wallet.history(data,ledgerFilter):wallet.home(account,data,summary,balanceHidden(),pending)+button("cash-open",T("Учебный банкомат","Оқу банкоматы"),"secondary");
   if(product && gateway.role==="admin")return wallet.soc(summary)+feedParticipants(data?.items)+title(T("Лента операций","Операциялар тізімі"))+
     '<div class="filter-row">'+["","approved","cooling_off","blocked","cancelled"].map(k=>'<button data-filter="'+k+'" aria-pressed="'+(k===filter)+'">'+(k?E(status(k)):T("Все","Барлығы"))+'</button>').join("")+'</div><form id="search-form"><input name="q" maxlength="128" value="'+E(query)+'" aria-label="'+T("Имя или ID","Аты немесе ID")+'" placeholder="'+T("Имя или ID","Аты немесе ID")+'"></form>'+transactionRows(data?.items,true)+(offset?button("prev",T("Назад","Артқа"),"secondary"):"")+(data?.pagination?.has_more?button("next",T("Ещё","Тағы"),"secondary"):"");
   const admin = gateway.role === "admin",
@@ -757,7 +774,7 @@ function transferView() {
     const letters = chosen ? String(chosen.name).trim().split(/\s+/).slice(0, 2).map(w => Array.from(w)[0] || "").join("").toUpperCase() : "";
     // Keys are input buttons so the form keeps a single submit button.
     const keys = ["1","2","3","4","5","6","7","8","9",",","0","⌫"].map(k => `<input type="button" data-key="${k === "," ? "." : k === "⌫" ? "back" : k}" value="${k}" aria-label="${k === "⌫" ? T("Стереть","Өшіру") : k === "," ? T("Запятая","Үтір") : k}">`).join("");
-    return title(T("Новый перевод","Жаңа аударым")) + transferSteps() + `<form id="transfer-form" class="form-stack transfer-sheet">
+    return title(T("Новый перевод","Жаңа аударым")) + transferSteps() + remoteBanner(remoteState,T,E) + `<form id="transfer-form" class="form-stack transfer-sheet">
     <div class="recipient-card"><i class="person" aria-hidden="true">${E(letters)}</i><label>${T("Получатель","Алушы")}<select required name="recipient_phone"><option value="">${T("Выберите получателя","Алушыны таңдаңыз")}</option>
     ${(account?.recipients ?? []).map(r => `<option value="${E(r.phone)}" ${!draft?.payee?.manual && draft?.recipient_phone === r.phone ? "selected" : ""}>${E(r.name)}</option>`).join("")}
     <option value="manual" ${draft?.payee?.manual ? "selected" : ""}>${T("Ввести номер телефона", "Телефон нөмірін енгізу")}</option></select></label></div>
@@ -843,7 +860,7 @@ function reviewView() {
   const disabled = (draft.payee && !canConfirmPayee(data)) || (ask && !draft.callAnswer);
   const bank = draft.payee?.bank === "other" ? T("Другой банк", "Басқа банк") : "Bank CenterCredit";
   const last4 = balanceHidden() ? "••••" : E(account?.card_last4 || "••••");
-  return `${title(T("Проверка перевода", "Аударымды тексеру"))}${transferSteps(true)}${product ? preliminaryRisk() : ""}<section class="paper transfer-review"><i class="art art-transfer" aria-hidden="true"></i><h2>${E(name || draft.recipient_phone)}</h2><small>${bank} · ${E(draft.recipient_phone)}</small><div class="amount">${amount(draft.amount)}</div><p>${T("Комиссия 0 ₸", "Комиссия 0 ₸")} · ${T("С карты", "Картадан")} •••• ${last4}</p></section>${callRequest}${checked}<p class="fine">${T("Ответ поможет защитить вас от мошенников.", "Жауабыңыз сізді алаяқтардан қорғауға көмектеседі.")}</p>${button("submit-transfer", T("Подтвердить перевод", "Аударымды растау"),"primary",disabled ? "disabled" : "")}${button("edit-transfer",T("Изменить данные","Деректерді өзгерту"),"text-button")}<p class="screen-foot">${T("Учебный сценарий · Деньги не списываются", "Оқу сценарийі · Ақша шешілмейді")}</p>`;
+  return `${title(T("Проверка перевода", "Аударымды тексеру"))}${transferSteps(true)}${remoteBanner(remoteState,T,E)}${product ? preliminaryRisk() : ""}<section class="paper transfer-review"><i class="art art-transfer" aria-hidden="true"></i><h2>${E(name || draft.recipient_phone)}</h2><small>${bank} · ${E(draft.recipient_phone)}</small><div class="amount">${amount(draft.amount)}</div><p>${T("Комиссия 0 ₸", "Комиссия 0 ₸")} · ${T("С карты", "Картадан")} •••• ${last4}</p></section>${callRequest}${checked}<p class="fine">${T("Ответ поможет защитить вас от мошенников.", "Жауабыңыз сізді алаяқтардан қорғауға көмектеседі.")}</p>${pinState?.configured ? transferPinField(T) : ""}${button("submit-transfer", T("Подтвердить перевод", "Аударымды растау"),"primary",disabled ? "disabled" : "")}${button("edit-transfer",T("Изменить данные","Деректерді өзгерту"),"text-button")}<p class="screen-foot">${T("Учебный сценарий · Деньги не списываются", "Оқу сценарийі · Ақша шешілмейді")}</p>`;
 }
 const questions = [
   [
@@ -895,7 +912,7 @@ function questionnaireView() {
     const unchanged = questions.every(([key]) => tx.verification_answers?.[key] === answers[key]);
     return title(T("Проверьте ответы", "Жауаптарыңызды тексеріңіз")) +
       `<section class="paper receipt"><strong class="amount">${amount(tx.amount)}</strong><p>${E(tx.recipient.display_name)} · ${E(tx.recipient.iban_masked)}</p><div class="timer" role="timer" id="countdown" data-expired="${expired}">${timerText()}</div></section>` +
-      (family ? secondConfirmationView(family,T,when) + (unchanged ? button("refresh-detail",T("Обновить статус проверки","Тексеру күйін жаңарту"),"secondary") : "") : "") +
+      (family ? secondConfirmationView(family,T,when,E,!navigator.onLine) + (unchanged ? button("refresh-detail",T("Обновить статус проверки","Тексеру күйін жаңарту"),"secondary") : "") : "") +
       `<section class="paper">${questions.map(([key, ru, kk], index) => `<div class="reason"><h3>${T(ru, kk)}</h3><strong>${answers[key] ? T("Да", "Иә") : T("Нет", "Жоқ")}</strong> ${button("edit-answer", T("Изменить ответ", "Жауапты өзгерту"), "secondary", `data-index="${index}"`)}</div>`).join("")}</section>` +
       `<p class="callout">${ready ? T("Пауза завершена. После вашего подтверждения сервер ещё раз проверит перевод.", "Кідіріс аяқталды. Растағаннан кейін сервер аударымды қайта тексереді.") :
         unchanged && expired ? T("Ответы сохранены. Для подтверждения перевода требуется согласие доверенного контакта.", "Жауаптар сақталды. Аударымды растау үшін сенімді адамның келісімі қажет.") :
@@ -913,7 +930,7 @@ function coolingReceipt(tx, admin, explain = true) {
   const reviewLabel = saved
     ? canConfirm ? T("Перейти к подтверждению", "Растауға өту") : T("Проверить и изменить ответы", "Жауаптарды тексеру және өзгерту")
     : T("Пройти опрос", "Сауалнамадан өту");
-  const coSign = family && !admin ? secondConfirmationView(family, T, when) : "";
+  const coSign = family && !admin ? secondConfirmationView(family, T, when, E, !navigator.onLine) : "";
   return `<section class="paper hold-card"><div class="pause-clock"><span class="eyebrow">${T("Осталось до повторной проверки", "Қайта тексеруге дейін")}</span><h2 class="sr-only">${T("Защитная пауза", "Қорғаныс кідірісі")}</h2>
     <div class="pause-ring"><div class="timer" id="countdown" role="timer">${timerText()}</div><small>${T("минут до проверки", "минут қалды")}</small><i class="art art-clock" aria-hidden="true"></i></div></div>
     ${product && !admin && data?.transaction_id===tx.transaction_id && data?.review_report_id ? `<button class="secondary" data-object="report" data-object-id="${E(data.review_report_id)}">${T("Открыть дело и переписку","Іс пен хат алмасуды ашу")}</button>` : product && !admin ? button("request-review",T("Это мой перевод · запросить проверку","Бұл менің аударымым · тексеруді сұрау"),"secondary") : ""}
@@ -1323,6 +1340,9 @@ function settingsView() {
     return `<section class="profile-hero"><h1 tabindex="-1">${T("Профиль","Профиль")}</h1><span class="profile-avatar" aria-hidden="true">${E(letters)}<i></i></span><h2>${E(name)}</h2><p class="profile-pill"><b>saq bol</b> · ${T("Учебный счёт","Оқу шоты")}</p></section>` +
       `<section class="settings-group"><h2>${T("Безопасность","Қауіпсіздік")}</h2>` +
       settingsRow("remember-settings", "lock", gateway.remember ? T("Сохранённый вход включён","Сақталған кіру қосулы") : T("Сохранённый вход выключен","Сақталған кіру өшірулі")) +
+      settingsRow("family", "family", T("Семейная защита","Отбасылық қорғаныс")) +
+      settingsRow("pin-setup", "lock", T("PIN под принуждением","Мәжбүрлеу PIN-коды")) +
+      settingsRow("rules", "shield", T("Мои правила","Менің ережелерім")) +
       settingsRow("contacts", "family", T("Мои согласия","Келісімдерім")) +
       settingsRow("inbox", "shield", T("Сообщения безопасности","Қауіпсіздік хабарламалары")) + `</section>` +
       `<section class="settings-group"><h2>${T("Приложение","Қолданба")}</h2>` +
@@ -1380,6 +1400,9 @@ function callLogView() {
 }
 
 const screens = {
+  pin:()=>pinSetupView(pinState,{T,E,button}),
+  rules:()=>rulesView(data?.rules,data?.lock,{T,E,amount}),
+  unlock:()=>unlockView({T,button}),
   mule:()=>muleView(mule,data,{T,E,amount,when,button}),
   cash:()=>cashWindow(data,{T,E,amount,when,button}),
   brandReports:()=>brandReports(data,T,E),
@@ -1389,7 +1412,7 @@ const screens = {
   socAnalytics:()=>wallet.soc(data,true),
   incoming:()=>data?'<h1>'+T("Входящий перевод","Кіріс аударым")+'</h1><section class="paper"><h2>+'+amount(data.amount)+'</h2><p>'+E(data.counterparty)+'</p>'+wallet.badge(data.status)+'<p>'+when(data.created_at)+'</p><small>'+E(data.transaction_id)+'</small></section>'+
     disputeView(dispute,"client",certificate,certificateCheck,T,E,amount,button)+participantStatements(participantView,T,E,button,juryWallet,interviewHref):"",
-  family: () => familyView(data,T,button,when) + secondSettingsView(data?.second,T,button,when,amount,E,webWallet),
+  family: () => secondSettingsView(data?.second,T,button,when,amount,E,webWallet,familyLimit) + familyView(data,T,button,when).replace(/^<h1>[\s\S]*?<\/h1>/,""),
   guard: () => checkView(data,T,button,when,label),
   packet: () => data ? packetView(packetContent(data,T,when,status),E)+button("print-packet",T("Скачать пакет инцидента · PDF","Оқиға құжаттарын жүктеу · PDF")) : "",
   sample: sampleView,
@@ -1549,7 +1572,7 @@ function render() {
   if (gateway?.role === "platform_admin") nav.splice(0, nav.length,["home","",T("Нагрузка","Жүктеме")],["staff","",T("Доступ","Рұқсат")],["settings","",T("Профиль","Профиль")]);
   const navPage=nav.some(([key])=>key===page)?page:
     (gateway?.role==="admin"?({case:"cases",reports:"cases",reportDetail:"cases",gateway:"system"}[page]||"home"):
-    ({detail:"history",incoming:"history",callbacks:"safety",contacts:"safety",scan:"safety",call:"safety",family:"safety",guard:"safety",report:"safety",reports:"safety",reportDetail:"safety",invite:"safety",questionnaire:"history",confirmCancel:"history",mule:"safety"}[page]||"home"));
+    ({detail:"history",incoming:"history",callbacks:"safety",contacts:"safety",scan:"safety",call:"safety",family:"safety",guard:"safety",report:"safety",reports:"safety",reportDetail:"safety",invite:"safety",questionnaire:"history",confirmCancel:"history",mule:"safety",pin:"settings",unlock:"home",rules:"settings"}[page]||"home"));
   if(socMode()){
     const cs=summary?.case_states||{};
     const openCases=platformMode()?0:page==="cases"&&queueSnapshot?.by_state?["NEW","IN_REVIEW","NEEDS_INFORMATION","ESCALATED"].reduce((a,k)=>a+(queueSnapshot.by_state[k]||0),0):
@@ -1904,6 +1927,21 @@ root.addEventListener("click", async (event) => {
   }
   const act = b.dataset.action;
   if (act === "mule") { await open("mule"); window.scrollTo(0,0); return; }
+  if (act === "rules") { await open("rules"); window.scrollTo(0,0); return; }
+  if (["rule-limit","rule-night","credit-lock"].includes(act) && page === "rules") {
+    await perform(async()=>{
+      if (act === "rule-limit") {
+        const v=b.dataset.value;
+        data={...data,rules:await gateway.request("/protection/rules","POST",{max_new_recipient_kzt:v?v:null})};
+      } else if (act === "rule-night") {
+        data={...data,rules:await gateway.request("/protection/rules","POST",{night_transfers_off:b.getAttribute("aria-checked")!=="true"})};
+      } else {
+        data={...data,lock:await gateway.request("/protection/credit-lock","POST",{action:data?.lock?.enabled?"disable":"enable"})};
+      }
+    });
+    return;
+  }
+  if (act === "pin-setup") { await perform(async()=>{ pinState=await gateway.request("/protection/pin"); }); page="pin"; backStack=[]; render(); window.scrollTo(0,0); return; }
   if (act === "mule-back") { mule={...mule,step:1}; render(); window.scrollTo(0,0); return; }
   if (act === "mule-freeze" && page==="mule" && mule.selected.length) {
     if (!mule.requestId) mule.requestId = newRequestId();
@@ -1980,7 +2018,8 @@ root.addEventListener("click", async (event) => {
   }
   if ((act === "second-on" || act === "second-off") && page === "family" && gateway?.role === "client") {
     const contact = data?.second?.contact_id || root.querySelector('[name="approval-contact"]')?.value;
-    const body = act === "second-on" ? {action:"enable",contact_id:contact} : {action:"disable"};
+    const chosen = root.querySelector('[name="family-limit"]:checked')?.value;
+    const body = act === "second-on" ? {action:"enable",contact_id:contact,...(chosen && !data?.second?.contact_id ? {limit_kzt:chosen} : {})} : {action:"disable"};
     await perform(async()=>{
       data = {...data, second:await gateway.request("/protection/second-confirmation","POST",body)};
     });
@@ -2231,11 +2270,17 @@ root.addEventListener("click", async (event) => {
   if (act === "submit-transfer") {
     if (pending || !draft || (draft.payee && !canConfirmPayee(data))) return;
     if (needsCallAnswer(draft, data, account?.supports_call_question) && !draft.callAnswer) return;
-    const context = submissionContext(draft, account?.supports_call_question);
+    remoteState = await checkRemoteAccess();
+    const context = {...submissionContext(draft, account?.supports_call_question), ...remoteContext(remoteState)};
     const terms = {recipient_phone: draft.recipient_phone, amount: draft.amount, context, currency:"KZT"};
+    const pinBox = root.querySelector('[name="transfer-pin"]');
+    const pin = pinBox ? pinBox.value : "";
+    if (pinBox) pinBox.value = "";
+    if (pinState?.configured && !/^\d{4,8}$/.test(pin)) { error=T("Введите PIN-код: от 4 до 8 цифр.","PIN-кодты енгізіңіз: 4–8 сан."); render(); return; }
     await perform(async () => {
       const { request_id: id } = await gateway.request("/requests", "POST", {});
-      const payment = {...terms, request_id:id};
+      // The PIN goes only into this request body: never stored, logged or kept in a draft.
+      const payment = pin ? {...terms, request_id:id, pin} : {...terms, request_id:id};
       if (account?.transfer_key_enrolled) await verifyWithDevice(gateway, payment);
       await savePending(id);
       mutationOutcome = true;
@@ -2243,6 +2288,13 @@ root.addEventListener("click", async (event) => {
       try {
         value = await api("transfers/evaluate", "POST", payment);
       } catch (failure) {
+        if (pin && [403, 422, 429].includes(failure.status)) {
+          mutationOutcome = false;
+          await savePending("");
+          error = failure.status === 429 ? T("Слишком много неверных PIN. Подождите 15 минут.","PIN тым көп рет қате енгізілді. 15 минут күтіңіз.")
+            : T("Неверный PIN. Попробуйте ещё раз.","PIN қате. Қайталап көріңіз.");
+          return;
+        }
         if (failure.status === 428 || failure.code === "disputed_amount_reserved") {
           mutationOutcome = false;
           await savePending("");
@@ -2414,6 +2466,38 @@ root.addEventListener("submit", async (event) => {
   if (loading) return;
   const form = event.target,
     fields = new FormData(form);
+  if (form.id === "pin-form") {
+    const pin=String(fields.get("pin")||""), duressPin=String(fields.get("duress_pin")||"");
+    form.reset();
+    const problem=pinProblem(pin,duressPin);
+    if (problem) { error=problem==="same" ? T("PIN под принуждением должен отличаться от обычного.","Мәжбүрлеу PIN-коды қалыптысынан өзгеше болуы керек.") : T("Каждый PIN — от 4 до 8 цифр.","Әр PIN — 4–8 сан."); render(); return; }
+    await perform(async()=>{ pinState=await gateway.request("/protection/pin","PUT",{pin,duress_pin:duressPin}); });
+    return;
+  }
+  if (form.id === "unlock-form") {
+    const pin=String(fields.get("unlock-pin")||""); form.reset();
+    if (!/^\d{4,8}$/.test(pin)) { error=T("Введите PIN-код: от 4 до 8 цифр.","PIN-кодты енгізіңіз: 4–8 сан."); render(); return; }
+    let opened=false;
+    await perform(async()=>{
+      try { safeCheck=(await gateway.request("/protection/pin/unlock","POST",{pin})).safe_check||[]; opened=true; }
+      catch (failure) {
+        if (![403,429].includes(failure.status)) throw failure;
+        error = failure.status===429 ? T("Слишком много неверных PIN. Подождите 15 минут.","PIN тым көп рет қате енгізілді. 15 минут күтіңіз.") : T("Неверный PIN.","PIN қате.");
+      }
+    });
+    if (opened) { locked=false; await open("home"); if(sharedItem)await deliverShared(); }
+    return;
+  }
+  if (form.classList.contains("safe-row")) {
+    const id=form.dataset.safe, pin=String(fields.get("safe-pin")||""); form.reset();
+    if (!/^\d{4,8}$/.test(pin)) { error=T("Введите PIN-код: от 4 до 8 цифр.","PIN-кодты енгізіңіз: 4–8 сан."); render(); return; }
+    await perform(async()=>{
+      await gateway.request("/protection/safe","POST",{pin,transaction_id:id});
+      safeCheck=safeCheck.filter(v=>v!==id);
+      safeDone=true;
+    });
+    return;
+  }
   if (form.id === "mule-form") { mule={...mule,step:2}; render(); window.scrollTo(0,0); return; }
   if (form.id === "personal-login") {
     if(initializingAccount)return;
@@ -2575,6 +2659,7 @@ setInterval(() => {
       Date.now()-guardReceived >= Date.parse(data.ready_at)-Date.parse(data.server_time) && guardRefreshed!==data.ready_at) {
     guardRefreshed=data.ready_at; void open("guard"); return;
   }
+  for (const family of document.querySelectorAll("[data-countdown]")) family.textContent = countdown(family.dataset.countdown);
   const timer = document.querySelector("#countdown");
   if (timer) {
     timer.textContent = timerText();
@@ -2637,6 +2722,7 @@ function receiveShared(item) {
 onShared(receiveShared);
 void takeShared().then(receiveShared);
 root.addEventListener("change", event => {
+  if (event.target.name === "family-limit") { familyLimit = event.target.value; return; }
   if (page === "mule" && event.target.closest("#mule-form") && event.target.type === "radio") {
     mule={...mule,answers:{...mule.answers,[event.target.name]:event.target.value==="yes"}};
     const name=event.target.name, value=event.target.value;

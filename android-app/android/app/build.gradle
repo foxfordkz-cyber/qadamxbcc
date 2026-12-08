@@ -1,4 +1,5 @@
 apply plugin: 'com.android.application'
+apply plugin: 'org.jetbrains.kotlin.android'
 
 def usbRehearsal = System.getenv('QADAM_USB_REHEARSAL') == '1'
 def configuredOrigin = (System.getenv('QADAM_API_ORIGIN') ?: '').trim()
@@ -85,4 +86,11 @@ try {
     }
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}
+
+// Kotlin targets the same JVM as the Java sources (capacitor.build.gradle: Java 21).
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+    }
 }
