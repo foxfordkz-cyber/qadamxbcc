@@ -31,7 +31,7 @@ test("real PostgreSQL/Redis: client, ML cooling, SOC graph and report lifecycle"
     await expect(page.locator(".busy-banner")).toHaveCount(0);
   }
   async function submit(preset) {
-    await page.locator('[data-nav="home"]').click();
+    await page.locator('[data-nav="home"]').first().click();
     await page.locator('[data-action="transfer"]').click();
     await page.locator(`[data-preset="${preset}"]`).click();
     await page.locator('#transfer-form button[type="submit"]').click();

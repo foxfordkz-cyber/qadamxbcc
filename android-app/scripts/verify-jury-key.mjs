@@ -24,7 +24,7 @@ try {
   await page.locator('[data-nav="safety"]').click();
   await page.locator('[data-action="enroll-transfer-key"]').click();
   await page.getByText("Подключён. Каждый перевод", {exact:false}).waitFor();
-  await page.locator('[data-nav="home"]').click();
+  await page.locator('[data-nav="home"]').first().click();
   await page.locator('[data-action="transfer"]').first().click();
   await page.locator("[name=recipient_phone]").selectOption("+77010000002");
   await page.locator("[name=amount]").fill("1250");
