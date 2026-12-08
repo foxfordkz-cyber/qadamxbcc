@@ -5,7 +5,7 @@ import { AlertTriangle, Flag, RefreshCw, ShieldCheck } from "lucide-react";
 import { api, ApiError } from "@/lib/contracts";
 import { useLocale } from "@/lib/i18n";
 import { randomId } from "@/lib/secure-fallback";
-import { FLAG_PENDING_PREFIX, flagMarker, readFlagMarker, recipientFlagInputSchema, type RecipientFlag, type RecipientFlagInput, type RecipientFlagReceipt } from "@/lib/recipient-flag";
+import { FLAG_PENDING_PREFIX, flagMarker, isFlagApproval, officerHeaders, officerSchema, readFlagMarker, recipientFlagInputSchema, type FlagApproval, type RecipientFlag, type RecipientFlagInput, type RecipientFlagReceipt } from "@/lib/recipient-flag";
 import { flagText, type FlagMessage } from "@/lib/recipient-flag-copy";
 import "./recipient-flag.css";
 import { RecipientLookback } from "./recipient-lookback";
@@ -19,6 +19,8 @@ export function RecipientFlagControls({ accountId, disabled, onChanged, onSelect
   const [pending, setPending] = useState<RecipientFlagInput | null>(null);
   const [draft, setDraft] = useState<boolean | null>(null), [note, setNote] = useState("");
   const [message, setMessage] = useState<FlagMessage | null>(null), [receipt, setReceipt] = useState<RecipientFlagReceipt | null>(null);
+  // Four-eyes: the proposing officer's login, the open proposal and the second officer's login.
+  const [officer, setOfficer] = useState(""), [approval, setApproval] = useState<FlagApproval | null>(null), [approver, setApprover] = useState("");
   const [retryUntil, setRetryUntil] = useState(0), [clock, setClock] = useState(Date.now);
   const mounted = useRef(true), lock = useRef(false), serial = useRef(0), unknownRef = useRef(false);
   const retryRef = useRef(0), changedRef = useRef(onChanged); changedRef.current = onChanged;
@@ -58,8 +60,16 @@ export function RecipientFlagControls({ accountId, disabled, onChanged, onSelect
     }
     lock.current = true; unknownRef.current = true; setUnknown(true); setReviewed(false); setPending(input); setBusy(true); setMessage(null);
     try {
-      const result = await api<RecipientFlagReceipt>(route, { method: "POST", body: JSON.stringify(input) });
+      const headers = input.flagged ? undefined : officerHeaders(officer);
+      const result = await api<RecipientFlagReceipt | FlagApproval>(route, { method: "POST", body: JSON.stringify(input), headers });
       if (!mounted.current) return;
+      if (isFlagApproval(result)) {
+        // The lift waits for a second officer; the flag itself is unchanged until then.
+        if (input.flagged || result.subject_id.toLowerCase() !== accountId.toLowerCase() || result.state !== "pending_approval") throw new ApiError("invalidResponse", 502);
+        clearPending(); setApproval(result); setApprover(""); setDraft(null); setNote("");
+        await read(); if (mounted.current) setMessage("proposed");
+        return;
+      }
       if (result.flagged !== input.flagged || result.version !== input.expected_version + 1) throw new ApiError("invalidResponse", 502);
       clearPending(); setReceipt(result); setDraft(null); setNote("");
       const fresh = await read(); if (mounted.current) { setMessage(fresh ? "saved" : null); changedRef.current(); }
@@ -67,15 +77,34 @@ export function RecipientFlagControls({ accountId, disabled, onChanged, onSelect
       if (!mounted.current) return;
       backoff(error);
       if (!retry && error instanceof ApiError && [400, 401, 403, 404, 409, 413, 415, 422, 429].includes(error.status)) {
-        clearPending(); setMessage(error.status === 409 ? "conflict" : "rejected");
+        clearPending(); setMessage(error.status === 409 ? "conflict" : error.code === "officer_identity_required" ? "officerRequired" : "rejected");
         if (error.status !== 429) await read();
       } else setMessage("unknown");
+    } finally { lock.current = false; if (mounted.current) setBusy(false); }
+  }
+  async function approve() {
+    if (!approval || lock.current || retryRef.current > Date.now() || !officerSchema.safeParse(approver).success) return;
+    lock.current = true; setBusy(true); setMessage(null);
+    try {
+      const result = await api<FlagApproval>(`soc/approvals/${approval.id}/approve`, { method: "POST", body: "{}", headers: officerHeaders(approver) });
+      if (!mounted.current) return;
+      if (result.id !== approval.id || result.state !== "approved") throw new ApiError("invalidResponse", 502);
+      setApproval(null); setApprover("");
+      const fresh = await read(); if (mounted.current) { setMessage(fresh ? "saved" : null); changedRef.current(); }
+    } catch (error) {
+      if (!mounted.current) return;
+      backoff(error);
+      const code = error instanceof ApiError ? error.code : "";
+      if (code === "approval_not_pending" || code === "approval_not_found") { setApproval(null); await read(); }
+      setMessage(code === "self_approval_refused" ? "selfApproval" : code === "officer_identity_required" ? "officerRequired"
+        : code === "approval_not_pending" || code === "flag_version_conflict" ? "conflict" : "rejected");
     } finally { lock.current = false; if (mounted.current) setBusy(false); }
   }
   function confirm() {
     if (!value || draft === null || disabled || loading || busy || readFailed || unknown || !storageReady || retryRef.current > Date.now()) return;
     const parsed = recipientFlagInputSchema.safeParse({ flagged: draft, note, expected_version: value.version, request_id: randomId() });
     if (!parsed.success) { setMessage("invalidNote"); return; }
+    if (!draft && !officerSchema.safeParse(officer).success) { setMessage("officerRequired"); return; }
     void perform(parsed.data);
   }
   const throttled = retryUntil > clock;
@@ -88,9 +117,10 @@ export function RecipientFlagControls({ accountId, disabled, onChanged, onSelect
     {value && <p className={`recipient-flag-state ${value.flagged ? "flagged" : "clear"}`}><ShieldCheck size={15} />{t(value.flagged ? "flagged" : "clear")} · {t("version")} {value.version}</p>}
     {throttled && <p role="status">{t("rate")} {Math.ceil((retryUntil - clock) / 1_000)} {t("seconds")}</p>}
     {unknown && <div className="recipient-flag-unknown" role="alert"><AlertTriangle size={17} /><p>{t(pending ? "unknown" : "restored")}</p>{pending && <button type="button" className="secondary recipient-flag-retry" disabled={busy || throttled} onClick={() => void perform(pending, true)}>{t("retry")}</button>}<button type="button" className="secondary recipient-flag-read" disabled={loading || busy || throttled} onClick={() => void read(true)}>{t("refresh")}</button><button type="button" className="secondary recipient-flag-reviewed" disabled={!reviewed || loading || busy || readFailed || throttled} onClick={() => { clearPending(); setDraft(null); setNote(""); setMessage(null); }}>{t("reviewed")}</button></div>}
-    <div className="recipient-flag-actions"><button type="button" className="secondary recipient-flag-open" disabled={blocked || value?.flagged} onClick={() => { setDraft(true); setMessage(null); setReceipt(null); }}>{t("flag")}</button><button type="button" className="secondary recipient-unflag-open" disabled={blocked || value?.flagged === false} onClick={() => { setDraft(false); setMessage(null); setReceipt(null); }}>{t("unflag")}</button></div>
-    {draft !== null && !unknown && <form className="recipient-flag-confirmation" onSubmit={event => { event.preventDefault(); confirm(); }}><strong>{t(draft ? "flag" : "unflag")}</strong><code>{accountId}</code>{!draft && <p>{t("unflagScope")}</p>}<label htmlFor="recipient-flag-note">{t("reason")}<textarea id="recipient-flag-note" maxLength={200} minLength={1} required rows={2} value={note} onChange={event => setNote(event.target.value)} disabled={busy} aria-describedby="recipient-flag-note-hint" /></label><small id="recipient-flag-note-hint">{t("reasonHint")}</small><div><button className="primary recipient-flag-confirm" disabled={blocked || !note.trim()}>{busy ? t("saving") : t("confirm")}</button><button type="button" className="secondary" disabled={busy} onClick={() => { setDraft(null); setNote(""); }}>{t("back")}</button></div></form>}
-    {message && message !== "unknown" && <p role={message === "saved" ? "status" : "alert"} className={message === "saved" ? "recipient-flag-success" : "recipient-flag-error"}>{t(message)}</p>}
+    <div className="recipient-flag-actions"><button type="button" className="secondary recipient-flag-open" disabled={blocked || value?.flagged} onClick={() => { setDraft(true); setMessage(null); setReceipt(null); }}>{t("flag")}</button><button type="button" className="secondary recipient-unflag-open" disabled={blocked || value?.flagged === false || approval !== null} onClick={() => { setDraft(false); setMessage(null); setReceipt(null); }}>{t("unflag")}</button></div>
+    {draft !== null && !unknown && <form className="recipient-flag-confirmation" onSubmit={event => { event.preventDefault(); confirm(); }}><strong>{t(draft ? "flag" : "unflag")}</strong><code>{accountId}</code>{!draft && <p>{t("unflagScope")}</p>}<label htmlFor="recipient-flag-note">{t("reason")}<textarea id="recipient-flag-note" maxLength={200} minLength={1} required rows={2} value={note} onChange={event => setNote(event.target.value)} disabled={busy} aria-describedby="recipient-flag-note-hint" /></label><small id="recipient-flag-note-hint">{t("reasonHint")}</small>{!draft && <><label htmlFor="recipient-flag-officer">{t("officer")}<input id="recipient-flag-officer" autoComplete="username" maxLength={56} required value={officer} onChange={event => setOfficer(event.target.value)} disabled={busy} aria-describedby="recipient-flag-officer-hint" /></label><small id="recipient-flag-officer-hint">{t("officerHint")}</small></>}<div><button className="primary recipient-flag-confirm" disabled={blocked || !note.trim() || (!draft && !officer.trim())}>{busy ? t("saving") : t("confirm")}</button><button type="button" className="secondary" disabled={busy} onClick={() => { setDraft(null); setNote(""); }}>{t("back")}</button></div></form>}
+    {approval && <form className="recipient-flag-confirmation recipient-flag-approval" data-approval-id={approval.id} onSubmit={event => { event.preventDefault(); void approve(); }}><strong>{t("approve")}</strong><p role="status">{t("waiting")} <bdi>{approval.proposed_by.replace(/^officer:/, "")}</bdi></p><label htmlFor="recipient-flag-approver">{t("approver")}<input id="recipient-flag-approver" autoComplete="off" maxLength={56} required value={approver} onChange={event => setApprover(event.target.value)} disabled={busy} /></label><div><button className="primary recipient-flag-approve" disabled={busy || throttled || !officerSchema.safeParse(approver).success}>{busy ? t("saving") : t("approve")}</button></div></form>}
+    {message && message !== "unknown" && <p role={message === "saved" || message === "proposed" ? "status" : "alert"} className={message === "saved" ? "recipient-flag-success" : message === "proposed" ? "recipient-flag-proposed" : "recipient-flag-error"}>{t(message)}</p>}
     {receipt && <small className="recipient-flag-audit">{t("audit")}: {receipt.audit_id} · {t("service")}: {receipt.actor}</small>}
     {onSelect && value?.flagged && value.updated_at && !readFailed && !unknown && <RecipientLookback key={value.version} accountId={accountId} version={value.version} onSelect={onSelect} />}
   </section>;

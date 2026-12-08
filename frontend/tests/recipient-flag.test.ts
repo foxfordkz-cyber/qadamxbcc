@@ -3,7 +3,7 @@ import test from "node:test";
 import { ApiError, feedQuerySchema, validateApiResponse } from "../src/lib/contracts";
 import { DemoError, evaluateDemo, feedDemo, graphDemo, priorReceiptsDemo, recipientFlagDemo, resolveDemo, setRecipientFlagDemo } from "../src/lib/demo";
 import { ids } from "../src/lib/demo-ids";
-import { flagMarker, readFlagMarker, recipientFlagInputSchema } from "../src/lib/recipient-flag";
+import { approvalDecisionSchema, flagMarker, OFFICER_HEADER, officerHeaders, readFlagMarker, recipientFlagInputSchema } from "../src/lib/recipient-flag";
 import { socFeedPath } from "../src/lib/soc-feed";
 import { staticApi } from "../src/lib/static-api";
 
@@ -88,4 +88,22 @@ test("static Pages persists flag/audit receipts across in-memory reload and appl
   await staticApi(route, { method: "POST", body: JSON.stringify(input(false, recovered.version)) });
   const unflagged = await staticApi("transfers/evaluate", { method: "POST", body: JSON.stringify(transfer(ids.stranger)) }) as { status: string };
   assert.equal(unflagged.status, "approved");
+});
+
+test("a four-eyes lift answers with a pending proposal that a second officer approves", () => {
+  const account = ids.stranger, id = crypto.randomUUID(), now = new Date().toISOString();
+  const proposal = { id, kind: "lift_flag", subject_id: account, state: "pending_approval", proposed_by: "officer:qa-a", proposed_at: now, decided_by: null, decided_at: null, decision_note: null, payload: { note: "cleared", version: 1 } };
+  assert.deepEqual(validateApiResponse(`soc/recipients/${account}/flag`, proposal, "POST"), proposal);
+  assert.throws(() => validateApiResponse(`soc/recipients/${ids.hub}/flag`, proposal, "POST"), ApiError);
+  const approved = { ...proposal, state: "approved", decided_by: "officer:qa-b", decided_at: now };
+  assert.deepEqual(validateApiResponse(`soc/approvals/${id}/approve`, approved, "POST"), approved);
+  assert.throws(() => validateApiResponse(`soc/approvals/${crypto.randomUUID()}/approve`, approved, "POST"), ApiError);
+  assert.throws(() => validateApiResponse(`soc/approvals/${id}/approve`, { ...approved, kind: "stoplist_add" }, "POST"), ApiError);
+});
+
+test("only a well-formed officer login travels to the server", () => {
+  assert.deepEqual(officerHeaders(" qa-officer.a "), { [OFFICER_HEADER]: "qa-officer.a" });
+  for (const bad of ["", "a", "-start", "has space", "x".repeat(57), "officer\nInjected: 1"]) assert.deepEqual(officerHeaders(bad), {});
+  assert.equal(approvalDecisionSchema.safeParse({ note: "ok" }).success, true);
+  assert.equal(approvalDecisionSchema.safeParse({ note: "ok", officer: "x" }).success, false);
 });

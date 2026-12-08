@@ -8,7 +8,7 @@ import { anchorsRoute } from "@/lib/trace-anchors";
 import { lookbackRoute, priorReceiptQuery } from "@/lib/recipient-lookback";
 import { priorReceiptsDemo } from "@/lib/demo";
 import { answersSchema, cancelSchema, feedQuerySchema, postCallSchema, transferSchema, validateApiResponse } from "@/lib/contracts";
-import { recipientFlagInputSchema } from "@/lib/recipient-flag";
+import { approvalDecisionSchema, approvalRoute, officerHeaders, OFFICER_HEADER, recipientFlagInputSchema } from "@/lib/recipient-flag";
 import { appConfig, ids } from "@/lib/config";
 import { backendHeaders, checkAccess } from "@/lib/server-access";
 import { readBoundedJson, RequestBodyError } from "@/lib/request-body";
@@ -40,12 +40,14 @@ async function handle(request: NextRequest, context: RouteContext) {
   const fundsTrace = request.method === "GET" && (traceRoute.test(route) || anchorsRoute.test(route) || evidence);
   if (fundsTrace && !evidence && request.nextUrl.search) return json({ error: "invalid" }, 422);
   const recipientFlag = ["GET", "POST"].includes(request.method) && /^soc\/recipients\/[0-9a-f-]{36}\/flag$/i.test(route);
+  // Four-eyes: a second officer approves a proposed lift of a recipient flag.
+  const approval = request.method === "POST" && approvalRoute.test(route) && !request.nextUrl.search;
   const callCheck = request.method === "POST" && route === "call-check";
   const payee = request.method === "POST" && route === "payee-check" && !request.nextUrl.search;
   const bankCall = request.method === "POST" && route === "call-check/demo/bank-call";
   const guide = request.method === "GET" && route === "scam-check/guide";
-  if (!linked && !evaluate && !resolve && !cancel && !postCall && !abandon && !detail && !feed && !graph && !fundsTrace && !recipientFlag && !lookback && !callCheck && !bankCall && !guide && !payee) return json({ error: "notFound" }, 404);
-  if ((abandon || graph || fundsTrace || recipientFlag || lookback) && !z.uuid().safeParse(path[2]).success) return json({ error: "invalid" }, 422);
+  if (!linked && !evaluate && !resolve && !cancel && !postCall && !abandon && !detail && !feed && !graph && !fundsTrace && !recipientFlag && !approval && !lookback && !callCheck && !bankCall && !guide && !payee) return json({ error: "notFound" }, 404);
+  if ((abandon || graph || fundsTrace || recipientFlag || approval || lookback) && !z.uuid().safeParse(path[2]).success) return json({ error: "invalid" }, 422);
   if ((resolve || cancel || postCall || detail) && !z.uuid().safeParse(path[1]).success) return json({ error: "invalid" }, 422);
   const admission = apiAdmission();
   if (admission.status !== 200) {
@@ -88,6 +90,11 @@ async function handle(request: NextRequest, context: RouteContext) {
         body = input;
         returnTransfer = input.action === "return_to_sender";
       }
+    }
+    if (approval) {
+      // The browser demo applies a lift at once, so it never has a proposal to approve.
+      if (config.mode === "demo") return json({ error: "notFound" }, 404);
+      body = approvalDecisionSchema.parse(await readBoundedJson(request));
     }
     if (recipientFlag) {
       if (request.method === "POST") body = recipientFlagInputSchema.parse(await readBoundedJson(request));
@@ -133,6 +140,8 @@ async function handle(request: NextRequest, context: RouteContext) {
     if (config.mode === "demo") return json(detail ? detailDemo(path[1]) : feed ? feedDemo(feedQuerySchema.parse(Object.fromEntries(request.nextUrl.searchParams))) : graphDemo(path[2], z.coerce.number().int().min(1).max(3).parse(request.nextUrl.searchParams.get("depth") ?? 2)));
     const base = (process.env.BCC_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
     const headers = backendHeaders(route);
+    // Only the two four-eyes calls carry the acting officer, and only a well-formed identity.
+    if ((recipientFlag && request.method === "POST") || approval) Object.assign(headers, officerHeaders(request.headers.get(OFFICER_HEADER) ?? ""));
     if ((evaluate || returnTransfer) && process.env.BCC_EDGE_SUBMISSION_LIMITS === "true") {
       const source = request.headers.get("x-bcc-submission-source") ?? "";
       if (!/^[a-f0-9]{64}$/.test(source)) return json({ error: "apiError" }, 503);
@@ -148,10 +157,15 @@ async function handle(request: NextRequest, context: RouteContext) {
         const failure = await response.json().catch(() => null);
         if (failure?.detail === "disputed_amount_reserved") return json({error:"disputedAmountReserved"},409);
       }
-      if (recipientFlag && [404, 409].includes(response.status)) {
+      if (approval && [400, 403, 404, 409].includes(response.status)) {
+        const value: unknown = await response.json().catch(() => null);
+        const code = value && typeof value === "object" && "detail" in value ? String(value.detail) : "";
+        if (["officer_identity_required", "self_approval_refused", "approval_not_found", "approval_not_pending", "flag_version_conflict"].includes(code)) return json({ error: code }, response.status);
+      }
+      if (recipientFlag && [400, 404, 409].includes(response.status)) {
         const value: unknown = await response.json().catch(() => null);
         const code = value && typeof value === "object" && "detail" in value ? value.detail : null;
-        if ((response.status === 404 && code === "account_not_found") || (response.status === 409 && ["flag_version_conflict", "flag_idempotency_conflict"].includes(String(code)))) return json({ error: code }, response.status);
+        if ((response.status === 400 && code === "officer_identity_required") || (response.status === 404 && code === "account_not_found") || (response.status === 409 && ["flag_version_conflict", "flag_idempotency_conflict"].includes(String(code)))) return json({ error: code }, response.status);
       }
       if (evaluate && response.status === 429) {
         const payload = await response.json().catch(() => null);
@@ -180,7 +194,7 @@ async function handle(request: NextRequest, context: RouteContext) {
       try { return json(validateApiResponse(route, value, request.method)); }
       catch { return json({error:"invalidResponse"}, 502); }
     }
-    return json(recipientFlag || fundsTrace || lookback ? validateApiResponse(route + request.nextUrl.search, value, request.method) : value);
+    return json(recipientFlag || approval || fundsTrace || lookback ? validateApiResponse(route + request.nextUrl.search, value, request.method) : value);
   } catch (error) {
     if (error instanceof RequestBodyError) return json({ error: error.code }, error.status);
     if (error instanceof DemoError) return json({ error: error.message }, error.status);
