@@ -411,6 +411,66 @@
         }
       }
     },
+    "/api/v1/transfers/{transaction_id}/postpone": {
+      "post": {
+        "tags": [
+          "transfers"
+        ],
+        "summary": "Postpone Transfer",
+        "description": "Postpone a held transfer by one hour; repeating it changes nothing.",
+        "operationId": "postpone_transfer_api_v1_transfers__transaction_id__postpone_post",
+        "parameters": [
+          {
+            "name": "transaction_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Transaction Id"
+            }
+          },
+          {
+            "name": "X-BCC-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Bcc-Api-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferEvaluateResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/transfers/{transaction_id}/post-call": {
       "post": {
         "tags": [

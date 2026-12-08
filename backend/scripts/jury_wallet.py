@@ -1,6 +1,7 @@
 """Run an isolated synthetic wallet for each jury room in one ephemeral process."""
 
 import asyncio
+import gc
 import os
 import secrets
 import subprocess
@@ -68,7 +69,10 @@ class JuryStorage:
                     soc_api_key=SecretStr(secrets.token_urlsafe(32)),
                     render_telegram_test=False,
                 )
-                db = build_engine(settings.database_url)
+                # The room's folder is deleted with the lease, so a commit there does not
+                # need to reach the disk. With fsync, one autopilot step made about 40 of
+                # them, which a slow disk can stretch into seconds.
+                db = build_engine(settings.database_url, disposable=True)
                 stack.push_async_callback(db.dispose)
                 sessions = build_session_factory(db)
                 redis = self.redis_for_slot(slot)
@@ -117,6 +121,11 @@ class JuryStorage:
                             await populate(session, review_engine=resources.engine)
                             await session.commit()
                     await stack.enter_async_context(app.router.lifespan_context(app))
+                    # Setting up a lease leaves thousands of new long-lived objects. Left
+                    # alone, they trigger a full collection a few requests later, in the
+                    # middle of a demo step: 0.3 s here, 1.6-2.3 s on a CI runner.
+                    # Collect now, while the presenter waits for the room anyway.
+                    gc.collect()
                 yield app
         finally:
             self.active.remove(slot)
@@ -146,6 +155,10 @@ async def serve(directory: Path, socket: Path, mobile: MobileSettings) -> None:
         # Fail startup on broken credentials, DB, graph, model, or seed before offering a room.
         async with storage.room(1):
             pass
+        # Modules, the model and the seed code live as long as the process. Freeze them
+        # once, so every later full collection scans only the rooms.
+        gc.collect()
+        gc.freeze()
         app = create_jury_app(storage.room, history_factory=storage.history_room, ready=ready)
         await uvicorn.Server(
             uvicorn.Config(
