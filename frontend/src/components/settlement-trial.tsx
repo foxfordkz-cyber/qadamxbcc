@@ -21,8 +21,11 @@ export function SettlementTrial() {
   const [mode, setMode] = useState<Mode>("valid");
   const sample = trial.examples[mode];
   const { observed, contextual } = trial.cohort;
+  // Rendered on the server too: pin the 24-hour clock. A browser without Kazakh
+  // locale data falls back to its own locale and would print "02:00:00 PM" over
+  // the server's "14:00:00", which breaks hydration.
   const time = (date: string) => new Intl.DateTimeFormat(kk ? "kk-KZ" : "ru-KZ", {
-    timeZone: "Asia/Almaty", hour: "2-digit", minute: "2-digit", second: "2-digit",
+    timeZone: "Asia/Almaty", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
   }).format(new Date(date));
   const status = (key: string) => t(key === "approved" ? "approved" : key === "blocked" ? "blocked" : "cooling_off");
   return <section className={styles.panel} id="settlement-proof" aria-labelledby="settlement-title">
