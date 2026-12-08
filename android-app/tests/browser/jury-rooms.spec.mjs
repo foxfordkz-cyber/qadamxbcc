@@ -235,7 +235,7 @@ async function enter(page, login, expectedRole, readme) {
   const identity = await reply.json();
   expect(identity.role).toBe(expectedRole);
   expect(identity).not.toHaveProperty("token");
-  await expect(page.locator('[data-nav="home"]')).toBeVisible();
+  await expect(page.locator('[data-nav="home"]').first()).toBeVisible();
   return { page, subject: identity.subject };
 }
 

@@ -14,11 +14,15 @@ from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import Column, MetaData, Table, Uuid, inspect, select
 from sqlalchemy.engine import make_url
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import (
+    AsyncEngine,
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 
 from app.core.kz import make_kz_iban
 from app.db.base import utcnow
-from app.integrations.models import TrustedContact
 from app.mobile_gateway.protection_models import FamilyShield
 from app.models import Account, RecipientFlagAudit
 
@@ -35,6 +39,19 @@ async def require_empty(url: str) -> None:
                 raise RuntimeError("migration rehearsal requires an empty disposable database")
     finally:
         await engine.dispose()
+
+
+async def reflect_contacts(engine: AsyncEngine) -> Table:
+    async with engine.connect() as connection:
+        return await connection.run_sync(
+            lambda conn: Table(
+                "trusted_contacts",
+                MetaData(),
+                Column("id", Uuid(), primary_key=True),
+                Column("owner_id", Uuid()),
+                autoload_with=conn,
+            )
+        )
 
 
 async def sentinel(url: str, *, insert: bool, contact: bool, mobile: bool = False) -> None:
@@ -68,14 +85,16 @@ async def sentinel(url: str, *, insert: bool, contact: bool, mobile: bool = Fals
                 )
                 await session.flush()
                 if contact:
-                    session.add(
-                        TrustedContact(
+                    contacts = await reflect_contacts(engine)
+                    await session.execute(
+                        contacts.insert().values(
                             id=CONTACT,
                             owner_id=ACCOUNT,
                             invitation_expires_at=utcnow(),
                             language="kk",
                             state="CONTACT_REVOKED",
                             notifications_enabled=False,
+                            created_at=utcnow(),
                         )
                     )
                 if mobile:
@@ -96,7 +115,10 @@ async def sentinel(url: str, *, insert: bool, contact: bool, mobile: bool = Fals
                     assert family is not None
                     assert family.disable_at is None
                 if contact:
-                    row = await session.get(TrustedContact, CONTACT)
+                    contacts = await reflect_contacts(engine)
+                    row = (
+                        await session.execute(select(contacts).where(contacts.c.id == CONTACT))
+                    ).one_or_none()
                     assert row is not None
                     assert row.state == "CONTACT_REVOKED"
                     assert not row.notifications_enabled
