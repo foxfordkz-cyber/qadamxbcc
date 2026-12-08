@@ -4,9 +4,10 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Header, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 
 from app.api.deps import EngineDep, SessionDep
+from app.integrations.models import IntegrationAudit
 from app.models import Transaction, TransactionStatus
 from app.models.outreach import OutreachTask
 from app.schemas.funds_trace import FundsTrace
@@ -176,11 +177,25 @@ async def flag_recipient(
 @router.get("/duress")
 async def duress_holds(session: SessionDep) -> dict[str, list[dict[str, object]]]:
     """Silent duress holds waiting for an officer or for the automatic return."""
-    rows = await session.scalars(
-        select(Transaction)
-        .where(Transaction.duress_state == "held")
-        .order_by(Transaction.created_at)
-        .limit(100)
+    held = list(
+        await session.scalars(
+            select(Transaction)
+            .where(Transaction.duress_state == "held")
+            .order_by(Transaction.created_at)
+            .limit(100)
+        )
+    )
+    safe = dict(
+        (
+            await session.execute(
+                select(IntegrationAudit.resource_id, func.min(IntegrationAudit.created_at))
+                .where(
+                    IntegrationAudit.event == "DURESS_CLIENT_SAFE",
+                    IntegrationAudit.resource_id.in_([tx.id for tx in held]),
+                )
+                .group_by(IntegrationAudit.resource_id)
+            )
+        ).all()
     )
     return {
         "items": [
@@ -191,8 +206,10 @@ async def duress_holds(session: SessionDep) -> dict[str, list[dict[str, object]]
                 "held_since": tx.created_at,
                 "returns_at": tx.duress_return_at,
                 "priority": "urgent",
+                # The client signed in with the normal PIN and tapped "I'm safe now".
+                "client_safe_at": safe.get(tx.id),
             }
-            for tx in rows
+            for tx in held
         ]
     }
 

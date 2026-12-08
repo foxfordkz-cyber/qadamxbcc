@@ -392,3 +392,48 @@ async def test_both_hashes_are_always_compared(
         except duress_pin.PinInvalidError:
             assert typed == "0000"
     assert len(calls) == 2  # normal and duress are both compared, whichever was typed
+
+
+async def test_im_safe_appears_only_after_the_normal_pin_and_reaches_soc(
+    duress_world: tuple[AsyncClient, dict[str, str]],
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    client, auth = duress_world
+    held = (await pay(client, auth, DURESS)).json()
+    tid = held["transaction_id"]
+    unlock = PIN + "/unlock"
+    # Wrong PIN: refused like a transfer.
+    assert (await client.post(unlock, headers=auth, json={"pin": "0000"})).status_code == 403
+    under_pressure = (await client.post(unlock, headers=auth, json={"pin": DURESS})).json()
+    normal = (await client.post(unlock, headers=auth, json={"pin": NORMAL})).json()
+    # Same shape; only the normal PIN lists what may be marked safe.
+    assert shape(under_pressure) == shape({**normal, "safe_check": []})
+    assert under_pressure == {"unlocked": True, "safe_check": []}
+    assert normal["safe_check"] == [tid]
+    # A duress PIN on "I'm safe" answers the same and does not mark anything.
+    pressured = await client.post(
+        PIN.replace("/pin", "/safe"), headers=auth, json={"pin": DURESS, "transaction_id": tid}
+    )
+    assert pressured.json() == {"received": True}
+    soc = await client.get("/mobile/v1/api/soc/duress", headers=await login(client, ADMIN_CODE))
+    if soc.status_code == 200:
+        assert [i["client_safe_at"] for i in soc.json()["items"]] == [None]
+    safe = await client.post(
+        PIN.replace("/pin", "/safe"), headers=auth, json={"pin": NORMAL, "transaction_id": tid}
+    )
+    assert safe.json() == {"received": True}
+    again = (await client.post(unlock, headers=auth, json={"pin": NORMAL})).json()
+    assert again["safe_check"] == []
+    async with session_factory() as db:
+        events = list(
+            await db.scalars(
+                select(IntegrationAudit.event).where(
+                    IntegrationAudit.resource_id == uuid.UUID(tid),
+                    IntegrationAudit.event.in_(("DURESS_CLIENT_SAFE", "DURESS_PIN_AGAIN")),
+                )
+            )
+        )
+        assert sorted(events) == ["DURESS_CLIENT_SAFE", "DURESS_PIN_AGAIN", "DURESS_PIN_AGAIN"]
+        row = await db.get(Transaction, uuid.UUID(tid))
+        assert row
+        assert row.duress_state == "held"

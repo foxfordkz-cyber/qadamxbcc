@@ -309,3 +309,17 @@ async def test_loan_list_is_synthetic_and_validated(
         {"kind": "consumer_loan"},
     ]:
         assert (await client.post(LOANS, headers=auth, json=body)).status_code == 422
+
+
+async def test_remote_access_reason_reaches_the_soc_officer(
+    client_auth: tuple[AsyncClient, dict[str, str]],
+) -> None:
+    client, auth = client_auth
+    tx = await evaluate(client, auth, remote_access_apps=["rustdesk"], screen_share_active=True)
+    officer = await login(client, ADMIN_CODE)
+    feed = await client.get("/mobile/v1/api/soc/feed", headers=officer)
+    assert feed.status_code == 200, feed.text
+    item = next(i for i in feed.json()["items"] if i["transaction_id"] == tx["transaction_id"])
+    reasons = {r["code"]: r for r in item["reasons"]}
+    assert "REMOTE_ACCESS_APP" in reasons
+    assert "rustdesk" in reasons["REMOTE_ACCESS_APP"]["reason_ru"]

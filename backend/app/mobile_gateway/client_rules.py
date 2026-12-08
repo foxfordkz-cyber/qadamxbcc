@@ -7,11 +7,15 @@ from uuid import UUID
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, field_validator
+from sqlalchemy import select
 
 from app.api.deps import SessionDep
 from app.db.locks import serialize_sender, serialized_identity
+from app.integrations.audit import record
+from app.integrations.models import IntegrationAudit
 from app.mobile_gateway.app import IdentityDep
 from app.mobile_gateway.protection import client
+from app.models import Transaction
 from app.schemas.transfers import check_pin_format
 from app.services import client_rules, duress_pin
 
@@ -73,6 +77,38 @@ def _loan(row: Any) -> dict[str, Any]:
     }
 
 
+class PinCheck(BaseModel):
+    model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
+    pin: SecretStr
+
+    @field_validator("pin")
+    @classmethod
+    def _format(cls, value: SecretStr) -> SecretStr:
+        checked = check_pin_format(value)
+        assert checked is not None
+        return checked
+
+
+class SafeReport(PinCheck):
+    transaction_id: UUID
+
+
+SAFE_EVENT = "DURESS_CLIENT_SAFE"
+STILL_EVENT = "DURESS_PIN_AGAIN"
+
+
+async def _kind(session: Any, owner: UUID, pin: SecretStr) -> str:
+    try:
+        return await duress_pin.verify(session, owner, pin.get_secret_value())
+    except duress_pin.PinError as exc:
+        status = {
+            duress_pin.PinRequiredError: 422,
+            duress_pin.PinInvalidError: 403,
+            duress_pin.PinLockedError: 429,
+        }.get(type(exc), 400)
+        raise HTTPException(status, exc.code) from exc
+
+
 class PinSetup(BaseModel):
     model_config = ConfigDict(extra="forbid", hide_input_in_errors=True)
     pin: SecretStr
@@ -112,6 +148,57 @@ def install_client_rules(app: FastAPI) -> None:
                 raise HTTPException(422, "pins_must_differ") from None
             await session.commit()
         return {"configured": True}
+
+    @app.post(base + "/pin/unlock")
+    async def unlock(body: PinCheck, principal: IdentityDep, session: SessionDep) -> dict[str, Any]:
+        """Sign-in check with the PIN. The answer looks the same for both PINs, except that
+        only the normal PIN lists the silently held transfers the client may mark as safe."""
+        owner = client(principal)
+        async with serialized_identity(session, owner):
+            kind = await _kind(session, owner, body.pin)
+            held = list(
+                await session.scalars(
+                    select(Transaction.id)
+                    .where(Transaction.sender_id == owner, Transaction.duress_state == "held")
+                    .order_by(Transaction.created_at)
+                )
+            )
+            safe: list[UUID] = []
+            for tx_id in held:
+                said = await session.scalar(
+                    select(IntegrationAudit.id).where(
+                        IntegrationAudit.resource_id == tx_id, IntegrationAudit.event == SAFE_EVENT
+                    )
+                )
+                if kind == "duress":
+                    record(session, owner, tx_id, tx_id, STILL_EVENT)
+                elif kind == "normal" and said is None:
+                    safe.append(tx_id)
+            await session.commit()
+        return {"unlocked": True, "safe_check": safe}
+
+    @app.post(base + "/safe")
+    async def report_safe(
+        body: SafeReport, principal: IdentityDep, session: SessionDep
+    ) -> dict[str, Any]:
+        """'I'm safe now'. SOC sees it on the duress incident; the money stays with SOC's
+        decision or the automatic return. A duress PIN here is recorded, the screen is the same."""
+        owner = client(principal)
+        async with serialized_identity(session, owner):
+            kind = await _kind(session, owner, body.pin)
+            tx = await session.get(Transaction, body.transaction_id)
+            if tx is not None and tx.sender_id == owner and tx.duress_state is not None:
+                said = await session.scalar(
+                    select(IntegrationAudit.id).where(
+                        IntegrationAudit.resource_id == tx.id, IntegrationAudit.event == SAFE_EVENT
+                    )
+                )
+                if kind == "duress":
+                    record(session, owner, tx.id, tx.id, STILL_EVENT)
+                elif kind == "normal" and said is None:
+                    record(session, owner, tx.id, tx.id, SAFE_EVENT)
+            await session.commit()
+        return {"received": True}
 
     @app.get(base + "/rules")
     async def get_rules(principal: IdentityDep, session: SessionDep) -> dict[str, Any]:
