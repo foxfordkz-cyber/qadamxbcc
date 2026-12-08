@@ -56,17 +56,26 @@ Render остаётся запасным до финала: ничего на н
 (шаг 5). Сервисы описываются в панели Railway: Config as Code для новых сервисов устарел, поэтому
 файлов `railway.json` в репозитории нет.
 
+Пробный период Railway разрешает 5 сервисов в проекте `angelic-clarity`, и четыре уже заняты
+(`saq-bol` — core API, `qadamxbcc` — комната жюри, `saq-bol-db`, `Redis`). Поэтому кошелёк — пятый
+сервис без своей базы: отдельная база `saq_bol_wallet` на сервере `saq-bol-db` и Redis DB 3
+(core API работает в DB 0). Telegram-воркер остаётся на Render.
+
 | Сервис | Dockerfile (`RAILWAY_DOCKERFILE_PATH`) | Start command | Pre-deploy | Healthcheck |
 |---|---|---|---|---|
-| `wallet` (домен) | `backend/Dockerfile.railway-persistent` | `sh scripts/start-persistent.sh api` | `sh scripts/start-persistent.sh migrate` | `/ready` |
-| `worker` (без домена, ровно 1 реплика) | то же | `sh scripts/start-persistent.sh worker` | — | — |
-| `postgres` | PostgreSQL 16 из шаблона Railway | | | |
-| `redis` | Redis 7 из шаблона Railway | | | |
+| `saq-bol-wallet` (домен) | `backend/Dockerfile.railway-persistent` | из Dockerfile (`start-persistent.sh api`) | `sh -c "python -m scripts.ensure_database && sh scripts/start-persistent.sh migrate"` | `/ready` |
+| `worker` (на платном тарифе, ровно 1 реплика) | то же | `sh scripts/start-persistent.sh worker` | — | — |
 
-1. Переменные обоих сервисов — имена из [`deploy/persistent.env.example`](../deploy/persistent.env.example).
-   `DATABASE_URL=${{postgres.DATABASE_URL}}`, `BCC_REDIS_URL=${{redis.REDIS_URL}}` (reference variables).
-   Хэши паролей, ключ подписи и токен бота вводит человек в Railway Variables: не в git и не в чат.
-2. Первый деплой `wallet`: pre-deploy применяет `alembic upgrade head` и демо-данные.
+1. Переменные `saq-bol-wallet` — имена из [`deploy/persistent.env.example`](../deploy/persistent.env.example):
+   ```
+   DATABASE_URL=postgresql://${{saq-bol-db.PGUSER}}:${{saq-bol-db.PGPASSWORD}}@${{saq-bol-db.PGHOST}}:${{saq-bol-db.PGPORT}}/saq_bol_wallet
+   BCC_ADMIN_DATABASE_URL=${{saq-bol-db.DATABASE_URL}}
+   BCC_REDIS_URL=${{Redis.REDIS_URL}}/3
+   ```
+   `scripts.ensure_database` создаёт `saq_bol_wallet`, если её нет. Хэши паролей и ключ подписи
+   вводит человек в Railway Variables (те же значения, что у `saq-bol-mobile` на Render, иначе
+   перенесённые входы команды не совпадут): не в git и не в чат.
+2. Первый деплой: pre-deploy создаёт базу, применяет `alembic upgrade head` и демо-данные.
 3. Перенос данных Render → Railway (адреса только в переменных окружения):
    ```bash
    pg_dump --format=custom --no-owner --no-acl "$SOURCE_DATABASE_URL" -f render.dump
