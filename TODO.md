@@ -57,4 +57,10 @@
 - [x] **Fewer honest pauses.** Payroll, small shares to a long-active collection account and payees with a settled history are not paused on recipient popularity alone when there is no call, remote access, pressure or complaint; a call or a complaint still pauses. Frozen days 31–45: honest pauses 9.80 % → 2.76 %, fraud money stopped 72.6 % unchanged (`docs/MODEL_EVALUATION.md`).
 - [ ] **T33 on the Honor.** Record the WhatsApp and Telegram share sheet on the phone (`docs/screenshots/final/README.md`).
 - [x] **Render cold-start navigation.** Open the selected stand in the visitor's browser when the readiness route reports startup or a Render hibernation rate limit.
+- [x] **T28: "Try the demo" sign-in.** One tap to the client home via `POST /api/v1/demo/sessions`; password sign-in as a secondary link; the device is remembered.
+- [x] **T29: Family protection.** Limit (default 200 000 ₸) for new recipients; the trusted person confirms in Telegram or the transfer waits 24 hours; countdown on the transfer screen; turning off takes 24 hours.
+- [x] **T30: Duress PIN, client side.** Setup in Profile → Safety, PIN on every confirmation with one identical flow, PIN at sign-in, "I'm safe now" in History after the normal PIN.
+- [x] **T31: My rules and the credit lock, client side.** Instant tightening, relaxing shows when it takes effect, the pause names the client's own rule first.
+- [x] **T32: Remote-control app detection.** Kotlin `RemoteAccess` plugin with `<queries>`, calm banner, `REMOTE_ACCESS_APP` sent with each transfer.
+- [ ] **T28–T32 on the Honor.** Build the APK, check ≤ 10 s demo entry, the real Telegram bot for family protection, a duress transfer recording, RustDesk installed and removed. Set `BCC_MOBILE_DEMO_SESSIONS=true` on the team stand.
 - [ ] **Bank acceptance gates (external dependencies).** Customer/account authorization, authoritative device/deposit feeds, payment outbox adapter, real-data ML validation, SSO/MFA, immutable audit, HA/load testing and policy approval. See `docs/PILOT.md`; these require bank systems and sign-off, not synthetic demo credentials.
