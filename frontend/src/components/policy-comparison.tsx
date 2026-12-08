@@ -1,12 +1,12 @@
 "use client";
 import type { CaseAnalytics } from "@/lib/soc-integrations";
 import { money, useLocale } from "@/lib/i18n";
+import { kzDateTime } from "@/lib/kz-datetime";
 
 export function PolicyComparison({ data }: { data: NonNullable<CaseAnalytics["policy_comparison"]> }) {
   const kk = useLocale().lang === "kk";
   const locale = kk ? "kk-KZ" : "ru-KZ";
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
-  const date = new Intl.DateTimeFormat(locale, { timeZone: "Asia/Almaty", dateStyle: "short", timeStyle: "short" });
   const known = data.fraud_labelled + data.legitimate_labelled;
   const coverage = data.evaluated ? number.format(100 * known / data.evaluated) + "%" : "—";
   const legacyRow = (threshold: number | null, extra: number, detected: number, falseHolds: number) => ({
@@ -28,7 +28,7 @@ export function PolicyComparison({ data }: { data: NonNullable<CaseAnalytics["po
     <summary>{kk ? "Тәуекел шектерін салыстыру" : "Сравнение порогов риска"}</summary>
     <p>{kk ? `Соңғы ${data.sampled} аударымның ${data.evaluated} бастапқы шешімі салыстырылды.`
       : `Сравниваем исходные решения по ${data.evaluated} из последних ${data.sampled} переводов.`}
-      {data.first_sample_at && data.last_sample_at && <> {date.format(new Date(data.first_sample_at))} – {date.format(new Date(data.last_sample_at))} (UTC+5).</>}</p>
+      {data.first_sample_at && data.last_sample_at && <> {kzDateTime(data.first_sample_at, { timeZone: "Asia/Almaty", time: "minutes" })} – {kzDateTime(data.last_sample_at, { timeZone: "Asia/Almaty", time: "minutes" })} (UTC+5).</>}</p>
     <p>{kk ? `Нәтижесі белгілі: ${known}/${data.evaluated} (${coverage}). Алаяқтық — ${data.fraud_labelled}, заңды аударым — ${data.legitimate_labelled}.`
       : `Известен исход ${known}/${data.evaluated} операций (${coverage}). Подтверждено мошеннических — ${data.fraud_labelled}, законных — ${data.legitimate_labelled}.`}</p>
     {!known && <p>{kk ? "Бағаланған аударымға қатысты істі жабу кезінде тергеу нәтижесін белгілеңіз. Деректер келесі жаңартуда көрсетіледі."

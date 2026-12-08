@@ -6,6 +6,7 @@ import type { EdgeReceipts } from "@/lib/edge-receipts";
 import { money, useLocale } from "@/lib/i18n";
 import { useSocPoll } from "./use-soc-poll";
 import styles from "./edge-receipts.module.css";
+import { kzDateTime } from "@/lib/kz-datetime";
 
 export function EdgeReceiptPicker({ graph, anchor, edgeId, onEdge, onReceipt }: {
   graph: Graph; anchor: string; edgeId: string; onEdge: (id: string) => void; onReceipt: (id: string) => void;
@@ -18,9 +19,7 @@ export function EdgeReceiptPicker({ graph, anchor, edgeId, onEdge, onReceipt }: 
     ? `soc/transfers/${anchor}/edge-receipts?source=${active.source}&target=${active.target}` : null;
   const result = useSocPoll<EdgeReceipts>(path, 0, 60_000);
   const names = new Map(graph.nodes.map(node => [node.id, node.data.label]));
-  const formatTime = (at: string) => new Intl.DateTimeFormat(kk ? "kk-KZ" : "ru-KZ", {
-    timeZone: "Asia/Almaty", dateStyle: "short", timeStyle: "short",
-  }).format(new Date(at));
+  const formatTime = (at: string) => kzDateTime(at, { timeZone: "Asia/Almaty", time: "minutes" });
   if (!links.length) return null;
   return <section className={styles.evidence} aria-label={kk ? "Байланыстың негізі" : "Основание связи"}>
     <label>{kk ? "Алушымен қалай байланысты?" : "Чем подтверждается связь с получателем?"}

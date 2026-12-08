@@ -12,6 +12,7 @@ import { caseActionSchema, openCaseSchema, type CaseAction, type CaseAnalytics, 
 import { caseText, type SocCaseMessage } from "@/lib/soc-case-copy";
 import { actionAllowed, CASE_SESSION_KEY, caseCategories, caseQuestions, caseReasons, caseStaff, caseStates, caseTransitions, deferUnavailableCase, emptyCaseSession, filterCases, intentMarker, MAX_DEFERRED_CASES, mergeCases, readCaseSession, rebaseCaseAction, resumeDeferredCase, serializeCaseSession, type CaseIntent, type CaseSession } from "@/lib/soc-case-session";
 import "./soc-cases.css";
+import { kzDateTime } from "@/lib/kz-datetime";
 
 const BASE = "integrations/guardian/soc/cases";
 type Props = { revision: number; onSelectTransaction?: (id: string | null) => void };
@@ -87,7 +88,7 @@ export function SocCasesWorkspace({ revision, onSelectTransaction }: Props) {
   const throttled = retryUntil > clock;
   const current = detail?.id === session.selectedId && Date.parse(detail.expires_at) > clock ? detail : null;
   const editable = !!current && !detailLoading && !detailError && !busy && !unresolved && !conflict && !throttled;
-  const date = (value: string | number) => new Date(value).toLocaleString(lang === "kk" ? "kk-KZ" : "ru-KZ", { timeZone: "Asia/Qyzylorda", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const date = (value: string | number) => kzDateTime(value, { timeZone: "Asia/Qyzylorda" });
   const staff = (value: CaseOut["assignee"]) => c(value === null ? "unassigned" : value === "demo_analyst_a" ? "analystA" : "analystB");
   const showError = (key: SocCaseMessage | null) => key && <p className="soc-case-error" role="alert"><AlertTriangle size={16} />{c(key)}</p>;
 

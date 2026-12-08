@@ -155,6 +155,43 @@ PROBE_FOLLOWUP_MIN_KZT: Final = 20_000
 # Careful clients test a new payee too, so the probe adds weight only under call pressure.
 W_PROBE_UNDER_PRESSURE: Final = 10
 
+# Established recipients and recurring patterns (payroll, repeated collections to one
+# shared account, a payee with a history of settled transfers). Without any call,
+# remote-access, pressure or complaint signal, the signals such a relationship explains
+# no longer pause the payment. Every other weight and every floor rule still applies.
+ESTABLISHED_RULE: Final = "ESTABLISHED_RECIPIENT"
+ESTABLISHED_PAIR_MIN_SETTLED: Final = 2
+# The relationship must predate any single scam session: investment and "relative"
+# schemes build their own short history within days.
+ESTABLISHED_PAIR_MIN_AGE_S: Final = 7 * 86_400
+# A collection account is an established client account: settled transfers with at
+# least three different people that began a month or more ago. A freshly opened or
+# never-used drop has no such history.
+COLLECTION_ACCOUNT_MIN_AGE_S: Final = 30 * 86_400
+COLLECTION_MIN_AGED_COUNTERPARTIES: Final = 3
+# A share of a collection is an everyday amount, never a spike.
+COLLECTION_SHARE_MAX_KZT: Final = 50_000
+# What popularity of the recipient, payroll bursts and ML on those features describe.
+_RECIPIENT_POPULARITY: Final = frozenset(
+    {"DROP_HUB_FAN_IN", "FAN_IN_VELOCITY", "RECIPIENT_MANY_SENDERS", "RECIPIENT_TRANSIT_RATIO"}
+)
+ESTABLISHED_EXPLAINS: Final[dict[str, frozenset[str]]] = {
+    "payee": _RECIPIENT_POPULARITY | {"SENDER_BURST", "ML_RISK_UPLIFT"},
+    "collection": _RECIPIENT_POPULARITY | {"ML_RISK_UPLIFT"},
+}
+# Live money movement out of a mule, device farms and complaints are never explained away.
+ESTABLISHED_BLOCKERS: Final = frozenset(
+    {
+        "RECIPIENT_INSTANT_CASHOUT",
+        "SENDER_PASS_THROUGH",
+        "RECIPIENT_SHARED_DEVICE",
+        "SENDER_DEVICE_SHARED",
+        "SHARED_IP_CLUSTER",
+        "RECIPIENT_FLAGGED",
+        "RECIPIENT_STOPLISTED",
+    }
+)
+
 
 def split_total_threshold(sender_avg_amount: float) -> float:
     return max(SPLIT_MIN_TOTAL_KZT, SPLIT_AVERAGE_MULTIPLE * sender_avg_amount)
@@ -177,6 +214,28 @@ def find_probe(pair: Sequence[SettledPayment], amount: float, now: float) -> Pro
     if not now - PROBE_WINDOW_S <= last <= now:
         return None
     return ProbePayment(largest, max(1, round((now - last) / 60)))
+
+
+@dataclass(frozen=True, slots=True)
+class PayeeHistory:
+    """Settled transfers from the sender to this payee: count and earliest settlement."""
+
+    count: int
+    first_at: float
+
+
+@dataclass(frozen=True, slots=True)
+class RecipientHistory:
+    """Recipient's settled activity: counterparties older than a month, earliest time."""
+
+    aged_counterparties: int
+    first_at: float | None
+
+
+@dataclass(frozen=True, slots=True)
+class Established:
+    kind: str  # "payee" or "collection"
+    evidence: dict[str, Any]
 
 
 def is_large_first_day_followup(
@@ -236,6 +295,31 @@ class TransferContext:
     # Settled payments of the last 24h to payees first paid within those 24h, read under
     # the sender lock by the API. None: the settled Redis projection and the graph.
     new_payee_payments: tuple[SettledPayment, ...] | None = None
+    # Client reports about the recipient in the stop-list window, approved or not.
+    # They never add weight here; any report rules out the established-recipient relief.
+    recipient_reports: int = 0
+    # Settled sender → recipient history from the ledger. None: the settled graph.
+    payee_history: PayeeHistory | None = None
+    # Recipient's own settled history from the ledger. None: the settled graph.
+    recipient_history: RecipientHistory | None = None
+
+
+def pressure_signals(ctx: TransferContext) -> list[str]:
+    """Call, remote access, pressure and complaint signals that rule out the relief."""
+    found = {
+        "active_call": ctx.active_call,
+        "payment_requested_after_call": ctx.payment_requested_after_call,
+        "bank_call_denied": ctx.bank_call_denied,
+        "remote_access": bool(ctx.remote_access_apps) or ctx.screen_share_active,
+        "duress": ctx.duress,
+        "recent_loan": ctx.recent_loan_kzt > 0,
+        "new_device": ctx.is_new_device,
+        "active_hold": ctx.active_hold_id is not None,
+        "recipient_complaint": bool(ctx.recipient_flagged)
+        or ctx.stoplist_clients > 0
+        or ctx.recipient_reports > 0,
+    }
+    return [name for name, present in found.items() if present]
 
 
 @dataclass(frozen=True, slots=True)
@@ -543,6 +627,30 @@ class AntifraudEngine:
             )
             reasons.sort(key=lambda r: (-r.score_delta, r.code))
             score = lifted
+        established = (
+            self._established(ctx, is_new_recipient, ratio, now_ts)
+            if score >= COOLING_OFF_THRESHOLD
+            else None
+        )
+        if established is not None and not any(r.code in ESTABLISHED_BLOCKERS for r in reasons):
+            explains = ESTABLISHED_EXPLAINS[established.kind]
+            remaining = min(
+                score, sum(max(0, r.score_delta) for r in reasons if r.code not in explains)
+            )
+            if remaining < score:
+                neutralised = sorted({r.code for r in reasons if r.code in explains})
+                reasons.append(
+                    _reason(
+                        ESTABLISHED_RULE,
+                        LAYER_GRAPH,
+                        remaining - score,
+                        kind=established.kind,
+                        neutralised=neutralised,
+                        **established.evidence,
+                    )
+                )
+                reasons.sort(key=lambda r: (-r.score_delta, r.code))
+                score = remaining
         pair = ctx.first_day_payee
         if pair is None:
             recent = snapshot.settled_payee
@@ -665,6 +773,51 @@ class AntifraudEngine:
             ml_model_version=prediction.model_version,
             ml_explanation_method=prediction.explanation_method,
             shadow_prediction=shadow,
+        )
+
+    def _established(
+        self, ctx: TransferContext, is_new_recipient: bool, ratio: float, now: float
+    ) -> Established | None:
+        """An established payee or a recurring collection account, with no pressure."""
+        if pressure_signals(ctx):
+            return None
+        history = ctx.payee_history
+        if history is None and not is_new_recipient:
+            known = self.graph.pair_history(ctx.sender_id, ctx.recipient_id)
+            history = PayeeHistory(*known) if known is not None else None
+        if (
+            not is_new_recipient
+            and history is not None
+            and history.count >= ESTABLISHED_PAIR_MIN_SETTLED
+            and now - history.first_at >= ESTABLISHED_PAIR_MIN_AGE_S
+        ):
+            return Established(
+                "payee",
+                {
+                    "settled_count": history.count,
+                    "days": int((now - history.first_at) // 86_400),
+                },
+            )
+        if ctx.amount > COLLECTION_SHARE_MAX_KZT or ratio > 1:
+            return None
+        account = ctx.recipient_history
+        if account is None:
+            account = RecipientHistory(
+                *self.graph.aged_counterparties(
+                    ctx.recipient_id, now - COLLECTION_ACCOUNT_MIN_AGE_S
+                )
+            )
+        if account.first_at is None or account.aged_counterparties < (
+            COLLECTION_MIN_AGED_COUNTERPARTIES
+        ):
+            return None
+        return Established(
+            "collection",
+            {
+                "counterparties": account.aged_counterparties,
+                "account_days": int((now - account.first_at) // 86_400),
+                "amount": explain.fmt_tenge(ctx.amount),
+            },
         )
 
     def _observe_call(self, features: Features) -> Prediction | None:
