@@ -23,7 +23,11 @@ const check = (name, value) => { assert.ok(value, name); report.checks.push(name
   };
   const normal = async status => {
     await page.locator('.preset').nth(0).click();
-    await page.locator(`.phone-receipt .badge.${status}`).waitFor();
+    await page.locator(`.phone-receipt .badge.${status}`).waitFor().catch(async error => {
+      // Say what the phone shows instead: the CI log is all that survives a failed run.
+      const shown = await page.locator('.phone-frame').innerText().catch(() => 'no phone frame');
+      throw new Error(`expected ${status}; phone shows: ${shown.slice(0, 600)}`, { cause: error });
+    });
     return page.locator('.phone-receipt').getAttribute('data-transaction-id');
   };
   try {
