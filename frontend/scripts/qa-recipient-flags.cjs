@@ -23,7 +23,11 @@ const check = (name, value) => { assert.ok(value, name); report.checks.push(name
   };
   const normal = async status => {
     await page.locator('.preset').nth(0).click();
-    await page.locator(`.phone-receipt .badge.${status}`).waitFor();
+    await page.locator(`.phone-receipt .badge.${status}`).waitFor().catch(async error => {
+      // Say what the phone shows instead: the CI log is all that survives a failed run.
+      const shown = await page.locator('.phone-frame').innerText().catch(() => 'no phone frame');
+      throw new Error(`expected ${status}; phone shows: ${shown.slice(0, 600)}`, { cause: error });
+    });
     return page.locator('.phone-receipt').getAttribute('data-transaction-id');
   };
   try {
@@ -60,7 +64,20 @@ const check = (name, value) => { assert.ok(value, name); report.checks.push(name
     await page.locator('.topbar').getByRole('button', { name: 'РУС', exact: true }).click();
     await page.locator('.recipient-unflag-open').click();
     await page.locator('#recipient-flag-note').fill('Synthetic QA: investigation cleared this demo account');
+    check('lift_requires_named_officer', await page.locator('.recipient-flag-confirm').isDisabled());
+    await page.locator('#recipient-flag-officer').fill('qa-officer-a');
     await page.locator('.recipient-flag-confirm').click();
+    // A live server applies four-eyes: the lift waits for a different officer. The browser demo lifts at once.
+    await page.locator('.recipient-flag-success, .recipient-flag-approval').first().waitFor();
+    if (await page.locator('.recipient-flag-approval').isVisible()) {
+      check('lift_waits_for_second_officer', await page.locator('.recipient-flag-state.flagged').isVisible());
+      await page.locator('#recipient-flag-approver').fill('qa-officer-a');
+      await page.locator('.recipient-flag-approve').click();
+      await page.locator('.recipient-flag-error').waitFor();
+      check('proposer_cannot_approve_own_lift', await page.locator('.recipient-flag-state.flagged').isVisible());
+      await page.locator('#recipient-flag-approver').fill('qa-officer-b');
+      await page.locator('.recipient-flag-approve').click();
+    } else check('static_demo_lifts_without_second_officer', process.env.QA_EXPECT_STATIC === '1');
     await page.locator('.recipient-flag-success').waitFor();
     await page.locator('.recipient-flag-state.clear').waitFor();
     const clearedId = await normal('approved');
