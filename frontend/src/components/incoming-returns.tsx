@@ -6,6 +6,7 @@ import { api, type Lang } from "@/lib/contracts";
 import { money, useLocale } from "@/lib/i18n";
 import type { IncomingPayment, ReturnAction } from "@/lib/payment-returns";
 import { Badge } from "./risk";
+import { kzDateTime } from "@/lib/kz-datetime";
 
 const words = {
   title: ["Түскен ақшаны қайтару", "Возврат поступления"],
@@ -169,9 +170,7 @@ export function IncomingReturns({
               <span>{payment.payer.iban_masked}</span>
               <b>{money(payment.amount, lang)}</b>
               <small>
-                {new Date(payment.received_at).toLocaleString(lang === "kk" ? "kk-KZ" : "ru-KZ", {
-                  timeZone: "Asia/Almaty",
-                })}
+                {kzDateTime(payment.received_at, { timeZone: "Asia/Almaty" })}
               </small>
             </div>
             <p>{t("because")}</p>
@@ -255,9 +254,7 @@ export function IncomingReturns({
                   <span>
                     <strong>{item.payer.display_name}</strong>
                     <small>
-                      {new Date(item.received_at).toLocaleDateString(lang === "kk" ? "kk-KZ" : "ru-KZ", {
-                        timeZone: "Asia/Almaty",
-                      })}
+                      {kzDateTime(item.received_at, { timeZone: "Asia/Almaty", time: "none" })}
                     </small>
                   </span>
                   <b>{money(item.amount, lang)}</b>

@@ -6,6 +6,7 @@ import { money, useLocale } from "@/lib/i18n";
 import type { TraceAnchors } from "@/lib/trace-anchors";
 import { useSocPoll } from "./use-soc-poll";
 import styles from "./trace-anchor-picker.module.css";
+import { kzDateTime } from "@/lib/kz-datetime";
 
 export function TraceAnchorPicker({ accountId, onSelect }: { accountId: string; onSelect: (id: string) => void }) {
   const { lang, t } = useLocale();
@@ -20,9 +21,7 @@ export function TraceAnchorPicker({ accountId, onSelect }: { accountId: string; 
     {anchors.loading && !anchors.data && <p role="status">{t("refreshing")}</p>}
     {anchors.data?.items.length === 0 && <p>{kk ? "Орындалған теңгелік түсімдер табылмады." : "Среди этих операций нет исполненных поступлений в тенге."}</p>}
     {anchors.data?.items.map(item => <button type="button" key={item.transaction_id} data-transaction-id={item.transaction_id} onClick={() => onSelect(item.transaction_id)}>
-      <time dateTime={item.settled_at}>{new Date(item.settled_at).toLocaleString(kk ? "kk-KZ" : "ru-KZ", {
-        timeZone: "Asia/Almaty", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit",
-      })}</time>
+      <time dateTime={item.settled_at}>{kzDateTime(item.settled_at, { timeZone: "Asia/Almaty", date: "day-month", time: "minutes" })}</time>
       <strong>{money(item.amount, lang)}</strong><ArrowRight size={15} aria-hidden="true" />
     </button>)}
   </details>;

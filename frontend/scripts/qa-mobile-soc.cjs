@@ -307,11 +307,14 @@ async function main() {
     await page.locator(`.case-panel[data-transaction-id="${flaggedId}"]`).waitFor();
     await page.locator('.recipient-unflag-open').click();
     await page.locator('#recipient-flag-note').fill('QA investigation cleared this synthetic account');
+    check('unflag_requires_named_officer', await page.locator('.recipient-flag-confirm').isDisabled());
+    await page.locator('#recipient-flag-officer').fill('qa-officer-a');
     const unflagResponse = page.waitForResponse(response => response.url().endsWith(flagPath) && response.request().method() === 'POST');
     await page.locator('.recipient-flag-confirm').click();
     const unflaggedResponse = await unflagResponse;
     const unflagBody = unflaggedResponse.request().postDataJSON();
     await enabled('.recipient-flag-open');
+    check('unflag_names_the_acting_officer_only_in_its_header', (await unflaggedResponse.request().headerValue('x-soc-officer')) === 'qa-officer-a' && !('officer' in unflagBody) && flaggedResponse.request().headers()['x-soc-officer'] === undefined);
     check('unflag_is_a_new_audited_versioned_action', unflaggedResponse.ok() && unflagBody.flagged === false && unflagBody.expected_version === 1 && unflagBody.request_id !== flagBody.request_id && recipientFlags.get(safeRecipientId)?.version === 2);
     await preset('normal'); await page.locator('.phone-receipt .badge.approved').waitFor();
     const clearedId = await page.locator('.phone-receipt').getAttribute('data-transaction-id');
@@ -340,6 +343,7 @@ async function main() {
     // Commit succeeds but its response disappears: only an exact idempotent retry is safe.
     await page.locator('.recipient-unflag-open').click();
     await page.locator('#recipient-flag-note').fill('QA retry after lost committed response');
+    await page.locator('#recipient-flag-officer').fill('qa-officer-a');
     const beforeLost = report.mutations.filter(item => item.path.endsWith(flagPath)).length;
     flagLoseResponseOnce = true;
     const lostRequest = page.waitForRequest(request => request.url().endsWith(flagPath) && request.method() === 'POST');

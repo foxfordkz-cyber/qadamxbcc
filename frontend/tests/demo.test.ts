@@ -101,6 +101,15 @@ test("real backend nullable call-check context does not hide a saved transfer or
   assert.throws(() => validateApiResponse(`transfers/${result.transaction_id}`, { ...result, context: { ...context, bank_call_check_id: "invalid" } }), ApiError);
   assert.equal(transferSchema.safeParse({ sender_id: ids.sender, recipient_phone: "+77010000003", amount: "1", context: { bank_call_check_id: null } }).success, false);
 });
+test("the backend's echoed device signals keep a live transfer readable", () => {
+  // The backend returns every context field, including the remote-access defaults;
+  // a strict client schema without them turned each live transfer into "result not confirmed".
+  const result = run("normal");
+  const context = { ...result.context, remote_access_apps: [], screen_share_active: false };
+  assert.doesNotThrow(() => validateApiResponse("transfers/evaluate", { ...result, context }, "POST"));
+  assert.doesNotThrow(() => validateApiResponse(`transfers/${result.transaction_id}`, { ...result, context: { ...context, remote_access_apps: ["anydesk"], screen_share_active: true } }));
+  assert.throws(() => validateApiResponse(`transfers/${result.transaction_id}`, { ...result, context: { ...context, remote_access_apps: ["unknown-app"] } }), ApiError);
+});
 test("hub graph has 12 incoming senders and a shared-device edge", () => {
   const graph = graphDemo(ids.hub);
   assert.equal(graph.edges.filter(e => e.target === ids.hub).length, 12);

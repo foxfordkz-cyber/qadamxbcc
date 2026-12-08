@@ -12,6 +12,7 @@ import { RecipientFlagControls } from "./recipient-flag-controls";
 import { ReturnReviewControls } from "./incoming-returns";
 import { DecisionEvidence } from "./decision-evidence";
 import { FundsTracePanel } from "./funds-trace-panel";
+import { kzDateTime } from "@/lib/kz-datetime";
 
 type Props = { traceRevision?: number; detail: Evaluation | null; loading: boolean; error: MessageKey | null; receivedAt: number | null; selectedId: string | null; onReview?: (id: string) => void; onSelectReceipt?: (id: string) => void; readOnly?: boolean; busy: boolean; onRetry: () => void };
 const nextSteps = { approved: "caseNextApproved", cooling_off: "caseNextHeld", blocked: "caseNextBlocked", cancelled: "caseNextCancelled" } as const;
@@ -27,7 +28,7 @@ export function CaseInspector({ traceRevision = 0, detail, loading, error, recei
   const [notice, setNotice] = useState<MessageKey | null>(null);
   useEffect(() => { setNotice(null); }, [selectedId]);
   const current = detail?.transaction_id === selectedId ? detail : null;
-  const date = (value: string | number) => new Date(value).toLocaleString(lang === "kk" ? "kk-KZ" : "ru-KZ", { timeZone: "Asia/Qyzylorda", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const date = (value: string | number) => kzDateTime(value, { timeZone: "Asia/Qyzylorda" });
   async function copyId() {
     if (!current) return;
     try { await navigator.clipboard.writeText(current.transaction_id); setNotice("caseIdCopied"); }

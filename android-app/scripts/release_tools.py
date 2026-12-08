@@ -11,6 +11,10 @@ ROOT = Path(__file__).resolve().parents[2]
 DOWNLOADS = ROOT / "frontend/public/downloads"
 API = "https://saq-bol-mobile.onrender.com"
 STAGING_API = "https://saq-bol-mobile-staging.onrender.com"
+# Servers a published team APK may be bound to. Since 6 Dec the site serves build 26 for the
+# staging API (DECISIONS.md, "Site release manifest at build 26"); the canonical API keeps its own
+# pinned build in downloads/wallet-<host>.json.
+PUBLISHED_APIS = (API, STAGING_API)
 CHANNELS = {
     "website": ("legacy-website-2.9.json", DOWNLOADS / "Saq-Bol-Android-2.7.json"),
     "team": ("current.json", ROOT / "deliverables/android/Saq-Bol-Android-2.7.json"),
@@ -31,10 +35,14 @@ def get_tool(directory, name):
     return directory / (name + ext)
 
 
-def inspect_apk(apk, signer, channel, *, staging_candidate=False):
-    # Publication callers keep the canonical origin. Only the explicit candidate
-    # verifier accepts the separately authorized staging, never an arbitrary host.
-    expected_api = STAGING_API if staging_candidate else API
+def inspect_apk(apk, signer, channel, *, staging_candidate=False, expected_api=None):
+    # Publication callers keep the canonical origin unless they name the origin of a verified
+    # release record. Only the explicit candidate verifier accepts staging without a record,
+    # never an arbitrary host.
+    if expected_api is None:
+        expected_api = STAGING_API if staging_candidate else API
+    elif expected_api not in PUBLISHED_APIS:
+        raise ValueError("Unexpected Android API origin")
     def run(path, *args):
         return subprocess.check_output([str(path), *args, str(apk.resolve())], encoding="utf-8")
 
