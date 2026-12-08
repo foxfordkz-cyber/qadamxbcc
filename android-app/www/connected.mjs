@@ -1253,6 +1253,11 @@ function disputePanel() {
     disputeQueue.items.map(r=>'<button class="graph-record" data-detail="'+E(r.id)+'"><strong>'+amount(r.amount)+'</strong><small>'+E(when(r.at))+' · '+E(r.id.slice(-8))+'</small></button>').join("")+
     (disputeQueue.has_more?'<small>'+T("Последние 25 обращений", "Соңғы 25 өтініш")+'</small>':"")+'</section>');
 }
+function deviceReceiptPanel() {
+  return (deviceReceipt?.id === selectedId && deviceReceipt?.verified
+    ? '<section class="paper"><strong>' + T("Клиент подтвердил перевод ключом устройства", "Клиент аударымды құрылғы кілтімен растады") + '</strong><p>' +
+      E(ledgerTime(deviceReceipt.verified_at)) + " · " + amount(deviceReceipt.amount) + '</p></section>' : "");
+}
 function casesView() {
   if(product)return title(T("Дела SOC","SOC істері"))+desk.queue(queueSnapshot)+button("reports",T("Обращения клиентов","Клиент өтініштері"),"secondary")+
     '<form id="case-filter" class="ledger-filter"><label>'+T("Статус дела","Істің күйі")+'<select name="state"><option value="">'+T("Все дела","Барлық істер")+'</option>'+Object.keys(caseStates).map(k=>'<option value="'+k+'" '+(caseFilter===k?'selected':'')+'>'+caseState(k)+'</option>').join("")+'</select></label><button class="secondary">'+T("Применить","Қолдану")+'</button></form>'+
@@ -1392,9 +1397,7 @@ const screens = {
   history: historyView,
   transfer: transferView,
   review: reviewView,
-  detail: () => detailView() + (deviceReceipt?.id === selectedId && deviceReceipt?.verified
-    ? '<section class="paper"><strong>' + T("Клиент подтвердил перевод ключом устройства", "Клиент аударымды құрылғы кілтімен растады") + '</strong><p>' +
-      E(ledgerTime(deviceReceipt.verified_at)) + " · " + amount(deviceReceipt.amount) + '</p></section>' : "") +
+  detail: () => detailView() + deviceReceiptPanel() +
     participantStatements(participantView,T,E,button,juryWallet,interviewHref)+(evaluation && gateway?.role === "admin" ? officerCallEvidence(evaluation)+disputeView(dispute,"admin",certificate,certificateCheck,T,E,amount,button) : ""),
   questionnaire: questionnaireView,
   receipt: () => receiptView(data, {T, E, amount, lang, button, origin: gateway?.origin || location.origin}),
@@ -1484,7 +1487,7 @@ let socCasesAt="";
   const own={
     brandReports:()=>brandReports(data,T,E),
     home:()=>soc.home({summary,feed:data,filter,query,offset,projector})+button("brand-reports",T("Сообщения о подделках","Жалған ресурстар туралы хабарламалар"),"secondary"),
-    detail:()=>evaluation?soc.detail(evaluation,{timer:timerText(),callEvidence:officerCallEvidence(evaluation)})+participantStatements(participantView,T,E,button,juryWallet,interviewHref):"",
+    detail:()=>evaluation?soc.detail(evaluation,{timer:timerText(),callEvidence:officerCallEvidence(evaluation)})+deviceReceiptPanel()+participantStatements(participantView,T,E,button,juryWallet,interviewHref)+(gateway.role==="admin"?disputeView(dispute,"admin",certificate,certificateCheck,T,E,amount,button):""):"",
     cases:()=>soc.cases({data,queue:queueSnapshot,filter:caseFilter,offset:caseOffset,caseState,states:caseStates,updated:socCasesAt})+firstActionPanel()+disputePanel(),
     graph:()=>data?soc.graph(data):"",
     socAnalytics:()=>soc.analytics(data),
@@ -1500,7 +1503,7 @@ let socCasesAt="";
       const linked=caseTransaction && caseTransaction.transaction_id===caseEvidence?.transaction_id;
       return soc.caseView({data,events:caseEvents.map(e=>({...e,outcome:desk.outcomeLabel(e.reason)})),
         tx:linked?caseTransaction:null,evidence:linked?caseEvidence:null,network:linked?caseNetwork:null,
-        actions,closeForm:desk.closeCase(data),callback:desk.officerCallback(data,callbackView),selfReport:selfReport?.case_id===data.id?selfReport:null})+participantStatements(participantView,T,E,button,juryWallet,interviewHref);
+        actions,closeForm:desk.closeCase(data),callback:desk.officerCallback(data,callbackView),selfReport:selfReport?.case_id===data.id?selfReport:null})+(juryWallet&&data.id?partnerSignalView():"")+participantStatements(participantView,T,E,button,juryWallet,interviewHref);
     },
   };
   for(const key of Object.keys(screens)){
