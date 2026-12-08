@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from app.integrations import bot_scan, link_check
 from app.integrations.models import BotScanCheck
-from app.integrations.scam_check import ScamCheckRequest
+from app.integrations.scam_check import Language, ScamCheckRequest
 from tests.integrations.conftest import IntegrationWorld
 from tests.integrations.test_bot_assistant import Chat
 from tests.integrations.test_bot_assistant import chat as chat
@@ -58,7 +58,7 @@ async def rows(iw: IntegrationWorld) -> list[BotScanCheck]:
     ],
 )
 @pytest.mark.parametrize("lang", ["ru", "kk"])
-def test_each_verdict_category(text: str, verdict: str, lang: str) -> None:
+def test_each_verdict_category(text: str, verdict: str, lang: Language) -> None:
     got, reply = bot_scan.check(ScamCheckRequest(text=text, language=lang))
     assert got == verdict
     assert bot_scan.HEADINGS[lang][got] in reply
