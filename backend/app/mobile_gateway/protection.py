@@ -2,11 +2,12 @@
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from decimal import Decimal
 from typing import Any, Literal
 from uuid import UUID, uuid5
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import case, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -43,6 +44,9 @@ class Change(BaseModel):
 
 class ApprovalChange(Change):
     contact_id: UUID | None = None
+    # Family protection limit for transfers to a new recipient. Lowering applies at once;
+    # raising it while protection is on is refused (turn it off, which takes 24 hours).
+    limit_kzt: Decimal | None = Field(None, ge=10_000, le=100_000_000, decimal_places=2)
 
 
 def client(principal: Identity) -> UUID:
@@ -159,12 +163,22 @@ async def snapshot(db: AsyncSession, tx: Transaction) -> dict[str, Any]:
             FraudCase.id == uuid5(tx.id, "saqbol:hold-review"), FraudCase.expires_at > now
         )
     )
+    approval = await db.get(FamilyApproval, tx.id) if state != "none" else None
+    alias = (
+        await db.scalar(
+            select(TrustedContact.alias).where(TrustedContact.id == approval.contact_id)
+        )
+        if approval is not None
+        else None
+    )
     second = (
         None
         if state == "none"
         else {
             "state": state,
             "expires_at": expires_at,
+            "contact_alias": alias,
+            "approved": state == "confirmed",
             # Unavailable channel plus an opened case: the bank officer has the case.
             **({"handed_to_officer": review_id is not None} if state == "unavailable" else {}),
         }
@@ -208,7 +222,11 @@ def install_protection(app: FastAPI, settings: IntegrationSettings) -> None:
         )
         active = family_approval.active(policy, utcnow())
         return {
-            "threshold_kzt": str(family_approval.MIN_AMOUNT),
+            "threshold_kzt": format(
+                family_approval.limit(policy if active else None).normalize(), "f"
+            ),
+            "default_limit_kzt": str(family_approval.DEFAULT_LIMIT),
+            "wait_hours": int(family_approval.WAIT.total_seconds() // 3600),
             "owner_channel_ready": (
                 settings.telegram_mode != "test" or owner in settings.family_owner_chats
             ),
@@ -246,11 +264,26 @@ def install_protection(app: FastAPI, settings: IntegrationSettings) -> None:
                 contact = await session.get(TrustedContact, body.contact_id, with_for_update=True)
                 if not contact or not eligible(contact, owner):
                     raise HTTPException(409, "eligible_contact_required")
+                wanted = body.limit_kzt
+                if (
+                    wanted is not None
+                    and policy
+                    and family_approval.active(policy, now)
+                    and policy.disable_at is None
+                    and wanted > family_approval.limit(policy)
+                ):
+                    raise HTTPException(409, "limit_raise_needs_turn_off")
                 if policy is None:
-                    session.add(FamilyApprovalPolicy(owner_id=owner, contact_id=contact.id))
+                    session.add(
+                        FamilyApprovalPolicy(
+                            owner_id=owner, contact_id=contact.id, limit_kzt=wanted
+                        )
+                    )
                 else:
                     policy.contact_id = contact.id
                     policy.disable_at = None
+                    if wanted is not None:
+                        policy.limit_kzt = wanted
             elif policy and policy.disable_at is None:
                 policy.disable_at = now + GRACE
             await session.commit()

@@ -759,9 +759,9 @@ class TransferService:
             return False
         if not ctx.settled_payee_is_new and req.amount < AMOUNT_SPIKE_RATIO * sender.avg_tx_amount:
             return False
-        if ctx.settled_payee_is_new and req.amount >= family_approval.MIN_AMOUNT:
+        if ctx.settled_payee_is_new:
             policy = await self.session.get(FamilyApprovalPolicy, sender.id)
-            if policy and family_approval.active(policy, datetime.now(UTC)):
+            if family_approval.applies(policy, req.amount, datetime.now(UTC)):
                 return False
         neutral = await self.engine.evaluate(ctx, record_attempt=False)
         if neutral.decision != TransactionStatus.APPROVED:
@@ -799,13 +799,9 @@ class TransferService:
 
         received_at = datetime.now(UTC)
         protected = None
-        if (
-            ctx.settled_payee_is_new
-            and req.amount >= family_approval.MIN_AMOUNT
-            and evaluation.decision != TransactionStatus.BLOCKED
-        ):
+        if ctx.settled_payee_is_new and evaluation.decision != TransactionStatus.BLOCKED:
             policy = await self.session.get(FamilyApprovalPolicy, sender.id)
-            if policy and family_approval.active(policy, received_at):
+            if policy and family_approval.applies(policy, req.amount, received_at):
                 protected = policy
                 evaluation = family_approval.hold_for_approval(evaluation)
         inherited_until = (
@@ -818,6 +814,8 @@ class TransferService:
             if evaluation.decision is TransactionStatus.COOLING_OFF
             else None
         )
+        if protected is not None and cooling_until is not None:
+            cooling_until = max(cooling_until, received_at + family_approval.WAIT)
         tx = Transaction(
             id=tx_id,
             request_id=req.request_id,
@@ -1120,9 +1118,9 @@ class TransferService:
                         required=family_approval.REQUIRED in codes,
                         releasing=True,
                     )
-                    if deadline and datetime.now(UTC) >= deadline:
-                        raise ConflictError("family_approval_expired")
-                    if approval not in {"none", "confirmed"}:
+                    # Confirmed by the trusted person, or the full 24-hour wait has passed.
+                    waited = approval == "expired" and deadline is not None
+                    if approval not in {"none", "confirmed"} and not waited:
                         raise ConflictError("family_approval_required")
                     await self._check_disputed_funds(
                         await self._get_account(tx.sender_id), tx.amount

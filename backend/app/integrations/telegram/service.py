@@ -345,6 +345,9 @@ class TrustedContactService:
                 raise IntegrationError(409, "approval_unavailable")
             if approval.approved_at is None:
                 approval.approved_at = now
+                # The trusted person confirmed: the 24-hour wait ends now.
+                if tx.cooling_until is not None and tx.cooling_until > now:
+                    tx.cooling_until = now
                 record(
                     self.session,
                     row.owner_id,

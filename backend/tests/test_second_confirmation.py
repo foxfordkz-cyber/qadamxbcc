@@ -113,7 +113,8 @@ async def test_second_confirmation_bound_to_exact_held_transfer(
         assert result.status_code == status, result.text
     settings = (await client.get(SETTINGS, headers=auth)).json()
     assert settings["contacts"] == [{"id": mine_id, "alias": "Близкий"}]
-    assert settings["threshold_kzt"] == "250000"
+    assert settings["threshold_kzt"] == "200000"
+    assert settings["wait_hours"] == 24
     key = uuid.uuid4()
     tx = await evaluate(client, auth, "250000", key)
     assert tx["status"] == "cooling_off"
@@ -211,8 +212,9 @@ async def test_second_confirmation_bound_to_exact_held_transfer(
     assert state == ("unavailable" if outcome in ("changed", "revoked") else outcome)
     assert (await client.get(f"{API}/{tid}", headers=auth)).json()["status"] == "cooling_off"
     response = await client.post(resolve, headers=auth, json={"answers": ANSWERS})
-    if outcome in ("confirmed", "suspicious"):
-        assert response.json()["status"] == ("approved" if outcome == "confirmed" else "blocked")
+    if outcome in ("confirmed", "suspicious", "expired"):
+        # Confirmed, or the full 24-hour wait passed: the transfer may go. A suspicion blocks.
+        assert response.json()["status"] == ("blocked" if outcome == "suspicious" else "approved")
     else:
         assert response.status_code == 409
         cancelled = await client.post(f"{API}/{tid}/cancel", headers=auth, json={})
@@ -265,3 +267,47 @@ async def test_family_policy_preserves_small_known_and_pending_after_disable(
         assert (await client.get(CHECK.format(tx["transaction_id"]), headers=auth)).json()[
             "second_confirmation"
         ] is None
+
+
+async def test_family_protection_waits_24_hours_and_uses_the_client_limit(
+    mobile_world: tuple[AsyncClient, Any],
+    session_factory: async_sessionmaker[AsyncSession],
+) -> None:
+    client, _ = mobile_world
+    auth = await login(client)
+    async with session_factory() as db:
+        member = contact(OWNER, "510009")
+        db.add(member)
+        await db.commit()
+        cid = str(member.id)
+    on = await client.post(
+        SETTINGS, headers=auth, json={"action": "enable", "contact_id": cid, "limit_kzt": "150000"}
+    )
+    assert on.status_code == 200, on.text
+    assert on.json()["threshold_kzt"] == "150000"
+    raised = await client.post(
+        SETTINGS, headers=auth, json={"action": "enable", "contact_id": cid, "limit_kzt": "300000"}
+    )
+    assert raised.status_code == 409
+    assert raised.json()["detail"] == "limit_raise_needs_turn_off"
+    lowered = await client.post(
+        SETTINGS, headers=auth, json={"action": "enable", "contact_id": cid, "limit_kzt": "120000"}
+    )
+    assert lowered.json()["threshold_kzt"] == "120000"
+    held = await evaluate(client, auth, "130000", uuid.uuid4())
+    assert any(r["code"] == "FAMILY_APPROVAL_REQUIRED" for r in held["reasons"])
+    tid = uuid.UUID(held["transaction_id"])
+    async with session_factory() as db:
+        row = await db.get(Transaction, tid)
+        assert row
+        assert row.cooling_until
+        wait = row.cooling_until.replace(tzinfo=None) - utcnow().replace(tzinfo=None)
+        assert timedelta(hours=23, minutes=59) < wait <= timedelta(hours=24)
+    second = (await client.get(CHECK.format(tid), headers=auth)).json()["second_confirmation"]
+    assert second["state"] == "pending"
+    assert second["contact_alias"] == "Близкий"
+    # The client can cancel at any time.
+    cancelled = await client.post(f"{API}/{tid}/cancel", headers=auth, json={})
+    assert cancelled.json()["status"] == "cancelled"
+    below = await evaluate(client, auth, "100000", uuid.uuid4())
+    assert all(r["code"] != "FAMILY_APPROVAL_REQUIRED" for r in below["reasons"])

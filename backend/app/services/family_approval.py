@@ -22,13 +22,23 @@ from app.services import explain
 if TYPE_CHECKING:
     from app.services.antifraud import Evaluation
 
-MIN_AMOUNT = Decimal("250000")
-APPROVAL_WINDOW = timedelta(minutes=30)
+DEFAULT_LIMIT = Decimal("200000")
+MIN_AMOUNT = DEFAULT_LIMIT  # Kept for callers that only need the default.
+# Without the trusted person's confirmation the transfer waits this long, then may go.
+WAIT = timedelta(hours=24)
 REQUIRED = "FAMILY_APPROVAL_REQUIRED"
 
 
 def active(policy: FamilyApprovalPolicy | None, now: datetime) -> bool:
     return policy is not None and (policy.disable_at is None or policy.disable_at > now)
+
+
+def limit(policy: FamilyApprovalPolicy | None) -> Decimal:
+    return policy.limit_kzt if policy is not None and policy.limit_kzt else DEFAULT_LIMIT
+
+
+def applies(policy: FamilyApprovalPolicy | None, amount: Decimal, now: datetime) -> bool:
+    return policy is not None and active(policy, now) and amount >= limit(policy)
 
 
 def hold_for_approval(ev: Evaluation) -> Evaluation:
@@ -39,8 +49,10 @@ def hold_for_approval(ev: Evaluation) -> Evaluation:
         REQUIRED,
         "policy",
         score - ev.score,
-        "Жаңа алушыға ірі аударым жасау үшін сіз таңдаған жақыныңыздың растауы қажет.",
-        "Для крупного перевода новому получателю требуется подтверждение выбранного вами близкого.",
+        "Отбасылық қорғаныс: жаңа алушыға ірі аударымды жақыныңыз растайды "
+        "немесе ол 24 сағат күтеді.",
+        "Семейная защита: крупный перевод новому получателю подтверждает ваш близкий, "
+        "или он ждёт 24 часа.",
     )
     kk, ru = (
         (ev.headline_kk, ev.headline_ru)
@@ -99,7 +111,8 @@ async def queue_approval(
     The transfer stays held either way: without a confirmed approval it is never released.
     """
     assert tx.cooling_until is not None
-    expires = tx.cooling_until + APPROVAL_WINDOW
+    # The trusted person can confirm until the 24-hour wait ends.
+    expires = tx.cooling_until
     session.add(
         FamilyApproval(
             transaction_id=tx.id,

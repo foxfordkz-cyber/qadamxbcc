@@ -243,6 +243,8 @@ async def test_monitor_creates_the_single_case_if_the_inline_hand_off_failed(
         "state": "unavailable",
         "expires_at": state["second_confirmation"]["expires_at"],
         "handed_to_officer": False,
+        "contact_alias": "Близкий",
+        "approved": False,
     }
     for _ in range(3):
         await escalate_unavailable(session_factory)

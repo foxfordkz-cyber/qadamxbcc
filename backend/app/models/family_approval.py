@@ -14,6 +14,8 @@ class FamilyApprovalPolicy(Base):
     owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id"), primary_key=True)
     contact_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("trusted_contacts.id"))
     disable_at: Mapped[datetime | None]
+    # Transfers to a new recipient from this amount need the trusted person or 24 hours.
+    limit_kzt: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))
 
 
 class FamilyApproval(Base):
