@@ -7,10 +7,11 @@ the same single case. Financial decisions stay in TransferService.
 
 import hashlib
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Literal
 
 from fastapi import HTTPException
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,7 +24,7 @@ from app.models import Transaction, TransactionStatus
 
 SYSTEM = uuid.uuid5(uuid.NAMESPACE_URL, "saqbol:guardian-deadline")
 
-Trigger = Literal["appeal", "deadline", "suspicion", "approval_unavailable", "duress"]
+Trigger = Literal["appeal", "deadline", "suspicion", "approval_unavailable", "duress", "postponed"]
 
 DESCRIPTIONS: dict[str, str] = {
     "deadline": "Истёк срок ожидания доверенного контакта. Ответ не зарегистрирован.",
@@ -33,6 +34,7 @@ DESCRIPTIONS: dict[str, str] = {
         "ТРЕВОГА: клиент подтвердил перевод тревожным PIN. Клиенту показан обычный успех. "
         "Деньги удержаны, возврат автоматически через 60 минут. Связывайтесь осторожно."
     ),
+    "postponed": "Отложенный перевод: повторная проверка всё ещё видит риск. Перевод удержан.",
     "approval_unavailable": (
         "Второе подтверждение недоступно: канал доверенного контакта не настроен. "
         "Перевод удержан, дело передано сотруднику."
@@ -44,14 +46,43 @@ AUDIT_EVENTS: dict[str, str] = {
     "appeal": "CLIENT_REVIEW_REQUESTED",
     "approval_unavailable": "GUARDIAN_APPROVAL_UNAVAILABLE_ESCALATED",
     "duress": "DURESS_INCIDENT_OPENED",
+    "postponed": "POSTPONED_TRANSFER_ESCALATED",
 }
+LEGITIMATE = "legitimate_transfer"
+ALMATY = timezone(timedelta(hours=5))
 
 
 def case_key(transaction_id: uuid.UUID) -> uuid.UUID:
     return uuid.uuid5(transaction_id, "saqbol:hold-review")
 
 
-async def open_hold_case(db: AsyncSession, tx: Transaction, *, trigger: Trigger) -> uuid.UUID:
+def postponed_note(until: datetime) -> str:
+    return f"Клиент отложил до {until.astimezone(ALMATY):%H:%M}."
+
+
+async def note_postponed(db: AsyncSession, tx: Transaction, until: datetime) -> None:
+    """Show the new time on a case that is already open. The caller commits."""
+    report = await db.get(GuardianReport, case_key(tx.id))
+    if report and report.description and postponed_note(until) not in report.description:
+        report.description = f"{report.description} {postponed_note(until)}"
+
+
+async def cleared_by_officer(db: AsyncSession, tx: Transaction) -> bool:
+    """True only when the officer's latest decision on this hold calls it legitimate."""
+    case = await db.get(FraudCase, case_key(tx.id))
+    if case is None or case.state not in ("RESOLVED", "CLOSED"):
+        return False
+    result = await db.scalar(
+        select(CaseEvent.result).where(
+            CaseEvent.case_id == case.id, CaseEvent.version == case.version
+        )
+    )
+    return result is not None and result.get("reason") == LEGITIMATE
+
+
+async def open_hold_case(
+    db: AsyncSession, tx: Transaction, *, trigger: Trigger, note: str = ""
+) -> uuid.UUID:
     key = case_key(tx.id)
     now = utcnow()
     prior = await db.get(FraudCase, key)
@@ -73,7 +104,7 @@ async def open_hold_case(db: AsyncSession, tx: Transaction, *, trigger: Trigger)
         content_hash=digest,
         category="duress" if trigger == "duress" else "other",
         state="SUBMITTED",
-        description=DESCRIPTIONS[trigger],
+        description=f"{DESCRIPTIONS[trigger]} {note}".strip(),
         expires_at=now + timedelta(days=7),
     )
     case = FraudCase(

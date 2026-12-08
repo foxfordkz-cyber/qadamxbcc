@@ -119,6 +119,17 @@ async def cancel_transfer(
         raise _http(exc) from exc
 
 
+@router.post("/{transaction_id}/postpone", response_model=TransferEvaluateResponse)
+async def postpone_transfer(
+    transaction_id: uuid.UUID, session: SessionDep, engine: EngineDep
+) -> TransferEvaluateResponse:
+    """Postpone a held transfer by one hour; repeating it changes nothing."""
+    try:
+        return await TransferService(session, engine).postpone(transaction_id)
+    except DomainError as exc:
+        raise _http(exc) from exc
+
+
 @router.post("/{transaction_id}/post-call", response_model=TransferEvaluateResponse)
 async def record_post_call(
     transaction_id: uuid.UUID, body: PostCallRequest, session: SessionDep, engine: EngineDep

@@ -21,7 +21,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.db.locks import serialize_sender, serialized_identity
-from app.integrations.cases.hold_case import open_hold_case
+from app.integrations.audit import record as audit_record
+from app.integrations.cases.hold_case import (
+    cleared_by_officer,
+    note_postponed,
+    open_hold_case,
+    postponed_note,
+)
 from app.integrations.config import IntegrationSettings
 from app.integrations.models import ContactNotification
 from app.integrations.telegram.schemas import NotificationState
@@ -36,7 +42,7 @@ from app.models import (
     Transaction,
     TransactionStatus,
 )
-from app.models.family_approval import FamilyApprovalPolicy
+from app.models.family_approval import FamilyApproval, FamilyApprovalPolicy
 from app.schemas.transfers import (
     AbandonRequestResponse,
     BankCallEvidence,
@@ -109,6 +115,40 @@ def _post_call_event(tx: Transaction, code: str, now: datetime) -> None:
             reason_kk=kk,
             reason_ru=ru,
             evidence={"source": "customer_report"},
+            created_at=now,
+        )
+    )
+    tx.updated_at = now
+
+
+POSTPONE_FOR = timedelta(minutes=60)
+POSTPONED = "CUSTOMER_POSTPONED"
+POSTPONE_ESCALATED = "POSTPONE_ESCALATED"
+POSTPONE_CLEARED = "POSTPONE_CLEARED"
+
+
+def _postponed_until(tx: Transaction) -> datetime | None:
+    return next(
+        (
+            datetime.fromisoformat(e.evidence["until"])
+            for e in tx.risk_events
+            if e.rule_code == POSTPONED
+        ),
+        None,
+    )
+
+
+def _postpone_event(
+    tx: Transaction, code: str, kk: str, ru: str, now: datetime, **evidence: Any
+) -> None:
+    tx.risk_events.append(
+        RiskEvent(
+            layer=QUESTIONNAIRE_LAYER,
+            rule_code=code,
+            score_delta=0,
+            reason_kk=kk,
+            reason_ru=ru,
+            evidence=evidence,
             created_at=now,
         )
     )
@@ -1107,6 +1147,13 @@ class TransferService:
                                     created_at=now,
                                 )
                             )
+                elif (
+                    recheck.decision is not TransactionStatus.APPROVED
+                    and _postponed_until(tx) is not None
+                    and not await cleared_by_officer(self.session, tx)
+                ):
+                    await self._escalate_postponed(tx, now)
+                    raise ConflictError("soc_review_required")
                 else:
                     approval, deadline = await family_approval.approval_state(
                         self.session,
@@ -1240,6 +1287,84 @@ class TransferService:
             )
         )
         return evaluation
+
+    async def postpone(self, tx_id: uuid.UUID) -> TransferEvaluateResponse:
+        """Move the re-check one hour ahead, once. Nothing is ever sent from here."""
+        async with self._serialized(tx_id):
+            tx = await self._load(tx_id, locked=True)
+            if tx.status is not TransactionStatus.COOLING_OFF:
+                raise ConflictError(f"transaction is {shown_status(tx)}, not cooling_off")
+            if _postponed_until(tx) is not None:
+                return transfer_detail(tx, tx.recipient)
+            now = datetime.now(UTC)
+            until = max(now + POSTPONE_FOR, tx.cooling_until or now)
+            tx.cooling_until = until
+            approval = await self.session.get(FamilyApproval, tx.id)
+            if approval is not None and approval.approved_at is None:
+                approval.expires_at = until + family_approval.APPROVAL_WINDOW
+            _postpone_event(
+                tx,
+                POSTPONED,
+                "Клиент аударымды бір сағатқа кейінге қалдырды. Ақша жіберілген жоқ.",
+                "Клиент отложил перевод на час. Деньги не отправлены.",
+                now,
+                until=until.isoformat(),
+            )
+            audit_record(self.session, tx.sender_id, tx.id, tx.id, "TRANSFER_POSTPONED")
+            await note_postponed(self.session, tx, until)
+            await self.session.commit()
+            return transfer_detail(tx, tx.recipient)
+
+    async def _escalate_postponed(self, tx: Transaction, now: datetime) -> None:
+        until = _postponed_until(tx)
+        assert until is not None
+        if not any(e.rule_code == POSTPONE_ESCALATED for e in tx.risk_events):
+            _postpone_event(
+                tx,
+                POSTPONE_ESCALATED,
+                "Тәуекел әлі жоғары. Аударымды банк қызметкері тексереді.",
+                "Риск всё ещё высокий. Перевод проверит сотрудник банка.",
+                now,
+            )
+        await self.session.commit()
+        await open_hold_case(self.session, tx, trigger="postponed", note=postponed_note(until))
+
+    async def recheck_postponed(self, tx_id: uuid.UUID) -> None:
+        """After the hour: a still-risky transfer goes to the SOC queue, a calm one waits
+        for the client's own confirmation. Neither is sent by the server."""
+        await self.engine.ensure_consistent()
+        async with self._serialized(tx_id):
+            sender_id = await self.session.scalar(
+                select(Transaction.sender_id).where(Transaction.id == tx_id)
+            )
+            if sender_id is None:
+                return
+            await serialize_sender(self.session, sender_id)
+            tx = await self._load(tx_id, locked=True)
+            now = datetime.now(UTC)
+            done = {POSTPONE_ESCALATED, POSTPONE_CLEARED}
+            if (
+                tx.status is not TransactionStatus.COOLING_OFF
+                or _postponed_until(tx) is None
+                or tx.cooling_until is None
+                or now < tx.cooling_until
+                or any(e.rule_code in done for e in tx.risk_events)
+            ):
+                return
+            await self.session.refresh(tx.recipient, with_for_update={"read": True})
+            register_account(self.engine.graph, tx.recipient)
+            recheck = await self._revalidate_release(tx, now)
+            if recheck.decision is not TransactionStatus.APPROVED:
+                await self._escalate_postponed(tx, now)
+                return
+            _postpone_event(
+                tx,
+                POSTPONE_CLEARED,
+                "Қайта тексеру аяқталды. Аударымды өзіңіз растай аласыз.",
+                "Повторная проверка пройдена. Подтвердите перевод сами.",
+                now,
+            )
+            await self.session.commit()
 
     async def record_post_call(
         self, tx_id: uuid.UUID, body: PostCallRequest
