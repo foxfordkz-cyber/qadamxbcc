@@ -24,3 +24,6 @@ deliverables/demo/raw/
 frontend/pages-out/
 
 /backend/.qadam-web/
+
+# Database dumps from the Render to Railway move hold demo client data
+*.dump

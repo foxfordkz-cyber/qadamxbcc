@@ -50,6 +50,37 @@
 3. Добавить плагины **PostgreSQL** и **Redis**; Railway сам передаст `DATABASE_URL` и `REDIS_URL`.
 4. **Settings → Networking → Generate Domain.** Адрес контейнер возьмёт из `RAILWAY_PUBLIC_DOMAIN`.
 
+### Перенос постоянного backend с Render на Railway (финал)
+
+Render остаётся запасным до финала: ничего на нём не удаляется и не выключается, кроме Telegram-воркера
+(шаг 5). Сервисы описываются в панели Railway: Config as Code для новых сервисов устарел, поэтому
+файлов `railway.json` в репозитории нет.
+
+| Сервис | Dockerfile (`RAILWAY_DOCKERFILE_PATH`) | Start command | Pre-deploy | Healthcheck |
+|---|---|---|---|---|
+| `wallet` (домен) | `backend/Dockerfile.railway-persistent` | `sh scripts/start-persistent.sh api` | `sh scripts/start-persistent.sh migrate` | `/ready` |
+| `worker` (без домена, ровно 1 реплика) | то же | `sh scripts/start-persistent.sh worker` | — | — |
+| `postgres` | PostgreSQL 16 из шаблона Railway | | | |
+| `redis` | Redis 7 из шаблона Railway | | | |
+
+1. Переменные обоих сервисов — имена из [`deploy/persistent.env.example`](../deploy/persistent.env.example).
+   `DATABASE_URL=${{postgres.DATABASE_URL}}`, `BCC_REDIS_URL=${{redis.REDIS_URL}}` (reference variables).
+   Хэши паролей, ключ подписи и токен бота вводит человек в Railway Variables: не в git и не в чат.
+2. Первый деплой `wallet`: pre-deploy применяет `alembic upgrade head` и демо-данные.
+3. Перенос данных Render → Railway (адреса только в переменных окружения):
+   ```bash
+   pg_dump --format=custom --no-owner --no-acl "$SOURCE_DATABASE_URL" -f render.dump
+   pg_restore --clean --if-exists --no-owner --no-acl -d "$TARGET_DATABASE_URL" render.dump
+   cd backend && uv run python -m scripts.compare_row_counts   # 0 differences или exit 1
+   ```
+   `render.dump` содержит данные клиентов демо: не коммитить, удалить после сверки.
+4. Проверка: `/health` и `/ready` на домене Railway, перевод клиент → пауза → SOC.
+5. Telegram: один токен слушает только один воркер (advisory lock в PostgreSQL). Сначала
+   остановить воркер на Render, затем включить `worker` на Railway.
+6. Переключение сайта: `frontend/src/lib/connected-wallet.json` (wallet/soc) и, если API тоже
+   переехал, `BCC_API_URL` в `frontend/wrangler.jsonc`; затем деплой Cloudflare.
+   В APK адрес API зашит при сборке: новый APK собирается с `QADAM_API_ORIGIN=<домен Railway>`.
+
 ## Любой сервер с Docker
 
 ```bash
