@@ -63,7 +63,7 @@ Render остаётся запасным до финала: ничего на н
 
 | Сервис | Dockerfile (`RAILWAY_DOCKERFILE_PATH`) | Start command | Pre-deploy | Healthcheck |
 |---|---|---|---|---|
-| `saq-bol-wallet` (домен) | `backend/Dockerfile.railway-persistent` | из Dockerfile (`start-persistent.sh api`) | `sh -c "python -m scripts.ensure_database && sh scripts/start-persistent.sh migrate"` | `/ready` |
+| `saq-bol-wallet` (домен) | `backend/Dockerfile.railway-persistent` | из Dockerfile (`start-persistent.sh api`) | `sh scripts/railway-predeploy.sh` | `/ready` |
 | `worker` (на платном тарифе, ровно 1 реплика) | то же | `sh scripts/start-persistent.sh worker` | — | — |
 
 1. Переменные `saq-bol-wallet` — имена из [`deploy/persistent.env.example`](../deploy/persistent.env.example):
