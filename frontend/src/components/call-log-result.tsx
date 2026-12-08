@@ -2,6 +2,7 @@ import { LoaderCircle, PhoneCall, ShieldCheck } from "lucide-react";
 import type { CallCheck } from "@/lib/contracts";
 import { useLocale } from "@/lib/i18n";
 import { mobileText } from "@/lib/mobile-copy";
+import { kzDateTime } from "@/lib/kz-datetime";
 
 export function CallCheckButton({ busy, disabled, checked, onCheck }: { busy?: boolean; disabled?: boolean; checked?: boolean; onCheck: () => void }) {
   const { lang } = useLocale();
@@ -14,10 +15,7 @@ export function CallCheckButton({ busy, disabled, checked, onCheck }: { busy?: b
 export function CallLogResult({ check, showHotline = true }: { check: CallCheck | null; showHotline?: boolean }) {
   const { lang } = useLocale();
   const m = (key: Parameters<typeof mobileText>[1]) => mobileText(lang, key);
-  const clock = new Intl.DateTimeFormat(lang === "kk" ? "kk-KZ" : "ru-KZ", {
-    hour: "2-digit", minute: "2-digit", timeZone: "Asia/Almaty",
-  });
-  const time = (value: string) => <time dateTime={value}>{clock.format(new Date(value))}</time>;
+  const time = (value: string) => <time dateTime={value}>{kzDateTime(value, { timeZone: "Asia/Almaty", date: "none", time: "minutes" })}</time>;
   return <div className="call-log-summary">
     <div role="status">
       <strong>{check ? m(check.verified ? "callVerified" : "callDenied") : m("callCheckFailed")}</strong>

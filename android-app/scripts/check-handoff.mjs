@@ -111,7 +111,7 @@ try {
   await screen(soc.page,"soc-feed","[data-detail]");
   await soc.page.locator("details summary").first().click();
   await soc.page.locator("details [data-graph]").first().click();
-  await soc.page.locator("#node-focus").selectOption({index: 1});
+  await soc.page.locator("[data-node-index]").nth(1).click();
   await screen(soc.page,"soc-network","#graph-records [data-detail]");
   await soc.page.locator('[data-nav="cases"]').click();
   await screen(soc.page,"soc-cases","[data-case]");

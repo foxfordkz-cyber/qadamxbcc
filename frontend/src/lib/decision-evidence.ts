@@ -1,7 +1,7 @@
 import type { Evaluation, Reason } from "./contracts";
 
 export type EvidenceGroup = "context" | "network" | "checks" | "ml" | "unknown";
-export type EvidenceFocus = "snapshot" | "behavioralHold" | "activeHold" | "flagged" | "duress" | "questionnaire" | "releaseNetwork" | "collection" | "postCallReport";
+export type EvidenceFocus = "snapshot" | "established" | "behavioralHold" | "activeHold" | "flagged" | "duress" | "questionnaire" | "releaseNetwork" | "collection" | "postCallReport";
 
 const contextCodes = new Set([
   "ACTIVE_CALL", "PASTED_DURING_CALL", "BANK_CALL_DENIED", "DEPOSIT_WITHDRAWAL", "NEW_RECIPIENT",
@@ -17,7 +17,7 @@ const networkCodes = new Set([
 const checkCodes = new Set([
   "ACTIVE_HOLD_RETRY", "QUESTIONNAIRE", "QUESTIONNAIRE_RED_FLAG", "QUESTIONNAIRE_PASSED",
   "QUESTIONNAIRE_VERIFIED", "RELEASE_REVALIDATED", "RELEASE_NETWORK_BLOCKED", "CUSTOMER_CANCELLED",
-  "POST_CALL_ENDED", "POST_CALL_RECOGNIZED", "POST_CALL_SCAM_REPORTED",
+  "POST_CALL_ENDED", "POST_CALL_RECOGNIZED", "POST_CALL_SCAM_REPORTED", "ESTABLISHED_RECIPIENT",
 ]);
 const recheckCodes = new Set([...networkCodes, "SENDER_BURST"]);
 
@@ -49,5 +49,6 @@ export function decisionEvidence(detail: Pick<Evaluation, "status" | "reasons" |
   else if (detail.status === "cooling_off" && !incomplete && groups.network.length === 0 && groups.context.length > 0
     && groups.checks.every(reason => reason.code === "QUESTIONNAIRE_VERIFIED")) focus = "behavioralHold";
   else if (detail.status === "cooling_off" && !incomplete && codes.has("FAN_IN_UNCORROBORATED")) focus = "collection";
+  else if (!incomplete && codes.has("ESTABLISHED_RECIPIENT")) focus = "established";
   return { groups, focus, incomplete, mlAvailable };
 }

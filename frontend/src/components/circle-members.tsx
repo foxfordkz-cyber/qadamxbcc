@@ -6,6 +6,7 @@ import { useLocale } from "@/lib/i18n";
 import { mobileText } from "@/lib/mobile-copy";
 import type { ContactState } from "@/lib/trusted-circle";
 import { CircleLogin, circleLogoutLabel, isCircleGuest } from "./circle-login";
+import { kzDateTime } from "@/lib/kz-datetime";
 
 interface Member { id: string; alias: string; state: ContactState; revoke_at?: string | null }
 interface Invitation { contact: Member; invitation_token: string; expires_at: string; telegram_invitation_url?: string }
@@ -112,7 +113,7 @@ export function CircleMembers() {
       {!members.length && <p className="muted">{m("emptyCircle")}</p>}
       <ul className="circle-list">{members.map(member => <li key={member.id}>
         <span><b>{member.alias || `${m("member")} · ${member.id.slice(-4)}`}</b><small>{m(member.state)}</small>
-          {member.revoke_at && <small className="pending-change">{m("pendingRemoval")} · {new Date(member.revoke_at).toLocaleString(lang === "kk" ? "kk-KZ" : "ru-KZ", { dateStyle: "short", timeStyle: "short" })}</small>}</span>
+          {member.revoke_at && <small className="pending-change">{m("pendingRemoval")} · {kzDateTime(member.revoke_at, { time: "minutes" })}</small>}</span>
         {member.state !== "CONTACT_REVOKED" && (member.revoke_at
           ? <button className="secondary" disabled={busy} onClick={() => void change(member.id, true)}>{m("keepMember")}</button>
           : confirm === member.id ? <div>
@@ -127,6 +128,6 @@ export function CircleMembers() {
     {invitation && <div className="safety-result" role="status"><b>{m("invited")}</b><p>{m("inviteInstructions")}</p>
       <code dir="ltr">/start {invitation.invitation_token}</code>
       {invitation.telegram_invitation_url && <p><a href={invitation.telegram_invitation_url} target="_blank" rel="noopener noreferrer">{m("guardianInvitation")}</a></p>}
-      <small>{m("expires")} · {new Date(invitation.expires_at).toLocaleTimeString(lang === "kk" ? "kk-KZ" : "ru-KZ")}</small></div>}
+      <small>{m("expires")} · {kzDateTime(invitation.expires_at, { date: "none" })}</small></div>}
   </section>;
 }

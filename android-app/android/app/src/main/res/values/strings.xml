@@ -1,8 +1,8 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">Saq Bol × BCC</string>
-    <string name="title_activity_main">Saq Bol × BCC</string>
-    <string name="package_name">kz.qadamx.bccshield</string>
-    <string name="custom_url_scheme">kz.qadamx.bccshield</string>
+    <string name="app_name" translatable="false">Saq Bol × BCC</string>
+    <string name="title_activity_main" translatable="false">Saq Bol × BCC</string>
+    <string name="package_name" translatable="false">kz.qadamx.bccshield</string>
+    <string name="custom_url_scheme" translatable="false">kz.qadamx.bccshield</string>
     <string name="share_check_label">Saq Bol · Алаяқтықты тексеру</string>
 </resources>

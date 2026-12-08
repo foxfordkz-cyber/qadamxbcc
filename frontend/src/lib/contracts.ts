@@ -6,7 +6,7 @@ import { edgeReceiptRoute, edgeReceiptSchema } from "./edge-receipts";
 import { anchorsRoute, traceAnchorsSchema } from "./trace-anchors";
 import { lookbackRoute, priorReceipts } from "./recipient-lookback";
 import { validateSocIntegrationResponse } from "./soc-integrations";
-import { recipientFlagReceiptSchema, recipientFlagSchema } from "./recipient-flag";
+import { approvalRoute, flagApprovalSchema, recipientFlagReplySchema, recipientFlagSchema } from "./recipient-flag";
 
 export type Lang = "kk" | "ru";
 export type Status = "approved" | "cooling_off" | "blocked" | "cancelled";
@@ -24,6 +24,10 @@ export const contextSchema = z.object({
   recipient_input_length: z.number().int().min(0).max(128).nullable().optional(),
   hesitation_ms: z.number().int().min(0).max(300_000).nullable().optional(),
   bank_call_check_id: z.uuid().optional(),
+  /** Remote-control apps the device reports as installed (same set as the backend contract). */
+  remote_access_apps: z.array(z.enum(["anydesk", "rustdesk", "teamviewer", "quicksupport"])).max(4).optional(),
+  /** A screen share or remote session is active right now. */
+  screen_share_active: z.boolean().optional(),
   /** Silent alarm («тихий код»): the client held the confirm button. */
   duress: z.boolean().optional(),
 }).strict();
@@ -225,11 +229,18 @@ export function validateApiResponse(path: string, value: unknown, method = "GET"
     : route === "transfers/evaluate" || /^transfers\/[0-9a-f-]+(?:\/(?:resolve-cooling|cancel|post-call))?$/i.test(route) ? evaluationResponseSchema
     : route === "payee-check" ? payeeResult : route === "call-check" ? callCheckSchema : route === "call-check/demo/bank-call" ? bankCallSchema
     : route === "soc/feed" ? feedResponseSchema : route.startsWith("soc/graph/") ? graphResponseSchema
-    : /^soc\/recipients\/[0-9a-f-]{36}\/flag$/i.test(route) ? method.toUpperCase() === "POST" ? recipientFlagReceiptSchema : recipientFlagSchema : undefined;
+    : /^soc\/recipients\/[0-9a-f-]{36}\/flag$/i.test(route) ? method.toUpperCase() === "POST" ? recipientFlagReplySchema : recipientFlagSchema
+    : approvalRoute.test(route) && method.toUpperCase() === "POST" ? flagApprovalSchema : undefined;
   if (!schema) return value;
   const parsed = schema.safeParse(value);
   if (!parsed.success) throw new ApiError("invalidResponse", 502);
-  if (/^soc\/recipients\/[0-9a-f-]{36}\/flag$/i.test(route) && (!("account_id" in parsed.data) || typeof parsed.data.account_id !== "string" || parsed.data.account_id.toLowerCase() !== route.split("/")[2].toLowerCase())) throw new ApiError("invalidResponse", 502);
+  if (/^soc\/recipients\/[0-9a-f-]{36}\/flag$/i.test(route)) {
+    // A receipt names the account; a four-eyes proposal names it as its subject.
+    const subject = "subject_id" in parsed.data ? parsed.data.subject_id : "account_id" in parsed.data ? parsed.data.account_id : null;
+    if (typeof subject !== "string" || subject.toLowerCase() !== route.split("/")[2].toLowerCase()) throw new ApiError("invalidResponse", 502);
+  }
+  if (approvalRoute.test(route) && (!("id" in parsed.data) || typeof parsed.data.id !== "string"
+    || parsed.data.id.toLowerCase() !== route.split("/")[2].toLowerCase())) throw new ApiError("invalidResponse", 502);
   if (/^transfers\/[0-9a-f-]+(?:\/(?:cancel|post-call|resolve-cooling))?$/i.test(route) && (!("transaction_id" in parsed.data) || typeof parsed.data.transaction_id !== "string"
     || parsed.data.transaction_id.toLowerCase() !== route.split("/")[1].toLowerCase())) throw new ApiError("invalidResponse", 502);
   if (route.startsWith("soc/graph/") && (!("center" in parsed.data) || typeof parsed.data.center !== "string"

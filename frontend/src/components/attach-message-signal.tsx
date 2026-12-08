@@ -7,6 +7,7 @@ import { useLocale } from "@/lib/i18n";
 import { mobileText } from "@/lib/mobile-copy";
 import { signalCodes, type MessageSignal } from "@/lib/message-check";
 import { CircleLogin, isCircleGuest } from "./circle-login";
+import { kzDateTime } from "@/lib/kz-datetime";
 
 const path = "trusted-circle/report-signals";
 const optionsSchema = z.array(z.object({id:z.uuid(), created_at:z.iso.datetime({offset:true})})).max(50);
@@ -56,7 +57,7 @@ export function AttachMessageSignal({codes}: {codes: MessageSignal[]}) {
       : <fieldset disabled={busy}><legend>{L("Хабарламаға қатысты бір белгіні бөлісу", "Передать одну категорию сигнала")}</legend>
         <label>{L("Өтініш", "Обращение")}<select value={report} onChange={e => {setReport(e.target.value); setConsent(false);}}>
           <option value="">{L("Өтінішті таңдаңыз", "Выберите обращение")}</option>
-          {options.map(row => <option key={row.id} value={row.id}>{new Date(row.created_at).toLocaleString(lang === "kk" ? "kk-KZ" : "ru-KZ")} · #{row.id.slice(-8)}</option>)}
+          {options.map(row => <option key={row.id} value={row.id}>{kzDateTime(row.created_at)} · #{row.id.slice(-8)}</option>)}
         </select></label>
         <label>{L("Белгі", "Категория")}<select value={code} onChange={e => {setCode(e.target.value as MessageSignal); setConsent(false);}}>
           {codes.map(key => <option key={key} value={key}>{mobileText(lang, key)}</option>)}

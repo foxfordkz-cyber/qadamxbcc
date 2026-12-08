@@ -173,12 +173,12 @@ async function main() {
     await page.goto(new URL('/soc?workspace=full', target).href, { waitUntil: 'domcontentloaded', timeout: 60000 });
     // SSR starts in Kazakh; the locale effect confirms hydration before clicking presets.
     await page.waitForFunction(() => document.documentElement.lang === 'ru');
-    check('public_jury_entry_ru', await page.getByRole('link', { name: 'Вход для жюри', exact: true }).getAttribute('href') === 'https://saq-bol-jury.up.railway.app/');
+    check('public_jury_entry_ru', await page.getByRole('link', { name: 'Вход для жюри', exact: true }).getAttribute('href') === '/connect?stand=jury');
     await preset('normal'); await page.locator('.phone-receipt .badge.approved').waitFor();
     const normalId = await page.locator('.phone-receipt').getAttribute('data-transaction-id');
     check('normal_preset_approved_receipt_inside_phone', await page.locator('.phone-frame .phone-receipt').isVisible() && records.get(normalId)?.status === 'approved');
     await page.evaluate(() => { window.__qaNoReload = 'retained'; }); await language('kk');
-    check('public_jury_entry_kk', await page.getByRole('link', { name: 'Қазылар кабинеті', exact: true }).getAttribute('href') === 'https://saq-bol-jury.up.railway.app/');
+    check('public_jury_entry_kk', await page.getByRole('link', { name: 'Қазылар кабинеті', exact: true }).getAttribute('href') === '/connect?stand=jury');
     check('receipt_language_switch_keeps_transaction_without_reload', await page.locator('.phone-receipt').getAttribute('data-transaction-id') === normalId && await page.evaluate(() => window.__qaNoReload) === 'retained');
     check('receipt_kazakh_status', (await page.locator('.phone-receipt').innerText()).includes('Мақұлданды'));
     await language('ru');
@@ -307,11 +307,14 @@ async function main() {
     await page.locator(`.case-panel[data-transaction-id="${flaggedId}"]`).waitFor();
     await page.locator('.recipient-unflag-open').click();
     await page.locator('#recipient-flag-note').fill('QA investigation cleared this synthetic account');
+    check('unflag_requires_named_officer', await page.locator('.recipient-flag-confirm').isDisabled());
+    await page.locator('#recipient-flag-officer').fill('qa-officer-a');
     const unflagResponse = page.waitForResponse(response => response.url().endsWith(flagPath) && response.request().method() === 'POST');
     await page.locator('.recipient-flag-confirm').click();
     const unflaggedResponse = await unflagResponse;
     const unflagBody = unflaggedResponse.request().postDataJSON();
     await enabled('.recipient-flag-open');
+    check('unflag_names_the_acting_officer_only_in_its_header', (await unflaggedResponse.request().headerValue('x-soc-officer')) === 'qa-officer-a' && !('officer' in unflagBody) && flaggedResponse.request().headers()['x-soc-officer'] === undefined);
     check('unflag_is_a_new_audited_versioned_action', unflaggedResponse.ok() && unflagBody.flagged === false && unflagBody.expected_version === 1 && unflagBody.request_id !== flagBody.request_id && recipientFlags.get(safeRecipientId)?.version === 2);
     await preset('normal'); await page.locator('.phone-receipt .badge.approved').waitFor();
     const clearedId = await page.locator('.phone-receipt').getAttribute('data-transaction-id');
@@ -340,6 +343,7 @@ async function main() {
     // Commit succeeds but its response disappears: only an exact idempotent retry is safe.
     await page.locator('.recipient-unflag-open').click();
     await page.locator('#recipient-flag-note').fill('QA retry after lost committed response');
+    await page.locator('#recipient-flag-officer').fill('qa-officer-a');
     const beforeLost = report.mutations.filter(item => item.path.endsWith(flagPath)).length;
     flagLoseResponseOnce = true;
     const lostRequest = page.waitForRequest(request => request.url().endsWith(flagPath) && request.method() === 'POST');
