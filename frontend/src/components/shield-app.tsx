@@ -346,7 +346,7 @@ function App({ config, layout = "full" }: { config: AppConfig; layout?: AppLayou
     onAnswersChange={answers => {
       setDraftFailed(!storage.save(result.transaction_id, answers));
       setCoolingDrafts(drafts => retainCoolingDraft(drafts, result.transaction_id, answers));
-    }} onClose={() => setModal(false)} onResolved={resolved} />;
+    }} onClose={() => setModal(false)} onResolved={resolved} canPostpone={config.mode === "live" && !STATIC_DEMO} />;
   const languageSwitch = <LanguageSwitch />;
   const showWallet = config.demoActionsEnabled !== false && (!STATIC_DEMO || process.env.NEXT_PUBLIC_BCC_PAGES_WALLET === "1");
   const showScenarios = config.demoActionsEnabled !== false && config.accountMode !== "pilot";

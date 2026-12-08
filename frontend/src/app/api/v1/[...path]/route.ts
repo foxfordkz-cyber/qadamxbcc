@@ -32,6 +32,7 @@ async function handle(request: NextRequest, context: RouteContext) {
   const resolve = request.method === "POST" && /^transfers\/[0-9a-f-]{36}\/resolve-cooling$/i.test(route);
   const postCall = request.method === "POST" && /^transfers\/[0-9a-f-]{36}\/post-call$/i.test(route);
   const cancel = request.method === "POST" && /^transfers\/[0-9a-f-]{36}\/cancel$/i.test(route);
+  const postpone = request.method === "POST" && /^transfers\/[0-9a-f-]{36}\/postpone$/i.test(route);
   const abandon = request.method === "POST" && /^transfers\/requests\/[0-9a-f-]{36}\/abandon$/i.test(route);
   const detail = request.method === "GET" && /^transfers\/[0-9a-f-]{36}$/i.test(route);
   const feed = request.method === "GET" && route === "soc/feed";
@@ -46,9 +47,9 @@ async function handle(request: NextRequest, context: RouteContext) {
   const payee = request.method === "POST" && route === "payee-check" && !request.nextUrl.search;
   const bankCall = request.method === "POST" && route === "call-check/demo/bank-call";
   const guide = request.method === "GET" && route === "scam-check/guide";
-  if (!linked && !evaluate && !resolve && !cancel && !postCall && !abandon && !detail && !feed && !graph && !fundsTrace && !recipientFlag && !approval && !lookback && !callCheck && !bankCall && !guide && !payee) return json({ error: "notFound" }, 404);
+  if (!linked && !evaluate && !resolve && !cancel && !postCall && !postpone && !abandon && !detail && !feed && !graph && !fundsTrace && !recipientFlag && !approval && !lookback && !callCheck && !bankCall && !guide && !payee) return json({ error: "notFound" }, 404);
   if ((abandon || graph || fundsTrace || recipientFlag || approval || lookback) && !z.uuid().safeParse(path[2]).success) return json({ error: "invalid" }, 422);
-  if ((resolve || cancel || postCall || detail) && !z.uuid().safeParse(path[1]).success) return json({ error: "invalid" }, 422);
+  if ((resolve || cancel || postCall || postpone || detail) && !z.uuid().safeParse(path[1]).success) return json({ error: "invalid" }, 422);
   const admission = apiAdmission();
   if (admission.status !== 200) {
     const response = json({ error: admission.status === 429 ? "rateLimited" : "apiError" }, admission.status);
@@ -134,7 +135,9 @@ async function handle(request: NextRequest, context: RouteContext) {
       if (config.mode === "demo") return json(cancelDemo(path[1], Date.now(), parsed.reason === "post_call_scam"));
       body = parsed;
     }
-    if (abandon) body = z.object({}).strict().parse(await readBoundedJson(request));
+    if (abandon || postpone) body = z.object({}).strict().parse(await readBoundedJson(request));
+    // The offline demo has no hold timer to move, so it says so instead of pretending.
+    if (postpone && config.mode === "demo") return json({ error: "unavailable" }, 503);
     if (guide && config.mode === "demo") return json({ error: "unavailable" }, 503);
     if (abandon && config.mode === "demo") return json(abandonDemo(path[2]));
     if (config.mode === "demo") return json(detail ? detailDemo(path[1]) : feed ? feedDemo(feedQuerySchema.parse(Object.fromEntries(request.nextUrl.searchParams))) : graphDemo(path[2], z.coerce.number().int().min(1).max(3).parse(request.nextUrl.searchParams.get("depth") ?? 2)));

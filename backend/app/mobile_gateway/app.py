@@ -44,7 +44,7 @@ CLIENT_PATHS = [
     ("POST", r"transfers/evaluate"),
     ("POST", rf"transfers/requests/{UUID_PATTERN}/abandon"),
     ("GET", rf"transfers/{UUID_PATTERN}"),
-    ("POST", rf"transfers/{UUID_PATTERN}/(?:resolve-cooling|cancel)"),
+    ("POST", rf"transfers/{UUID_PATTERN}/(?:resolve-cooling|cancel|postpone)"),
     ("POST", r"call-check"),
     ("GET", r"trusted-contacts"),
     ("POST", r"trusted-contacts"),
@@ -207,7 +207,9 @@ def create_mobile_app(
                 if not core.state.integration_settings.enabled:
                     yield
                     return
-                task = asyncio.create_task(monitor(app.state.resources.session_factory))
+                task = asyncio.create_task(
+                    monitor(app.state.resources.session_factory, app.state.resources.engine)
+                )
                 try:
                     async with mobile_worker(
                         cfg,

@@ -226,7 +226,7 @@ export function validateApiResponse(path: string, value: unknown, method = "GET"
     catch { throw new ApiError("invalidResponse", 502); }
   }
   const schema = /^transfers\/requests\/[0-9a-f-]+\/abandon$/i.test(route) ? abandonResponseSchema
-    : route === "transfers/evaluate" || /^transfers\/[0-9a-f-]+(?:\/(?:resolve-cooling|cancel|post-call))?$/i.test(route) ? evaluationResponseSchema
+    : route === "transfers/evaluate" || /^transfers\/[0-9a-f-]+(?:\/(?:resolve-cooling|cancel|post-call|postpone))?$/i.test(route) ? evaluationResponseSchema
     : route === "payee-check" ? payeeResult : route === "call-check" ? callCheckSchema : route === "call-check/demo/bank-call" ? bankCallSchema
     : route === "soc/feed" ? feedResponseSchema : route.startsWith("soc/graph/") ? graphResponseSchema
     : /^soc\/recipients\/[0-9a-f-]{36}\/flag$/i.test(route) ? method.toUpperCase() === "POST" ? recipientFlagReplySchema : recipientFlagSchema
@@ -241,7 +241,7 @@ export function validateApiResponse(path: string, value: unknown, method = "GET"
   }
   if (approvalRoute.test(route) && (!("id" in parsed.data) || typeof parsed.data.id !== "string"
     || parsed.data.id.toLowerCase() !== route.split("/")[2].toLowerCase())) throw new ApiError("invalidResponse", 502);
-  if (/^transfers\/[0-9a-f-]+(?:\/(?:cancel|post-call|resolve-cooling))?$/i.test(route) && (!("transaction_id" in parsed.data) || typeof parsed.data.transaction_id !== "string"
+  if (/^transfers\/[0-9a-f-]+(?:\/(?:cancel|post-call|resolve-cooling|postpone))?$/i.test(route) && (!("transaction_id" in parsed.data) || typeof parsed.data.transaction_id !== "string"
     || parsed.data.transaction_id.toLowerCase() !== route.split("/")[1].toLowerCase())) throw new ApiError("invalidResponse", 502);
   if (route.startsWith("soc/graph/") && (!("center" in parsed.data) || typeof parsed.data.center !== "string"
     || parsed.data.center.toLowerCase() !== route.split("/")[2].toLowerCase())) throw new ApiError("invalidResponse", 502);
