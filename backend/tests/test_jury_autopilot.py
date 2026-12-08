@@ -1,3 +1,4 @@
+import gc
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -80,14 +81,27 @@ def outcome(state: dict[str, Any]) -> list[dict[str, Any]]:
 
 async def run_all(http: AsyncClient, room: str) -> dict[str, Any]:
     state: dict[str, Any] = {}
-    for number in range(1, len(STEPS) + 1):
-        reply = await http.post(f"{API}/{room}/next", params={"step": number})
-        assert reply.status_code == 200, reply.text
-        state = reply.json()
-        assert state["step"] == number
-        done = state["steps"][number - 1]
-        assert done["status"] == "done"
-        assert done["latency_ms"] < 300, (done["key"], done["latency_ms"])
+    full: list[str] = []
+
+    def watch(phase: str, info: dict[str, int]) -> None:
+        if phase == "stop" and info["generation"] == 2:
+            full.append(state["next"]["key"] if state else STEPS[0].key)
+
+    gc.callbacks.append(watch)
+    try:
+        for number in range(1, len(STEPS) + 1):
+            reply = await http.post(f"{API}/{room}/next", params={"step": number})
+            assert reply.status_code == 200, reply.text
+            state = reply.json()
+            assert state["step"] == number
+            done = state["steps"][number - 1]
+            assert done["status"] == "done"
+            assert done["latency_ms"] < 300, (done["key"], done["latency_ms"])
+    finally:
+        gc.callbacks.remove(watch)
+    # A full collection stops the whole process, every room included, for 0.3-2 s. The
+    # lease collects its setup garbage before the first step, so none is left for these.
+    assert not full, full
     return state
 
 
