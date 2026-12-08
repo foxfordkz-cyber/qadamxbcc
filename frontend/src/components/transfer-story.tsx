@@ -8,6 +8,7 @@ import { rehearsalStory, selectedStory, type PrivateStory, type StoryRole } from
 import { storyLabel } from "@/lib/transfer-story-copy";
 import { useSocPoll } from "./use-soc-poll";
 import styles from "./transfer-story.module.css";
+import { kzDateTime } from "@/lib/kz-datetime";
 
 const icons = { customer: Smartphone, guardian: UsersRound, soc: ShieldCheck };
 const roles: StoryRole[] = ["customer", "guardian", "soc"];
@@ -23,9 +24,6 @@ export function TransferStory({ detail, privateAccess, revision }: {
   const internal = path && !snapshot.error && detail && snapshot.data?.transaction_id === detail.transaction_id ? snapshot.data : null;
   const steps = example ? rehearsalStory.steps : detail ? selectedStory(detail, internal) : [];
   const reference = example ? rehearsalStory : detail;
-  const formatter = new Intl.DateTimeFormat(lang === "kk" ? "kk-KZ" : "ru-KZ", {
-    timeZone: "Asia/Qyzylorda", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit",
-  });
   const roleSummary = (role: StoryRole) => {
     if (!reference) return "—";
     if (role === "customer") return text("Решение по переводу", "Аударым бойынша шешім");
@@ -55,7 +53,7 @@ export function TransferStory({ detail, privateAccess, revision }: {
       <span>{text("Оценка риска", "Тәуекел бағасы")} <b>{reference.risk_score}/100</b></span>
       {reference.amount != null && <strong>{money(reference.amount, lang)}</strong>}</div>}
     <ol className={styles.events}>{steps.map((event, index) => <li key={`${event.role}-${event.code}-${index}`}>
-      <time dateTime={event.timestamp ?? undefined} title={event.timestamp ?? undefined}>{event.timestamp ? formatter.format(new Date(event.timestamp)) : text("Время не записано", "Уақыт жазылмаған")}</time>
+      <time dateTime={event.timestamp ?? undefined} title={event.timestamp ?? undefined}>{event.timestamp ? kzDateTime(event.timestamp, { timeZone: "Asia/Qyzylorda", date: "day-month" }) : text("Время не записано", "Уақыт жазылмаған")}</time>
       <span className={`${styles.badge} ${styles[event.role]}`}>{storyLabel(event.role, lang)}</span>
       <div>{storyLabel(event.code, lang)}{event.code === "NOTIFICATION_SENT" && <small>{text("Получение подтверждается отдельным ответом контакта.", "Хабарламаны алғанын сенімді адам бөлек жауаппен растайды.")}</small>}</div>
     </li>)}</ol>

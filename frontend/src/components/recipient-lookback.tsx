@@ -5,6 +5,7 @@ import { ArrowRight, History } from "lucide-react";
 import { money, useLocale } from "@/lib/i18n";
 import type { PriorReceipts } from "@/lib/recipient-lookback";
 import { useSocPoll } from "./use-soc-poll";
+import { kzDateTime } from "@/lib/kz-datetime";
 
 const copy = {
   ru: {
@@ -34,7 +35,6 @@ export function RecipientLookback({ accountId, version, onSelect }: {
   const path = `soc/recipients/${accountId}/prior-receipts?version=${version}&days=${days}${cursor ? "&cursor=" + cursor : ""}`;
   const result = useSocPoll<PriorReceipts>(open ? path : null, refresh, 60_000);
   const report = result.error ? null : result.data;
-  const format = new Intl.DateTimeFormat(lang === "kk" ? "kk-KZ" : "ru-KZ", { timeZone: "Asia/Qyzylorda", dateStyle: "short", timeStyle: "short" });
   return <details className="recipient-lookback" onToggle={event => setOpen(event.currentTarget.open)}>
     <summary><History size={16} aria-hidden="true" />{c.title}</summary>
     {open && <>
@@ -45,11 +45,11 @@ export function RecipientLookback({ accountId, version, onSelect }: {
       {result.error && <p role="alert">{c.failed} <button type="button" className="secondary" onClick={() => setRefresh(v => v + 1)}>{t("retryCase")}</button></p>}
       {!result.error && !report && <p role="status">{c.loading}</p>}
       {report && <>
-        <p><time dateTime={report.from_time}>{format.format(new Date(report.from_time))}</time> – <time dateTime={report.flagged_at}>{format.format(new Date(report.flagged_at))}</time> · UTC+5</p>
+        <p><time dateTime={report.from_time}>{kzDateTime(report.from_time, { timeZone: "Asia/Qyzylorda", time: "minutes" })}</time> – <time dateTime={report.flagged_at}>{kzDateTime(report.flagged_at, { timeZone: "Asia/Qyzylorda", time: "minutes" })}</time> · UTC+5</p>
         {!report.items.length && <p>{c.empty}</p>}
         <ul>{report.items.map(receipt => <li key={receipt.transaction_id}>
           <div><strong>{money(receipt.amount, lang)}</strong> · {t(receipt.status)}<br />
-            <small>{c.sender} · {receipt.sender_ref} · <time dateTime={receipt.settled_at}>{format.format(new Date(receipt.settled_at))}</time></small></div>
+            <small>{c.sender} · {receipt.sender_ref} · <time dateTime={receipt.settled_at}>{kzDateTime(receipt.settled_at, { timeZone: "Asia/Qyzylorda", time: "minutes" })}</time></small></div>
           <button type="button" className="secondary" onClick={() => onSelect(receipt.transaction_id)} aria-label={`${c.open} ${receipt.transaction_id}`}>
             {c.open}<ArrowRight size={14} aria-hidden="true" /></button>
         </li>)}</ul>
