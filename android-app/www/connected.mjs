@@ -10,6 +10,7 @@ import { canUseTransferKey, verifyWithDevice } from "./transfer-key.mjs";
 import { brandReports } from "./brand-reports.mjs";
 import { participantStatements } from "./participant-statements.mjs";
 import { disputeView } from "./dispute.mjs";
+import { changes as ruleChanges, rulesView } from "./rules.mjs";
 import { emptyMule, muleView, requestBody as muleBody } from "./mule.mjs";
 import { walletUI, icon, cardThumbnail, formatTenge as amount } from "./wallet.mjs";
 import { serviceDesk } from "./service-desk.mjs";
@@ -373,6 +374,7 @@ async function open(next, id, remember=true) {
   if (gateway?.role==="platform_admin" && !["home","staff","settings","login"].includes(next)) next="home";
   if (next==="staff" && gateway?.role!=="platform_admin") return;
   if (next==="callbacks" && gateway?.role!=="client") return;
+  if (next==="rules" && gateway?.role!=="client") return;
   if (next==="confirmCancel" && (gateway?.role!=="client" || !id)) return;
   if (next==="receipt" && (gateway?.role!=="client" || !id)) return;
   if(product && remember && page!==next && page!=="login") {
@@ -419,6 +421,10 @@ async function open(next, id, remember=true) {
   }
   await perform(async () => {
     if (next==="cash") data=await gateway.request("/wallet/cash");
+    else if (next==="rules") {
+      const [rules,lock]=await Promise.all([gateway.request("/protection/rules"),gateway.request("/protection/credit-lock")]);
+      data={rules,lock};
+    }
     else if (next==="mule") {
       const [incoming,mine]=await Promise.all([gateway.request("/wallet/mule-report/incoming"),
         gateway.request("/wallet/mule-report").catch(e=>{if(e.status===401)throw e;return {items:[]};})]);
@@ -1062,6 +1068,7 @@ function safetyView() {
       ["mule", "coins", T("Просят принять деньги?","Ақша қабылдауды сұрай ма?"), T("Заморозить и сообщить","Тоқтатып, хабарлау")],
     ];
     const service = [
+      ["rules", "shield", T("Мои правила","Менің ережелерім"), T("Лимит, ночные переводы, запрет кредитов","Лимит, түнгі аударым, кредитке тыйым")],
       ["callbacks", "phone", T("Связь с сотрудником","Қызметкермен байланыс"), T("Приглашения по вашим делам","Істеріңіз бойынша шақырулар")],
       ["reports", "clock", T("Мои обращения","Менің өтініштерім"), T("История и отметка оператора","Тарих пен оператор белгісі")],
       ["call-transfer", "transfer", T("Перевод во время звонка","Қоңырау кезіндегі аударым"), T("Перевод с отметкой о звонке","Қоңырау белгісі бар аударым")],
@@ -1375,6 +1382,7 @@ function callLogView() {
 }
 
 const screens = {
+  rules:()=>rulesView(data,{T,E,amount,when,button}),
   mule:()=>muleView(mule,data,{T,E,amount,when,button}),
   cash:()=>cashWindow(data,{T,E,amount,when,button}),
   brandReports:()=>brandReports(data,T,E),
@@ -1898,6 +1906,11 @@ root.addEventListener("click", async (event) => {
     return;
   }
   const act = b.dataset.action;
+  if (act === "rules") { await open("rules"); window.scrollTo(0,0); return; }
+  if ((act === "credit-lock-on" || act === "credit-lock-off") && page === "rules" && gateway?.role === "client") {
+    await perform(async()=>{data={...data,lock:await gateway.request("/protection/credit-lock","POST",{action:act==="credit-lock-on"?"enable":"disable"})};});
+    return;
+  }
   if (act === "mule") { await open("mule"); window.scrollTo(0,0); return; }
   if (act === "mule-back") { mule={...mule,step:1}; render(); window.scrollTo(0,0); return; }
   if (act === "mule-freeze" && page==="mule" && mule.selected.length) {
@@ -2390,6 +2403,13 @@ root.addEventListener("submit", async (event) => {
   if (loading) return;
   const form = event.target,
     fields = new FormData(form);
+  if (form.id === "rules-form") {
+    const body = ruleChanges(data.rules, fields.get("limit"), fields.get("night") !== null);
+    if (body === undefined) { data={...data,error:true}; render(); return; }
+    if (!Object.keys(body).length) return;
+    await perform(async()=>{data={...data,error:false,rules:await gateway.request("/protection/rules","POST",body)};});
+    return;
+  }
   if (form.id === "mule-form") { mule={...mule,step:2}; render(); window.scrollTo(0,0); return; }
   if (form.id === "personal-login") {
     if(initializingAccount)return;

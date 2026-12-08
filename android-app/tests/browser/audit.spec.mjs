@@ -78,6 +78,14 @@ async function enter(page,baseURL,fixture={}) {
       fixture.contacts=fixture.contacts.map(c=>({...c,revoke_at:"2026-12-07T19:00:00Z"}));json=fixture.contacts[0];
     }
     else if(path.endsWith("trusted-contacts"))json={contacts:fixture.contacts||[]};
+    else if(path==="protection/rules"){
+      if(route.request().method()==="POST"){fixture.rulesSent=route.request().postDataJSON();}
+      json={max_new_recipient_kzt:null,night_transfers_off:false,relax_delay_hours:24,pending:[],...fixture.rulesSent};
+    }
+    else if(path==="protection/credit-lock"){
+      if(route.request().method()==="POST")fixture.lock=route.request().postDataJSON().action;
+      json={enabled:fixture.lock==="enable",disable_at:null};
+    }
     await route.fulfill({status,json});
   });
   await page.addInitScript(()=>localStorage.setItem("qadam.language","ru"));
@@ -501,4 +509,21 @@ test("removing a guardian waits a day and can be undone",async({page,baseURL})=>
   await expect(page.locator(".contact-pending")).toHaveCount(0);
   await expect(page.getByRole("button",{name:"Отозвать согласие"})).toBeVisible();
   expect(fixture.kept).toBe(1);
+});
+
+test("the client saves a new-recipient limit and switches the credit lock on",async({page,baseURL})=>{
+  const fixture={};await enter(page,baseURL,fixture);
+  await page.locator("[data-nav=safety]").click();
+  await page.locator("[data-action=rules]").click();
+  await page.locator("#rules-form [name=limit]").fill("0");
+  await page.locator("#rules-form button").click();
+  await expect(page.getByRole("alert")).toContainText("положительную");
+  expect(fixture.rulesSent).toBeUndefined();
+  await page.locator("#rules-form [name=limit]").fill("50 000");
+  await page.locator("#rules-form [name=night]").check();
+  await page.locator("#rules-form button").click();
+  await expect.poll(()=>fixture.rulesSent).toEqual({max_new_recipient_kzt:"50000",night_transfers_off:true});
+  await page.locator("[data-action=credit-lock-on]").click();
+  await expect(page.locator("[data-action=credit-lock-off]")).toBeVisible();
+  await page.screenshot({path:"test-results/my-rules.png",fullPage:true});
 });
