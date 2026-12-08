@@ -19,7 +19,21 @@ def _sqlite_unicode(dbapi_connection: Any, _connection_record: Any) -> None:
     dbapi_connection.create_function("bcc_casefold", 1, str.casefold, deterministic=True)
 
 
-def build_engine(database_url: str) -> AsyncEngine:
+def _sqlite_without_sync(dbapi_connection: Any, _connection_record: Any) -> None:
+    cursor = dbapi_connection.cursor()
+    try:
+        cursor.execute("PRAGMA synchronous=OFF")
+    finally:
+        cursor.close()
+
+
+def build_engine(database_url: str, *, disposable: bool = False) -> AsyncEngine:
+    """``disposable``: a SQLite file that is deleted when its process or lease ends.
+
+    Such a database (a jury room) skips the per-commit fsync. Locking and the rollback
+    journal stay as they are: only durability across an operating-system crash is given
+    up, and the file does not outlive the process that would read it again.
+    """
     if database_url.startswith("sqlite"):
         url = make_url(database_url)
         if not url.database or ":memory:" in url.database or url.query.get("mode") == "memory":
@@ -39,6 +53,8 @@ def build_engine(database_url: str) -> AsyncEngine:
                 connect_args={"check_same_thread": False},
             )
         event.listen(engine.sync_engine, "connect", _sqlite_unicode)
+        if disposable:
+            event.listen(engine.sync_engine, "connect", _sqlite_without_sync)
         return engine
     return create_async_engine(database_url, pool_size=10, max_overflow=20, pool_pre_ping=True)
 

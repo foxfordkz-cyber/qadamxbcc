@@ -42,8 +42,512 @@
     "rules_only": {
       "production": {
         "pause_threshold": 40,
+        "false_pause_rate": 0.02715,
+        "false_block_rate": 0.00086,
+        "honest_pauses": 473,
+        "honest_pauses_by_kind": {
+          "bill_split_organizer": 30,
+          "bill_split_organizer_payout": 277,
+          "honest_test_then_pay": 8,
+          "large_new_purchase": 104,
+          "p2p_new_friend": 7,
+          "several_shops_in_an_hour": 37,
+          "shop_new_payee": 10
+        },
+        "fraud_money_stopped": 0.6998,
+        "fraud_transfers_stopped": 0.5806,
+        "case_recall_by_scheme": {
+          "counter_loan": 1.0,
+          "fake_relative": 0.4103,
+          "investment": 0.3265,
+          "marketplace_prepayment": 0.0312,
+          "mule_forwarding": 1.0,
+          "safe_account_call": 1.0
+        },
+        "money_stopped_by_scheme": {
+          "counter_loan": 1.0,
+          "fake_relative": 0.5962,
+          "investment": 0.3974,
+          "marketplace_prepayment": 0.0592,
+          "mule_forwarding": 0.7009,
+          "safe_account_call": 1.0
+        },
+        "soc_cases_per_day": 41.9,
+        "honest_pause_rate_by_kind": {
+          "bill_split_organizer": 0.122,
+          "family_during_call": 0.0,
+          "honest_test_then_pay": 0.0175,
+          "large_new_purchase": 0.4815,
+          "new_phone_known_payee": 0.0,
+          "night_known_payee": 0.0,
+          "p2p_known_payee": 0.0,
+          "p2p_new_friend": 0.0062,
+          "rent_known_landlord": 0.0,
+          "salary": 0.0,
+          "several_shops_in_an_hour": 0.0287,
+          "shop_new_payee": 0.0039
+        }
+      },
+      "fixed_false_pause": [
+        {
+          "target_false_pause": 0.002,
+          "score_threshold": 56,
+          "false_pause_rate": 0.00103,
+          "fraud_money_stopped": 0.4234,
+          "fraud_transfers_stopped": 0.3226,
+          "case_recall_by_scheme": {
+            "counter_loan": 0.6053,
+            "fake_relative": 0.2051,
+            "investment": 0.0,
+            "marketplace_prepayment": 0.0,
+            "mule_forwarding": 0.2703,
+            "safe_account_call": 0.9149
+          },
+          "money_stopped_by_scheme": {
+            "counter_loan": 0.7227,
+            "fake_relative": 0.193,
+            "investment": 0.0,
+            "marketplace_prepayment": 0.0,
+            "mule_forwarding": 0.2447,
+            "safe_account_call": 0.9855
+          },
+          "soc_cases_per_day": 6.8
+        },
+        {
+          "target_false_pause": 0.005,
+          "score_threshold": 46,
+          "false_pause_rate": 0.00339,
+          "fraud_money_stopped": 0.5079,
+          "fraud_transfers_stopped": 0.4151,
+          "case_recall_by_scheme": {
+            "counter_loan": 0.8421,
+            "fake_relative": 0.2821,
+            "investment": 0.0,
+            "marketplace_prepayment": 0.0,
+            "mule_forwarding": 0.5946,
+            "safe_account_call": 1.0
+          },
+          "money_stopped_by_scheme": {
+            "counter_loan": 0.9461,
+            "fake_relative": 0.386,
+            "investment": 0.0,
+            "marketplace_prepayment": 0.0,
+            "mule_forwarding": 0.4537,
+            "safe_account_call": 1.0
+          },
+          "soc_cases_per_day": 11.4
+        },
+        {
+          "target_false_pause": 0.01,
+          "score_threshold": 46,
+          "false_pause_rate": 0.00339,
+          "fraud_money_stopped": 0.5079,
+          "fraud_transfers_stopped": 0.4151,
+          "case_recall_by_scheme": {
+            "counter_loan": 0.8421,
+            "fake_relative": 0.2821,
+            "investment": 0.0,
+            "marketplace_prepayment": 0.0,
+            "mule_forwarding": 0.5946,
+            "safe_account_call": 1.0
+          },
+          "money_stopped_by_scheme": {
+            "counter_loan": 0.9461,
+            "fake_relative": 0.386,
+            "investment": 0.0,
+            "marketplace_prepayment": 0.0,
+            "mule_forwarding": 0.4537,
+            "safe_account_call": 1.0
+          },
+          "soc_cases_per_day": 11.4
+        }
+      ]
+    },
+    "rules_plus_shipped_model": {
+      "production": {
+        "pause_threshold": 40,
+        "false_pause_rate": 0.02755,
+        "false_block_rate": 0.00086,
+        "honest_pauses": 480,
+        "honest_pauses_by_kind": {
+          "bill_split_organizer": 30,
+          "bill_split_organizer_payout": 277,
+          "honest_test_then_pay": 8,
+          "large_new_purchase": 111,
+          "p2p_new_friend": 7,
+          "several_shops_in_an_hour": 37,
+          "shop_new_payee": 10
+        },
+        "fraud_money_stopped": 0.7256,
+        "fraud_transfers_stopped": 0.6108,
+        "case_recall_by_scheme": {
+          "counter_loan": 1.0,
+          "fake_relative": 0.4103,
+          "investment": 0.3265,
+          "marketplace_prepayment": 0.25,
+          "mule_forwarding": 1.0,
+          "safe_account_call": 1.0
+        },
+        "money_stopped_by_scheme": {
+          "counter_loan": 1.0,
+          "fake_relative": 0.5962,
+          "investment": 0.3974,
+          "marketplace_prepayment": 0.3791,
+          "mule_forwarding": 0.7875,
+          "safe_account_call": 1.0
+        },
+        "soc_cases_per_day": 42.8,
+        "honest_pause_rate_by_kind": {
+          "bill_split_organizer": 0.122,
+          "family_during_call": 0.0,
+          "honest_test_then_pay": 0.0175,
+          "large_new_purchase": 0.5139,
+          "new_phone_known_payee": 0.0,
+          "night_known_payee": 0.0,
+          "p2p_known_payee": 0.0,
+          "p2p_new_friend": 0.0062,
+          "rent_known_landlord": 0.0,
+          "salary": 0.0,
+          "several_shops_in_an_hour": 0.0287,
+          "shop_new_payee": 0.0039
+        }
+      },
+      "fixed_false_pause": [
+        {
+          "target_false_pause": 0.002,
+          "score_threshold": 56,
+          "false_pause_rate": 0.00109,
+          "fraud_money_stopped": 0.4925,
+          "fraud_transfers_stopped": 0.4,
+          "case_recall_by_scheme": {
+            "counter_loan": 0.8421,
+            "fake_relative": 0.2821,
+            "investment": 0.0,
+            "marketplace_prepayment": 0.0,
+            "mule_forwarding": 0.4054,
+            "safe_account_call": 1.0
+          },
+          "money_stopped_by_scheme": {
+            "counter_loan": 0.9461,
+            "fake_relative": 0.386,
+            "investment": 0.0,
+            "marketplace_prepayment": 0.0,
+            "mule_forwarding": 0.3585,
+            "safe_account_call": 1.0
+          },
+          "soc_cases_per_day": 8.3
+        },
+        {
+          "target_false_pause": 0.005,
+          "score_threshold": 46,
+          "false_pause_rate": 0.00339,
+          "fraud_money_stopped": 0.4992,
+          "fraud_transfers_stopped": 0.4065,
+          "case_recall_by_scheme": {
+            "counter_loan": 0.8421,
+            "fake_relative": 0.2821,
+            "investment": 0.0,
+            "marketplace_prepayment": 0.0,
+            "mule_forwarding": 0.4865,
+            "safe_account_call": 1.0
+          },
+          "money_stopped_by_scheme": {
+            "counter_loan": 0.9461,
+            "fake_relative": 0.386,
+            "investment": 0.0,
+            "marketplace_prepayment": 0.0,
+            "mule_forwarding": 0.4001,
+            "safe_account_call": 1.0
+          },
+          "soc_cases_per_day": 11.1
+        },
+        {
+          "target_false_pause": 0.01,
+          "score_threshold": 46,
+          "false_pause_rate": 0.00339,
+          "fraud_money_stopped": 0.4992,
+          "fraud_transfers_stopped": 0.4065,
+          "case_recall_by_scheme": {
+            "counter_loan": 0.8421,
+            "fake_relative": 0.2821,
+            "investment": 0.0,
+            "marketplace_prepayment": 0.0,
+            "mule_forwarding": 0.4865,
+            "safe_account_call": 1.0
+          },
+          "money_stopped_by_scheme": {
+            "counter_loan": 0.9461,
+            "fake_relative": 0.386,
+            "investment": 0.0,
+            "marketplace_prepayment": 0.0,
+            "mule_forwarding": 0.4001,
+            "safe_account_call": 1.0
+          },
+          "soc_cases_per_day": 11.1
+        }
+      ]
+    },
+    "rules_plus_time_split_model": {
+      "production": {
+        "pause_threshold": 40,
+        "false_pause_rate": 0.02715,
+        "false_block_rate": 0.00086,
+        "honest_pauses": 473,
+        "honest_pauses_by_kind": {
+          "bill_split_organizer": 30,
+          "bill_split_organizer_payout": 277,
+          "honest_test_then_pay": 8,
+          "large_new_purchase": 104,
+          "p2p_new_friend": 7,
+          "several_shops_in_an_hour": 37,
+          "shop_new_payee": 10
+        },
+        "fraud_money_stopped": 0.7624,
+        "fraud_transfers_stopped": 0.6366,
+        "case_recall_by_scheme": {
+          "counter_loan": 1.0,
+          "fake_relative": 0.4103,
+          "investment": 0.4898,
+          "marketplace_prepayment": 0.25,
+          "mule_forwarding": 1.0,
+          "safe_account_call": 1.0
+        },
+        "money_stopped_by_scheme": {
+          "counter_loan": 1.0,
+          "fake_relative": 0.5962,
+          "investment": 0.5139,
+          "marketplace_prepayment": 0.3791,
+          "mule_forwarding": 0.7779,
+          "safe_account_call": 1.0
+        },
+        "soc_cases_per_day": 42.9,
+        "honest_pause_rate_by_kind": {
+          "bill_split_organizer": 0.122,
+          "family_during_call": 0.0,
+          "honest_test_then_pay": 0.0175,
+          "large_new_purchase": 0.4815,
+          "new_phone_known_payee": 0.0,
+          "night_known_payee": 0.0,
+          "p2p_known_payee": 0.0,
+          "p2p_new_friend": 0.0062,
+          "rent_known_landlord": 0.0,
+          "salary": 0.0,
+          "several_shops_in_an_hour": 0.0287,
+          "shop_new_payee": 0.0039
+        }
+      },
+      "fixed_false_pause": [
+        {
+          "target_false_pause": 0.002,
+          "score_threshold": 70,
+          "false_pause_rate": 0.00092,
+          "fraud_money_stopped": 0.4712,
+          "fraud_transfers_stopped": 0.3849,
+          "case_recall_by_scheme": {
+            "counter_loan": 0.8421,
+            "fake_relative": 0.2821,
+            "investment": 0.0,
+            "marketplace_prepayment": 0.0,
+            "mule_forwarding": 0.2162,
+            "safe_account_call": 1.0
+          },
+          "money_stopped_by_scheme": {
+            "counter_loan": 0.9461,
+            "fake_relative": 0.386,
+            "investment": 0.0,
+            "marketplace_prepayment": 0.0,
+            "mule_forwarding": 0.2274,
+            "safe_account_call": 1.0
+          },
+          "soc_cases_per_day": 7.6
+        },
+        {
+          "target_false_pause": 0.005,
+          "score_threshold": 59,
+          "false_pause_rate": 0.00459,
+          "fraud_money_stopped": 0.5134,
+          "fraud_transfers_stopped": 0.4538,
+          "case_recall_by_scheme": {
+            "counter_loan": 1.0,
+            "fake_relative": 0.3077,
+            "investment": 0.0,
+            "marketplace_prepayment": 0.0,
+            "mule_forwarding": 0.5676,
+            "safe_account_call": 1.0
+          },
+          "money_stopped_by_scheme": {
+            "counter_loan": 1.0,
+            "fake_relative": 0.3971,
+            "investment": 0.0,
+            "marketplace_prepayment": 0.0,
+            "mule_forwarding": 0.4278,
+            "safe_account_call": 1.0
+          },
+          "soc_cases_per_day": 13.2
+        },
+        {
+          "target_false_pause": 0.01,
+          "score_threshold": 56,
+          "false_pause_rate": 0.00941,
+          "fraud_money_stopped": 0.5143,
+          "fraud_transfers_stopped": 0.4559,
+          "case_recall_by_scheme": {
+            "counter_loan": 1.0,
+            "fake_relative": 0.3077,
+            "investment": 0.0,
+            "marketplace_prepayment": 0.0,
+            "mule_forwarding": 0.5946,
+            "safe_account_call": 1.0
+          },
+          "money_stopped_by_scheme": {
+            "counter_loan": 1.0,
+            "fake_relative": 0.3971,
+            "investment": 0.0,
+            "marketplace_prepayment": 0.0,
+            "mule_forwarding": 0.4333,
+            "safe_account_call": 1.0
+          },
+          "soc_cases_per_day": 18.9
+        }
+      ]
+    },
+    "rules_only_without_new_payee_rules": {
+      "production": {
+        "pause_threshold": 40,
+        "false_pause_rate": 0.01733,
+        "false_block_rate": 0.00086,
+        "honest_pauses": 302,
+        "honest_pauses_by_kind": {
+          "bill_split_organizer": 22,
+          "bill_split_organizer_payout": 277,
+          "large_new_purchase": 1,
+          "shop_new_payee": 2
+        },
+        "fraud_money_stopped": 0.5488,
+        "fraud_transfers_stopped": 0.4925,
+        "case_recall_by_scheme": {
+          "counter_loan": 1.0,
+          "fake_relative": 0.3333,
+          "investment": 0.0204,
+          "marketplace_prepayment": 0.0,
+          "mule_forwarding": 1.0,
+          "safe_account_call": 1.0
+        },
+        "money_stopped_by_scheme": {
+          "counter_loan": 1.0,
+          "fake_relative": 0.4013,
+          "investment": 0.0212,
+          "marketplace_prepayment": 0.0,
+          "mule_forwarding": 0.6021,
+          "safe_account_call": 1.0
+        },
+        "soc_cases_per_day": 29.2,
+        "honest_pause_rate_by_kind": {
+          "bill_split_organizer": 0.1188,
+          "family_during_call": 0.0,
+          "honest_test_then_pay": 0.0,
+          "large_new_purchase": 0.0046,
+          "new_phone_known_payee": 0.0,
+          "night_known_payee": 0.0,
+          "p2p_known_payee": 0.0,
+          "p2p_new_friend": 0.0,
+          "rent_known_landlord": 0.0,
+          "salary": 0.0,
+          "several_shops_in_an_hour": 0.0,
+          "shop_new_payee": 0.0008
+        }
+      },
+      "fixed_false_pause": [
+        {
+          "target_false_pause": 0.002,
+          "score_threshold": 56,
+          "false_pause_rate": 0.00103,
+          "fraud_money_stopped": 0.4308,
+          "fraud_transfers_stopped": 0.329,
+          "case_recall_by_scheme": {
+            "counter_loan": 0.6053,
+            "fake_relative": 0.1795,
+            "investment": 0.0,
+            "marketplace_prepayment": 0.0,
+            "mule_forwarding": 0.3784,
+            "safe_account_call": 0.9149
+          },
+          "money_stopped_by_scheme": {
+            "counter_loan": 0.7227,
+            "fake_relative": 0.1819,
+            "investment": 0.0,
+            "marketplace_prepayment": 0.0,
+            "mule_forwarding": 0.2937,
+            "safe_account_call": 0.9855
+          },
+          "soc_cases_per_day": 7.0
+        },
+        {
+          "target_false_pause": 0.005,
+          "score_threshold": 46,
+          "false_pause_rate": 0.00339,
+          "fraud_money_stopped": 0.5184,
+          "fraud_transfers_stopped": 0.4258,
+          "case_recall_by_scheme": {
+            "counter_loan": 0.8421,
+            "fake_relative": 0.2564,
+            "investment": 0.0,
+            "marketplace_prepayment": 0.0,
+            "mule_forwarding": 0.7568,
+            "safe_account_call": 1.0
+          },
+          "money_stopped_by_scheme": {
+            "counter_loan": 0.9461,
+            "fake_relative": 0.3749,
+            "investment": 0.0,
+            "marketplace_prepayment": 0.0,
+            "mule_forwarding": 0.5214,
+            "safe_account_call": 1.0
+          },
+          "soc_cases_per_day": 11.7
+        },
+        {
+          "target_false_pause": 0.01,
+          "score_threshold": 46,
+          "false_pause_rate": 0.00339,
+          "fraud_money_stopped": 0.5184,
+          "fraud_transfers_stopped": 0.4258,
+          "case_recall_by_scheme": {
+            "counter_loan": 0.8421,
+            "fake_relative": 0.2564,
+            "investment": 0.0,
+            "marketplace_prepayment": 0.0,
+            "mule_forwarding": 0.7568,
+            "safe_account_call": 1.0
+          },
+          "money_stopped_by_scheme": {
+            "counter_loan": 0.9461,
+            "fake_relative": 0.3749,
+            "investment": 0.0,
+            "marketplace_prepayment": 0.0,
+            "mule_forwarding": 0.5214,
+            "safe_account_call": 1.0
+          },
+          "soc_cases_per_day": 11.7
+        }
+      ]
+    },
+    "rules_only_without_established_rule": {
+      "production": {
+        "pause_threshold": 40,
         "false_pause_rate": 0.09757,
         "false_block_rate": 0.00086,
+        "honest_pauses": 1700,
+        "honest_pauses_by_kind": {
+          "bill_split_organizer": 1111,
+          "bill_split_organizer_payout": 277,
+          "honest_test_then_pay": 8,
+          "large_new_purchase": 104,
+          "p2p_new_friend": 7,
+          "salary": 146,
+          "several_shops_in_an_hour": 37,
+          "shop_new_payee": 10
+        },
         "fraud_money_stopped": 0.6998,
         "fraud_transfers_stopped": 0.5806,
         "case_recall_by_scheme": {
@@ -153,11 +657,22 @@
         }
       ]
     },
-    "rules_plus_shipped_model": {
+    "rules_plus_shipped_model_without_established_rule": {
       "production": {
         "pause_threshold": 40,
         "false_pause_rate": 0.09803,
         "false_block_rate": 0.00086,
+        "honest_pauses": 1708,
+        "honest_pauses_by_kind": {
+          "bill_split_organizer": 1114,
+          "bill_split_organizer_payout": 277,
+          "honest_test_then_pay": 8,
+          "large_new_purchase": 111,
+          "p2p_new_friend": 7,
+          "salary": 144,
+          "several_shops_in_an_hour": 37,
+          "shop_new_payee": 10
+        },
         "fraud_money_stopped": 0.7256,
         "fraud_transfers_stopped": 0.6108,
         "case_recall_by_scheme": {
@@ -264,234 +779,6 @@
             "safe_account_call": 0.9855
           },
           "soc_cases_per_day": 5.9
-        }
-      ]
-    },
-    "rules_plus_time_split_model": {
-      "production": {
-        "pause_threshold": 40,
-        "false_pause_rate": 0.09762,
-        "false_block_rate": 0.00086,
-        "fraud_money_stopped": 0.7624,
-        "fraud_transfers_stopped": 0.6366,
-        "case_recall_by_scheme": {
-          "counter_loan": 1.0,
-          "fake_relative": 0.4103,
-          "investment": 0.4898,
-          "marketplace_prepayment": 0.25,
-          "mule_forwarding": 1.0,
-          "safe_account_call": 1.0
-        },
-        "money_stopped_by_scheme": {
-          "counter_loan": 1.0,
-          "fake_relative": 0.5962,
-          "investment": 0.5139,
-          "marketplace_prepayment": 0.3791,
-          "mule_forwarding": 0.7779,
-          "safe_account_call": 1.0
-        },
-        "soc_cases_per_day": 124.7,
-        "honest_pause_rate_by_kind": {
-          "bill_split_organizer": 0.5526,
-          "family_during_call": 0.0,
-          "honest_test_then_pay": 0.0175,
-          "large_new_purchase": 0.4815,
-          "new_phone_known_payee": 0.0,
-          "night_known_payee": 0.0,
-          "p2p_known_payee": 0.0,
-          "p2p_new_friend": 0.0062,
-          "rent_known_landlord": 0.0,
-          "salary": 0.192,
-          "several_shops_in_an_hour": 0.0287,
-          "shop_new_payee": 0.0039
-        }
-      },
-      "fixed_false_pause": [
-        {
-          "target_false_pause": 0.002,
-          "score_threshold": 70,
-          "false_pause_rate": 0.00092,
-          "fraud_money_stopped": 0.4712,
-          "fraud_transfers_stopped": 0.3849,
-          "case_recall_by_scheme": {
-            "counter_loan": 0.8421,
-            "fake_relative": 0.2821,
-            "investment": 0.0,
-            "marketplace_prepayment": 0.0,
-            "mule_forwarding": 0.2162,
-            "safe_account_call": 1.0
-          },
-          "money_stopped_by_scheme": {
-            "counter_loan": 0.9461,
-            "fake_relative": 0.386,
-            "investment": 0.0,
-            "marketplace_prepayment": 0.0,
-            "mule_forwarding": 0.2274,
-            "safe_account_call": 1.0
-          },
-          "soc_cases_per_day": 7.6
-        },
-        {
-          "target_false_pause": 0.005,
-          "score_threshold": 66,
-          "false_pause_rate": 0.00264,
-          "fraud_money_stopped": 0.4975,
-          "fraud_transfers_stopped": 0.4043,
-          "case_recall_by_scheme": {
-            "counter_loan": 0.8421,
-            "fake_relative": 0.2821,
-            "investment": 0.0,
-            "marketplace_prepayment": 0.0,
-            "mule_forwarding": 0.4595,
-            "safe_account_call": 1.0
-          },
-          "money_stopped_by_scheme": {
-            "counter_loan": 0.9461,
-            "fake_relative": 0.386,
-            "investment": 0.0,
-            "marketplace_prepayment": 0.0,
-            "mule_forwarding": 0.3893,
-            "safe_account_call": 1.0
-          },
-          "soc_cases_per_day": 10.2
-        },
-        {
-          "target_false_pause": 0.01,
-          "score_threshold": 66,
-          "false_pause_rate": 0.00264,
-          "fraud_money_stopped": 0.4975,
-          "fraud_transfers_stopped": 0.4043,
-          "case_recall_by_scheme": {
-            "counter_loan": 0.8421,
-            "fake_relative": 0.2821,
-            "investment": 0.0,
-            "marketplace_prepayment": 0.0,
-            "mule_forwarding": 0.4595,
-            "safe_account_call": 1.0
-          },
-          "money_stopped_by_scheme": {
-            "counter_loan": 0.9461,
-            "fake_relative": 0.386,
-            "investment": 0.0,
-            "marketplace_prepayment": 0.0,
-            "mule_forwarding": 0.3893,
-            "safe_account_call": 1.0
-          },
-          "soc_cases_per_day": 10.2
-        }
-      ]
-    },
-    "rules_only_without_new_payee_rules": {
-      "production": {
-        "pause_threshold": 40,
-        "false_pause_rate": 0.0881,
-        "false_block_rate": 0.00086,
-        "fraud_money_stopped": 0.5488,
-        "fraud_transfers_stopped": 0.4925,
-        "case_recall_by_scheme": {
-          "counter_loan": 1.0,
-          "fake_relative": 0.3333,
-          "investment": 0.0204,
-          "marketplace_prepayment": 0.0,
-          "mule_forwarding": 1.0,
-          "safe_account_call": 1.0
-        },
-        "money_stopped_by_scheme": {
-          "counter_loan": 1.0,
-          "fake_relative": 0.4013,
-          "investment": 0.0212,
-          "marketplace_prepayment": 0.0,
-          "mule_forwarding": 0.6021,
-          "safe_account_call": 1.0
-        },
-        "soc_cases_per_day": 111.4,
-        "honest_pause_rate_by_kind": {
-          "bill_split_organizer": 0.5507,
-          "family_during_call": 0.0,
-          "honest_test_then_pay": 0.0,
-          "large_new_purchase": 0.0046,
-          "new_phone_known_payee": 0.0,
-          "night_known_payee": 0.0,
-          "p2p_known_payee": 0.0,
-          "p2p_new_friend": 0.0,
-          "rent_known_landlord": 0.0,
-          "salary": 0.1947,
-          "several_shops_in_an_hour": 0.0,
-          "shop_new_payee": 0.0008
-        }
-      },
-      "fixed_false_pause": [
-        {
-          "target_false_pause": 0.002,
-          "score_threshold": 66,
-          "false_pause_rate": 0.00092,
-          "fraud_money_stopped": 0.3325,
-          "fraud_transfers_stopped": 0.2194,
-          "case_recall_by_scheme": {
-            "counter_loan": 0.3684,
-            "fake_relative": 0.0256,
-            "investment": 0.0,
-            "marketplace_prepayment": 0.0,
-            "mule_forwarding": 0.0,
-            "safe_account_call": 0.8723
-          },
-          "money_stopped_by_scheme": {
-            "counter_loan": 0.5777,
-            "fake_relative": 0.0445,
-            "investment": 0.0,
-            "marketplace_prepayment": 0.0,
-            "mule_forwarding": 0.0,
-            "safe_account_call": 0.9089
-          },
-          "soc_cases_per_day": 4.8
-        },
-        {
-          "target_false_pause": 0.005,
-          "score_threshold": 66,
-          "false_pause_rate": 0.00092,
-          "fraud_money_stopped": 0.3325,
-          "fraud_transfers_stopped": 0.2194,
-          "case_recall_by_scheme": {
-            "counter_loan": 0.3684,
-            "fake_relative": 0.0256,
-            "investment": 0.0,
-            "marketplace_prepayment": 0.0,
-            "mule_forwarding": 0.0,
-            "safe_account_call": 0.8723
-          },
-          "money_stopped_by_scheme": {
-            "counter_loan": 0.5777,
-            "fake_relative": 0.0445,
-            "investment": 0.0,
-            "marketplace_prepayment": 0.0,
-            "mule_forwarding": 0.0,
-            "safe_account_call": 0.9089
-          },
-          "soc_cases_per_day": 4.8
-        },
-        {
-          "target_false_pause": 0.01,
-          "score_threshold": 66,
-          "false_pause_rate": 0.00092,
-          "fraud_money_stopped": 0.3325,
-          "fraud_transfers_stopped": 0.2194,
-          "case_recall_by_scheme": {
-            "counter_loan": 0.3684,
-            "fake_relative": 0.0256,
-            "investment": 0.0,
-            "marketplace_prepayment": 0.0,
-            "mule_forwarding": 0.0,
-            "safe_account_call": 0.8723
-          },
-          "money_stopped_by_scheme": {
-            "counter_loan": 0.5777,
-            "fake_relative": 0.0445,
-            "investment": 0.0,
-            "marketplace_prepayment": 0.0,
-            "mule_forwarding": 0.0,
-            "safe_account_call": 0.9089
-          },
-          "soc_cases_per_day": 4.8
         }
       ]
     }

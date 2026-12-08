@@ -7,6 +7,7 @@ import type { HoldMetrics, IncidentTimeline, IntegrationHealth, IncidentSummary 
 import { integrationCopy, integrationText, type IntegrationMessage } from "@/lib/soc-integration-copy";
 import { useLocale } from "@/lib/i18n";
 import "./soc-integration-insights.css";
+import { kzDateTime } from "@/lib/kz-datetime";
 
 function useSnapshot<T>(path: string | null, revision: number) {
   const [state, setState] = useState<{ path: string; data: T | null; loading: boolean; error: ApiError | null; retryAt: number } | null>(null);
@@ -78,7 +79,7 @@ export function SocIntegrationInsights({ transactionId, revision }: { transactio
   const busy = summary.loading || health.loading || timeline.loading;
   const retryAt = Math.max(summary.retryAt, health.retryAt, timeline.retryAt);
   const wait = Math.max(0, Math.ceil((retryAt - now) / 1000));
-  const date = (value: string) => new Date(value).toLocaleString(lang === "kk" ? "kk-KZ" : "ru-KZ", { timeZone: "Asia/Qyzylorda", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const date = (value: string) => kzDateTime(value, { timeZone: "Asia/Qyzylorda", date: "day-month" });
   const errorText = (error: ApiError) => error.code === "integrationsUnavailable" ? t("disabled") : error.status === 401 || error.status === 403 ? t("denied") : error.status === 429 ? `${t("rateLimited")}: ${wait} ${t("seconds")}` : error.status === 422 && cursor ? t("resetCursor") : t("failed");
   const refreshAll = () => { setPage({ id: transactionId ?? "", cursor: null }); setHistory(null); setRefresh(value => value + 1); };
   const stateLabel = (value: string) => value === "disabled" ? t("off") : value === "fake_enabled" ? t("fake") : value === "test_enabled" ? t("test") : value === "mock_ready" ? t("mock") : value in integrationCopy ? t(value as IntegrationMessage) : t("unknown");
