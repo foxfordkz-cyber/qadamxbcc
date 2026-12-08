@@ -26,7 +26,7 @@ export function CoolingQuestion({ question, answer, disabled, onAnswer }: {
     </label>)}</div>
   </fieldset>;
 }
-export function CoolingModal({ draftFailed, result, context, answers, onAnswersChange, onClose, onResolved }: Props) {
+export function CoolingModal({ draftFailed, result, context, answers, onAnswersChange, onClose, onResolved, canPostpone = false }: Props & { canPostpone?: boolean }) {
   const { lang, setLang, t } = useLocale();
   const m = (key: Parameters<typeof mobileText>[1]) => mobileText(lang, key);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -45,6 +45,8 @@ export function CoolingModal({ draftFailed, result, context, answers, onAnswersC
   const reviewing = step === questions.length;
   const question = step >= 0 && !reviewing ? questions[step] : null;
   const stage = step < 0 ? 0 : reviewing ? 2 : 1;
+  const postponed = result.reasons.some(r => r.code === "CUSTOMER_POSTPONED");
+  const escalated = result.reasons.some(r => r.code === "POSTPONE_ESCALATED");
   const callEnded = result.reasons.some(r => r.code === "POST_CALL_ENDED");
   const awaitingPostCall = callEnded && !result.reasons.some(r => r.code === "POST_CALL_RECOGNIZED");
   useEffect(() => { setClock({ receivedAt: Date.now(), started: performance.now(), elapsed: 0 }); }, [result.server_time]);
@@ -75,11 +77,11 @@ export function CoolingModal({ draftFailed, result, context, answers, onAnswersC
   }, []);
   useEffect(() => { heading.current?.focus(); dialog.current?.scrollTo({ top: 0 }); }, [step, awaitingPostCall]);
 
-  async function submit(action: "verify" | "cancel" | "ended" | "recognized" | "report" = "verify") {
+  async function submit(action: "verify" | "cancel" | "ended" | "recognized" | "report" | "postpone" = "verify") {
     if (inFlight.current || (action === "verify" && !completeCoolingAnswers(answers))) return;
     inFlight.current = true; setBusy(true); setError(null);
-    const route = action === "verify" ? "resolve-cooling" : action === "cancel" || action === "report" ? "cancel" : "post-call";
-    const body = action === "verify" ? { answers, save_only: seconds !== 0 } : action === "cancel" ? {} : action === "report" ? { reason: "post_call_scam" } : { action };
+    const route = action === "verify" ? "resolve-cooling" : action === "cancel" || action === "report" ? "cancel" : action === "postpone" ? "postpone" : "post-call";
+    const body = action === "verify" ? { answers, save_only: seconds !== 0 } : action === "cancel" || action === "postpone" ? {} : action === "report" ? { reason: "post_call_scam" } : { action };
     try {
       const value = await api<Evaluation>(`transfers/${result.transaction_id}/${route}`, { method: "POST", body: JSON.stringify(body) });
       onResolved(value);
@@ -120,6 +122,6 @@ export function CoolingModal({ draftFailed, result, context, answers, onAnswersC
     </div>}
     <TrustedCircle transactionId={result.transaction_id} active={result.status === "cooling_off" && seconds !== null && seconds > 0} />
     {error && <p role="alert" className="error">{t(error)}</p>}
-    <div className="cooling-later"><button type="button" className="secondary" disabled={busy} onClick={onClose}>{t("leaveHeld")}</button>{!awaitingPostCall && <button type="button" className="danger-button" disabled={busy} onClick={() => void submit("cancel")}><X size={16} />{t("cancelTransfer")}</button>}<p>{m(draftFailed ? "draftFailed" : "coolingDraftHint")}</p><p>{t("cancelNote")}</p></div>
+    <div className="cooling-later"><button type="button" className="secondary" disabled={busy} onClick={onClose}>{t("leaveHeld")}</button>{canPostpone && !postponed && !awaitingPostCall && <button type="button" className="secondary cooling-postpone" disabled={busy} onClick={() => void submit("postpone")}>{m("postponeHour")}</button>}{postponed && <p role="status">{m(escalated ? "postponedReview" : "postponedHour")}</p>}{!awaitingPostCall && <button type="button" className="danger-button" disabled={busy} onClick={() => void submit("cancel")}><X size={16} />{t("cancelTransfer")}</button>}<p>{m(draftFailed ? "draftFailed" : "coolingDraftHint")}</p><p>{t("cancelNote")}</p></div>
   </dialog>;
 }
