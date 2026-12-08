@@ -14,10 +14,29 @@ const seconds = value => { const [m, s] = value.trim().split(':').map(Number); r
   await fs.mkdir(output, { recursive: true });
   const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROMIUM_EXECUTABLE || undefined });
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
-  page.on('pageerror', error => report.errors.push(error.message));
+  // Keep each document's server HTML: a hydration error is only explainable against it.
+  const documents = new Map();
+  page.on('response', response => {
+    if (response.request().isNavigationRequest() && response.frame() === page.mainFrame()) response.text().then(html => documents.set(response.url(), html)).catch(() => {});
+  });
+  page.on('pageerror', error => report.errors.push(`${new URL(page.url()).pathname}: ${error.message}`));
+  const hydrationDiff = async () => {
+    const html = documents.get(page.url());
+    if (!html) return 'no server document captured';
+    return page.evaluate(source => {
+      const texts = root => { const out = []; const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); while (walker.nextNode()) { const value = walker.currentNode.nodeValue.trim(); if (value && !walker.currentNode.parentElement.closest('script,style,template')) out.push(value); } return out; };
+      const server = texts(new DOMParser().parseFromString(source, 'text/html').body);
+      const client = new Set(texts(document.body));
+      const serverSet = new Set(server);
+      return `server-only: ${JSON.stringify(server.filter(value => !client.has(value)).slice(0, 12))} client-only: ${JSON.stringify([...client].filter(value => !serverSet.has(value)).slice(0, 12))}`;
+    }, html);
+  };
+  const diagnoses = [];
+  const diagnose = async () => { if (report.errors.length > diagnoses.length) diagnoses.push(`${new URL(page.url()).pathname} ${await hydrationDiff()}`.slice(0, 1200)); };
   try {
     const workspace = new URL(process.env.QA_EXPECT_STATIC === '1' ? 'qa-workspace/' : 'soc?workspace=full', target);
     await page.goto(workspace.href, { waitUntil: 'networkidle' });
+    await diagnose();
     await page.locator('.topbar').getByRole('button', { name: 'РУС', exact: true }).click();
     await page.locator('.preset').nth(1).click();
     await page.locator('dialog[open] .cooling-clock strong').waitFor();
@@ -57,10 +76,12 @@ const seconds = value => { const [m, s] = value.trim().split(':').map(Number); r
     await page.setViewportSize({ width: 320, height: 760 });
     const mobile = new URL(target); mobile.pathname = mobile.pathname.replace(/\/?$/, '/') + 'mobile/';
     await page.goto(mobile.href, { waitUntil: 'networkidle' });
+    await diagnose();
     check('mobile_brand_and_layout_fit_320px', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
-    check('full_identity_visible_on_phone', (await page.locator('.brand').innerText()).includes('BCC'));
+    check('full_identity_visible_on_phone', (await page.locator('.brand').innerText()).includes('Saq Bol'));
     await page.screenshot({ path: path.join(output, 'mobile-320.png'), fullPage: true });
-    check('no_browser_runtime_errors', report.errors.length === 0);
+    // Name the errors: the CI log is all that survives a failed run.
+    check(`no_browser_runtime_errors${report.errors.length ? ': ' + report.errors.join(' | ').slice(0, 800) + ' || ' + diagnoses.join(' | ') : ''}`, report.errors.length === 0);
     report.status = 'PASS'; console.log(JSON.stringify({ status: report.status, checks: report.checks.length, output }));
   } catch (error) {
     report.status = 'FAIL'; report.failure = String(error.stack || error);

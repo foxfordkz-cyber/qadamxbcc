@@ -2,6 +2,7 @@ import type { Answers, Evaluation, Lang } from "./contracts";
 import { coolingQuestions } from "./cooling-flow";
 import { caseTimeline } from "./case-timeline";
 import type { MessageKey } from "./i18n";
+import { kzDateTime } from "@/lib/kz-datetime";
 
 type T = (key: MessageKey) => string;
 const pick = (lang: Lang, kk: string, ru: string) => lang === "kk" ? kk : ru;
@@ -25,7 +26,7 @@ export function legalReferences(lang: Lang) {
  * account numbers. The legal references are for orientation and need the bank's legal review.
  */
 export function policeReportHtml(detail: Evaluation, lang: Lang, t: T, now = new Date(), answers: Partial<Answers> | null | undefined = detail.verification_answers) {
-  const when = (value: string | null) => value ? new Date(value).toLocaleString(lang === "kk" ? "kk-KZ" : "ru-KZ", { timeZone: "Asia/Qyzylorda", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—";
+  const when = (value: string | null) => kzDateTime(value, { timeZone: "Asia/Qyzylorda" });
   const amount = detail.amount === undefined ? "—" : `${Number(detail.amount).toLocaleString("ru-RU", { maximumFractionDigits: 2 })} ₸`;
   const reasons = detail.reasons.filter(reason => reason.score_delta !== 0 || reason.code.startsWith("QUESTIONNAIRE"));
   const signals = Object.keys(signalLabels).filter(key => detail.context?.[key as keyof NonNullable<Evaluation["context"]>] === true);
