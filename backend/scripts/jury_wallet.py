@@ -68,7 +68,10 @@ class JuryStorage:
                     soc_api_key=SecretStr(secrets.token_urlsafe(32)),
                     render_telegram_test=False,
                 )
-                db = build_engine(settings.database_url)
+                # The room's folder is deleted with the lease, so a commit there does not
+                # need to reach the disk. With fsync, one autopilot step made about 40 of
+                # them, which a slow disk can stretch into seconds.
+                db = build_engine(settings.database_url, disposable=True)
                 stack.push_async_callback(db.dispose)
                 sessions = build_session_factory(db)
                 redis = self.redis_for_slot(slot)
