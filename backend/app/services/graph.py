@@ -168,8 +168,11 @@ class GraphStore:
             data["weight"] += amount
             data["count"] += tx_count
             data["last_ts"] = max(data["last_ts"], ts)
+            data["first_ts"] = min(data["first_ts"], ts)
         else:
-            self._g.add_edge(source, target, weight=amount, count=tx_count, last_ts=ts)
+            # Aggregates hydrated from ``graph_edges`` only know the last settlement, so
+            # their first_ts is that time: history then looks younger, never older.
+            self._g.add_edge(source, target, weight=amount, count=tx_count, last_ts=ts, first_ts=ts)
         if transaction_id is not None:
             self._applied_pending.add(transaction_id)
 
@@ -195,6 +198,27 @@ class GraphStore:
     def transfer_count(self, source: str, target: str) -> int:
         edge = self._g.get_edge_data(source, target)
         return int(edge["count"]) if edge else 0
+
+    def pair_history(self, source: str, target: str) -> tuple[int, float] | None:
+        """Settled transfer count and the earliest settlement time known for the pair."""
+        edge = self._g.get_edge_data(source, target)
+        return (int(edge["count"]), float(edge["first_ts"])) if edge else None
+
+    def aged_counterparties(self, account_id: str, before_ts: float) -> tuple[int, float | None]:
+        """Distinct counterparties first paid or paid by before ``before_ts``; earliest time."""
+        if account_id not in self._g:
+            return 0, None
+        self._check_degree(account_id)
+        g = self._g
+        first: dict[str, float] = {}
+        for src, dst, d in (
+            *g.in_edges(account_id, data=True),
+            *g.out_edges(account_id, data=True),
+        ):
+            peer = src if dst == account_id else dst
+            first[peer] = min(first.get(peer, float(d["first_ts"])), float(d["first_ts"]))
+        aged = sum(ts <= before_ts for ts in first.values())
+        return aged, min(first.values(), default=None)
 
     def accounts_on_device(self, device_id: str) -> set[str]:
         accounts = self._device_accounts.get(device_id, set())

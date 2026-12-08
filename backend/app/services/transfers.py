@@ -14,7 +14,7 @@ from decimal import Decimal
 from typing import Any
 
 from redis.exceptions import RedisError
-from sqlalchemy import and_, case, exists, func, or_, select
+from sqlalchemy import and_, case, exists, func, or_, select, union_all
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -69,10 +69,14 @@ from app.services import duress_pin as duress_pin_service
 from app.services.antifraud import (
     ACTIVE_HOLD_RULE,
     AMOUNT_SPIKE_RATIO,
+    COLLECTION_ACCOUNT_MIN_AGE_S,
+    COLLECTION_MIN_AGED_COUNTERPARTIES,
     NEW_PAYEE_NIGHT_RULE,
     POST_CALL_PAYMENT_RULE,
     AntifraudEngine,
     Evaluation,
+    PayeeHistory,
+    RecipientHistory,
     TransferContext,
     is_large_first_day_followup,
     split_total_threshold,
@@ -777,6 +781,7 @@ class TransferService:
             remote_access_apps=tuple(req.context.remote_access_apps),
             screen_share_active=req.context.screen_share_active,
             **await self._client_evidence(sender.id, datetime.now(UTC)),
+            **await self._relationship_evidence(sender.id, recipient.id, datetime.now(UTC)),
         )
         return (
             recipient,
@@ -1225,6 +1230,62 @@ class TransferService:
             "rule_night_off": rules.night_transfers_off,
         }
 
+    async def _relationship_evidence(
+        self, sender_id: uuid.UUID, recipient_id: uuid.UUID, now: datetime
+    ) -> dict[str, Any]:
+        """Ledger evidence for the established-recipient rule, read under the sender lock.
+
+        Reports about the recipient (approved or not) rule the relief out. Pair and
+        recipient history come from settled transfers; with no ledger rows the engine
+        falls back to the settled graph, whose aggregates can only make history younger.
+        """
+        settled_at = func.coalesce(Transaction.resolved_at, Transaction.created_at)
+        approved = and_(Transaction.status == TransactionStatus.APPROVED, settled_at <= now)
+        count, first = (
+            await self.session.execute(
+                select(func.count(), func.min(settled_at)).where(
+                    Transaction.sender_id == sender_id,
+                    Transaction.recipient_id == recipient_id,
+                    approved,
+                )
+            )
+        ).one()
+        cutoff = now - timedelta(seconds=COLLECTION_ACCOUNT_MIN_AGE_S)
+        outgoing = select(Transaction.recipient_id.label("peer"), settled_at.label("at")).where(
+            Transaction.sender_id == recipient_id, approved
+        )
+        incoming = select(Transaction.sender_id.label("peer"), settled_at.label("at")).where(
+            Transaction.recipient_id == recipient_id, approved
+        )
+        moves = union_all(outgoing, incoming).subquery()
+        aged = (
+            select(moves.c.peer)
+            .where(moves.c.at <= cutoff)
+            .distinct()
+            .limit(COLLECTION_MIN_AGED_COUNTERPARTIES)
+            .subquery()
+        )
+        earliest = await self.session.scalar(select(func.min(moves.c.at)))
+        peers = await self.session.scalar(select(func.count()).select_from(aged))
+        return {
+            "recipient_reports": await stoplist.reporters(self.session, recipient_id),
+            "payee_history": (
+                PayeeHistory(
+                    int(count), (first if first.tzinfo else first.replace(tzinfo=UTC)).timestamp()
+                )
+                if count
+                else None
+            ),
+            "recipient_history": (
+                RecipientHistory(
+                    int(peers or 0),
+                    (earliest if earliest.tzinfo else earliest.replace(tzinfo=UTC)).timestamp(),
+                )
+                if earliest is not None
+                else None
+            ),
+        }
+
     async def _revalidate_release(self, tx: Transaction, now: datetime) -> Evaluation:
         sender = await self._get_account(tx.sender_id)
         await self._refresh_device_peers(sender, tx.recipient, tx.device_id)
@@ -1260,6 +1321,7 @@ class TransferService:
             remote_access_apps=tuple(original.remote_access_apps),
             screen_share_active=original.screen_share_active,
             **await self._client_evidence(tx.sender_id, now, loans_at=tx.created_at),
+            **await self._relationship_evidence(tx.sender_id, tx.recipient_id, now),
         )
         ctx = self.engine.trusted_context(ctx, known_device_id=sender.device_id)
         evaluation = await self.engine.evaluate(ctx, record_attempt=False)

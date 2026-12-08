@@ -11,7 +11,8 @@ engine (behavioral, velocity, graph and ML layers on fakeredis) in time order:
 * rules + the shipped model;
 * rules + a model trained on days 1-30 of this stream (time split);
 * leave-one-scheme-out: the same, with one scheme removed from training;
-* rules only without the new-payee rules (daily limit, split, test transfer).
+* rules only without the new-payee rules (daily limit, split, test transfer);
+* rules only and rules + the shipped model without the established-recipient rule.
 
 Metrics use days 31-45 only. Production thresholds decide what settles: a paused
 honest payment is released after the questionnaire; a paused fraud payment stops the
@@ -509,6 +510,12 @@ def measure(stream: Stream, run: Replay) -> dict[str, Any]:
     for e, s in honest:
         by_kind[e.kind].append(s)
     pause = antifraud.COOLING_OFF_THRESHOLD
+    # Absolute honest pauses; a collection is split into the shares and the payout.
+    pauses_by_kind = Counter(
+        e.kind + ("_payout" if e.recipient.startswith("restaurant") else "")
+        for e, s in honest
+        if s >= pause
+    )
     fixed = []
     for target in FALSE_PAUSE_TARGETS:
         t = next(t for t in range(0, 102) if false_pause(t) <= target)
@@ -525,6 +532,8 @@ def measure(stream: Stream, run: Replay) -> dict[str, Any]:
             "pause_threshold": pause,
             "false_pause_rate": round(false_pause(pause), 5),
             "false_block_rate": round(false_pause(antifraud.BLOCK_THRESHOLD), 5),
+            "honest_pauses": sum(pauses_by_kind.values()),
+            "honest_pauses_by_kind": dict(sorted(pauses_by_kind.items())),
             **caught(pause),
             "honest_pause_rate_by_kind": {
                 k: round(sum(s >= pause for s in v) / len(v), 4) for k, v in sorted(by_kind.items())
@@ -547,6 +556,22 @@ def disable_new_payee_rules() -> dict[str, Any]:
     for name, value in off.items():
         setattr(antifraud, name, value)
     return saved
+
+
+def disable_established_rule() -> dict[str, Any]:
+    """The "before" engine: no payee is ever established, no share is ever small."""
+    saved = {
+        name: getattr(antifraud, name)
+        for name in ("ESTABLISHED_PAIR_MIN_SETTLED", "COLLECTION_SHARE_MAX_KZT")
+    }
+    antifraud.ESTABLISHED_PAIR_MIN_SETTLED = 10**12  # type: ignore[misc]
+    antifraud.COLLECTION_SHARE_MAX_KZT = -1  # type: ignore[misc]
+    return saved
+
+
+def restore(saved: dict[str, Any]) -> None:
+    for name, value in saved.items():
+        setattr(antifraud, name, value)
 
 
 def training_rows(
@@ -591,8 +616,17 @@ async def run(
             stream, await replay(stream, NoUplift())
         )
     finally:
-        for name, value in saved.items():
-            setattr(antifraud, name, value)
+        restore(saved)
+    saved = disable_established_rule()
+    try:
+        variants["rules_only_without_established_rule"] = measure(
+            stream, await replay(stream, NoUplift())
+        )
+        variants["rules_plus_shipped_model_without_established_rule"] = measure(
+            stream, await replay(stream, get_model(allow_training=False))
+        )
+    finally:
+        restore(saved)
     test_events = [e for e in stream.events if e.scored and e.day >= TRAIN_DAYS]
     return {
         "generated_by": "backend/scripts/benchmark_final.py",
