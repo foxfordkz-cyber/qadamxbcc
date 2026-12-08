@@ -46,6 +46,7 @@ async function enter(page,baseURL,fixture={}) {
     else if(path==="requests")json={request_id:ids[0]};
     else if(path==="api/transfers/evaluate"){
       fixture.evaluated=route.request().postDataJSON();
+      if(fixture.pins && fixture.evaluated.pin!==fixture.pins.pin)return route.fulfill({status:403,json:{detail:"pin_invalid"},headers:{"access-control-allow-origin":"*"}});
       json={...items[0],recipient:{display_name:"Арман"},reasons:[],risk_score:0,context:fixture.evaluated.context};
     }
     else if(path==="wallet/operations")json={items:fixture.operations || items};
@@ -78,6 +79,10 @@ async function enter(page,baseURL,fixture={}) {
       fixture.contacts=fixture.contacts.map(c=>({...c,revoke_at:"2026-12-07T19:00:00Z"}));json=fixture.contacts[0];
     }
     else if(path.endsWith("trusted-contacts"))json={contacts:fixture.contacts||[]};
+    else if(path==="protection/pin"){
+      if(route.request().method()==="PUT")fixture.pins=route.request().postDataJSON();
+      json={configured:Boolean(fixture.pins)};
+    }
     else if(path==="protection/rules"){
       if(route.request().method()==="POST"){fixture.rulesSent=route.request().postDataJSON();}
       json={max_new_recipient_kzt:null,night_transfers_off:false,relax_delay_hours:24,pending:[],...fixture.rulesSent};
@@ -526,4 +531,33 @@ test("the client saves a new-recipient limit and switches the credit lock on",as
   await page.locator("[data-action=credit-lock-on]").click();
   await expect(page.locator("[data-action=credit-lock-off]")).toBeVisible();
   await page.screenshot({path:"test-results/my-rules.png",fullPage:true});
+});
+
+test("the client sets two PINs and the transfer carries the typed one",async({page,baseURL})=>{
+  const fixture={};await enter(page,baseURL,fixture);
+  await page.locator("[data-nav=safety]").click();
+  await page.locator("[data-action=pin]").click();
+  const form=page.locator("#pin-form");
+  for(const [name,value] of [["pin","4821"],["pin_again","4821"],["duress_pin","4821"]])await form.locator(`[name=${name}]`).fill(value);
+  await form.locator("button").click();
+  await expect(page.getByRole("alert")).toContainText("отличаться");
+  expect(fixture.pins).toBeUndefined();
+  for(const [name,value] of [["pin","4821"],["pin_again","4821"],["duress_pin","1357"]])await form.locator(`[name=${name}]`).fill(value);
+  await form.locator("button").click();
+  await expect.poll(()=>fixture.pins).toEqual({pin:"4821",duress_pin:"1357"});
+  await expect(page.getByRole("status")).toContainText("Сохранено");
+  await page.screenshot({path:"test-results/pin-setup.png",fullPage:true});
+  await page.locator("[data-nav=home]").click();
+  await page.locator("[data-action=transfer]").click();
+  await page.locator("[name=recipient_phone]").selectOption("+77010000002");
+  await page.locator("[name=amount]").fill("22000");
+  await page.locator("#transfer-form button").click();
+  await page.locator("#confirm-pin").fill("0000");
+  await page.locator("[data-action=submit-transfer]").click();
+  await expect(page.getByRole("alert")).toContainText("Неверный PIN");
+  await page.locator("#confirm-pin").fill("4821");
+  await page.screenshot({path:"test-results/pin-confirm.png",fullPage:true});
+  await page.locator("[data-action=submit-transfer]").click();
+  await expect(page.locator("#confirm-pin")).toHaveCount(0);
+  expect(fixture.evaluated.pin).toBe("4821");
 });

@@ -102,6 +102,19 @@ async def test_room_key_and_signed_partner_advisory(
             intent.verified_at = utcnow() - timedelta(minutes=3)
             await db.commit()
         assert (await http.post(evaluate, json=body, headers=owner)).status_code == 428
+        # A signed payment still carries the typed PIN to the core, unmasked.
+        pins = {"pin": "4821", "duress_pin": "1357"}
+        saved = await http.put(BASE + "/protection/pin", json=pins, headers=owner)
+        assert saved.status_code == 200, saved.text
+        async with room.state.resources.session_factory() as db:
+            intent = await db.get(SignedIntent, uuid.UUID(request_id))
+            assert intent
+            intent.verified_at = utcnow()
+            await db.commit()
+        wrong = await http.post(evaluate, json=body | {"pin": "0000"}, headers=owner)
+        assert wrong.status_code == 403, wrong.text
+        paid = await http.post(evaluate, json=body | {"pin": "4821"}, headers=owner)
+        assert paid.status_code == 200, paid.text
         route = BASE + f"/wallet/cases/{case_id}/partner-signal"
         assert (await http.get(route, headers=owner)).status_code == 403
         # Bring this old synthetic history finding inside the advisory's 24-hour window.
