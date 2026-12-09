@@ -441,3 +441,4 @@ button.appbar-back:hover:not(:disabled) { background: var(--surface-3); }
 }
 .phone-stage.is-bare .amount-pills button { min-height: 40px; }
 .phone-stage.is-bare .field-heading .segmented button { min-height: 36px; }
+.mobile-explainer-shield { margin: 0 0 2px -8px; }

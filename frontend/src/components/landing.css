@@ -444,3 +444,6 @@ body:has(.public-home) { background: #F5F5FA; }
   .req-row, .proof-card, .land-more, .soc-mock, .arch, .tech-facts li, .public-app { animation: none !important; }
   .hd-view { transition: none; }
 }
+/* The SOC's 3D shield heads the bank section, next to the SOC preview. */
+.bank-shield { margin: 0 0 6px; }
+@media (max-width: 600px) { .bank-shield { width: 96px; } }

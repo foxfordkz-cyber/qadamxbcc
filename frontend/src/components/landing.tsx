@@ -12,6 +12,7 @@ import { TextSizeToggle } from "./text-size";
 import { MobileQr } from "./mobile-qr";
 import { DropNetwork } from "./drop-network";
 import { HeroDemo } from "./hero-demo";
+import { ShieldArt } from "./shield-art";
 import type { DropStage } from "./drop-scene";
 import { ScenarioPolicy } from "./scenario-policy";
 import { ModelTrial } from "./model-trial";
@@ -189,6 +190,7 @@ export function Landing({ tourEnabled }: { tourEnabled: boolean }) {
 
     <section id="bank" className="land-bank" aria-labelledby="bank-title">
       <div className="bank-copy">
+        <ShieldArt size="md" className="bank-shield" />
         <p className="eyebrow">{L("bankEyebrow")}</p>
         <h2 id="bank-title">{L("bankTitle")}</h2>
         <p>{L("bankLead")}</p>

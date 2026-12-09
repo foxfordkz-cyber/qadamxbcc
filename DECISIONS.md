@@ -278,3 +278,19 @@ From `docs/BANK_DESIGN_COMPARISON.md`, items 1–3.
   - The Android download leaves the hero but stays in the nav, the closing block and the footer.
   - Without the tour (pilot) the hero keeps the download button.
 - Screenshots at 390 and 1440 px in kk and ru: `docs/screenshots/bank-borrow/`. No horizontal overflow; three chips on `/mobile?screen=transfer` in every case.
+
+## One 3D shield shared by the site and the SOC (9 Dec 2026)
+
+Item 4 of `docs/BANK_DESIGN_COMPARISON.md`. Kaspi, Halyk and BCC each carry one 3D object or photo. We used the drawn card as decoration on the landing hero and the `/pitch` cover.
+
+- **The object.** The wallet SOC shows `img3d/shield.webp` on every approved transfer, and the same file was already in `frontend/public/media/3d/shield.webp`, unused. A new `ShieldArt` component (`shield-art.tsx`/`.css`) shows it with a slow float, a floor shadow and an optional green glow; reduced motion stops the float. No new image was added.
+- **Where it goes:**
+  - The `/pitch` cover, instead of the card. The glow and the "paused · 15:00" / "money on the account" chips arrive two seconds in.
+  - The landing's "For the bank" section, above the eyebrow, next to the SOC preview.
+  - The `/mobile` desktop explainer (≥960 px), above the eyebrow.
+- **Where the card stays:**
+  - The `/pitch` freeze slide and the `/pitch/web` hold section, where a freezing account is the story.
+  - Inside the app itself: the wallet card, the receipt and the cooling sheet.
+  - The `/download/android` phone mock-up, which is an app screen.
+- `docs/STAGE_STORY.md` does not mention the card, so the stage script is unchanged.
+- Screenshots: `docs/screenshots/shield-3d/`. The landing at 390 and 1440 px, `/mobile` at 1440 px and the `/pitch` cover at 1920 px, kk and ru. No horizontal overflow; the image loads (384 px) in every case.

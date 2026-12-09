@@ -34,6 +34,7 @@ import { resetStaticDemo } from "@/lib/static-api";
 import type { RecoveryRecord } from "@/lib/recovery";
 import { readAppTab, saveAppTab, type AppTab } from "@/lib/app-tab-session";
 import { CollectionComparison, CollectionReplayInspector } from "./collection-comparison";
+import { ShieldArt } from "./shield-art";
 
 const STATIC_DEMO = process.env.NEXT_PUBLIC_BCC_STATIC === "1";
 const JuryTour = dynamic(() => import("./jury-tour"));
@@ -396,6 +397,7 @@ function App({ config, layout = "full" }: { config: AppConfig; layout?: AppLayou
         <TransferPhone bare config={config} form={form} setForm={setForm} recipientType={recipientType} setRecipientType={setRecipientType} busy={busy} blocked={hasUnknown} submissionPaused={!!submissionRetryAt} completed={completedIdentity === identity} error={error} sensor={sensor} onSubmit={duress => void evaluate(form, undefined, undefined, duress)} result={result} amount={resultAmount} onReview={() => result && void review(result.transaction_id)} onReviewReturn={id => void review(id)} onNewTransfer={freshTransfer} />
       </div>
       <aside className="mobile-explainer" aria-labelledby="mobile-explainer-title">
+        <ShieldArt size="sm" className="mobile-explainer-shield" />
         <p className="mobile-explainer-eyebrow">{mobileText(lang, "explainEyebrow")}</p>
         <h1 id="mobile-explainer-title">{mobileText(lang, "explainTitle")}</h1>
         <h2>{mobileText(lang, "explainTry")}</h2>

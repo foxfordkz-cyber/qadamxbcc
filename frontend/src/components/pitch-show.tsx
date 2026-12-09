@@ -14,6 +14,7 @@ import { CountUp } from "./count-up";
 import { DropNetwork } from "./drop-network";
 import type { DropStage } from "./drop-scene";
 import { FxCard } from "./fx-card";
+import { ShieldArt } from "./shield-art";
 import { HeroDemo } from "./hero-demo";
 import { useReducedMotion } from "./use-fx-tier";
 import "./landing.css";
@@ -156,7 +157,7 @@ export function PitchShow() {
     <div className="sh-stage" style={{ width: W, height: H, transform: `translate(-50%, -50%) scale(${scale})` }}>
       {SLIDES.map((item, i) => <section key={item.id} className={`sh-slide sh-s-${item.id} sh-${item.tone}`} data-on={i === index || undefined} aria-hidden={i !== index} aria-label={`${i + 1} / ${SLIDES.length}`}>
         <header className="sh-mark"><BrandMark size={36} /><span>Saq Bol</span><small>{String(i + 1).padStart(2, "0")} / {SLIDES.length}</small></header>
-        {item.id === "cover" && <Cover on={on("cover")} near={near("cover")} p={p} LT={LT} />}
+        {item.id === "cover" && <Cover on={on("cover")} p={p} />}
         {item.id === "scam" && <Scam on={on("scam")} p={p} />}
         {item.id === "blind" && <Blind p={p} />}
         {item.id === "layers" && <Layers p={p} />}
@@ -202,8 +203,8 @@ function Title({ kicker, children, light = false }: { kicker: string; children: 
 }
 
 /* 01 · Cover: the card freezes every few seconds */
-function Cover({ on, near, p, LT }: { on: boolean; near: boolean; p: Tr; LT: LTr }) {
-  // The card freezes once, two seconds in, and stays frozen: that is the product.
+function Cover({ on, p }: { on: boolean; p: Tr }) {
+  // Two seconds in the shield lights up and the "paused" chips arrive, then it stays: that is the product.
   const [phase, setPhase] = useState(0);
   useEffect(() => {
     if (!on) { setPhase(0); return; }
@@ -220,7 +221,8 @@ function Cover({ on, near, p, LT }: { on: boolean; near: boolean; p: Tr; LT: LTr
       </ul>
     </div>
     <div className="sh-cover-card sh-in" style={d(2)}>
-      {near && <FxCard size="hero" state={phase ? "frozen" : "idle"} ring={phase ? 1 : 0} label={LT("heroCardLabel")} />}
+      {/* The cover carries the SOC's 3D shield; the card stays for the freeze slide, where it is the story. */}
+      <ShieldArt size="lg" on={!!phase} />
       <span className={`sh-chip sh-chip-hold${phase ? " is-on" : ""}`}><i />{p(["Аударым кідіртілді · 15:00", "Перевод на паузе · 15:00"])}</span>
       <span className={`sh-chip sh-chip-safe${phase ? " is-on" : ""}`}><Check size={18} />{p(["Ақша шотта", "Деньги на счёте"])}</span>
     </div>
