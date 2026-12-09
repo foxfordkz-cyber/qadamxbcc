@@ -95,6 +95,20 @@ function maskRecipient(value: string, type: RecipientType) {
   return value;
 }
 
+/** "Aa" for large text. mobile-client.css scales the phone while any .phone-text-size is pressed. */
+export function PhoneTextSize({ label }: { label: string }) {
+  const [largeText, setLargeText] = useState(false);
+  useEffect(() => {
+    try { setLargeText(localStorage.getItem("saqbol.a11y.large") === "true"); } catch { /* Storage is optional. */ }
+  }, []);
+  function toggleText() {
+    const value = !largeText;
+    setLargeText(value);
+    try { localStorage.setItem("saqbol.a11y.large", String(value)); } catch { /* Keep the preference for this visit. */ }
+  }
+  return <button type="button" className="phone-text-size" aria-label={label} title={label} aria-pressed={largeText} onClick={toggleText}>Аа</button>;
+}
+
 export function TransferPhone({ config, form, setForm, recipientType, setRecipientType, busy, blocked = false, submissionPaused = false, completed = false, error, onSubmit, sensor, result, amount, onReview, onReviewReturn, onNewTransfer, onCallCheck, bare = false }: Props) {
   const { lang, t } = useLocale();
   const m = (key: Parameters<typeof mobileText>[1]) => mobileText(lang, key);
@@ -108,15 +122,6 @@ export function TransferPhone({ config, form, setForm, recipientType, setRecipie
   const payeeKey = recipientType + ":" + form.recipient;
   const payeeRef = recipientRef(recipientType, form.recipient);
   const awaitingPayee = payeeEnabled && !!payeeRef && verifiedFor !== payeeKey;
-  const [largeText, setLargeText] = useState(false);
-  useEffect(() => {
-    try { setLargeText(localStorage.getItem("saqbol.a11y.large") === "true"); } catch { /* Storage is optional. */ }
-  }, []);
-  function toggleText() {
-    const value = !largeText;
-    setLargeText(value);
-    try { localStorage.setItem("saqbol.a11y.large", String(value)); } catch { /* Keep the preference for this visit. */ }
-  }
   useEffect(() => {
     const update = () => setOffline(!navigator.onLine);
     update(); window.addEventListener("online", update); window.addEventListener("offline", update);
@@ -212,15 +217,16 @@ export function TransferPhone({ config, form, setForm, recipientType, setRecipie
   return <div className={`phone-stage${bare ? " is-bare" : ""}`} data-risk={risk}>
     <section className="phone-frame" aria-label={t("mobile")}>
       {!bare && <div className="phone-status" aria-hidden="true"><span>9:41</span><i /><div><Signal size={14} /><Wifi size={14} /><BatteryFull size={19} /></div></div>}
-      <header className="phone-appbar">
+      {bare && screen === "home" ? <h2 className="sr-only">{title}</h2> : <header className="phone-appbar">
         {screen === "transfer" && step === "family" && !receipt
           ? <button type="button" className="appbar-back" disabled={busy} onClick={() => setStep("confirm")} aria-label={m("familyReturn")}><ArrowLeft size={20} /></button>
           : screen === "transfer" && step === "confirm" && !receipt
           ? <button type="button" className="appbar-back" disabled={busy} onClick={() => setStep("details")} aria-label={m("editCta")}><ArrowLeft size={20} /></button>
           : screen !== "home" ? <button className="appbar-back" type="button" aria-label={m("tabHome")} disabled={busy} onClick={() => setScreen("home")}><ArrowLeft size={20} /></button> : <span />}
         <div className="appbar-title"><h2>{title}</h2>{screen === "transfer" && !receipt && (step === "details" || step === "confirm") && <small>{step === "confirm" ? 2 : 1} / 2 · {m("stepOf")}</small>}</div>
-        <div className="phone-toolbar-actions"><button type="button" className="phone-text-size" aria-label={m("largeText")} title={m("largeText")} aria-pressed={largeText} onClick={toggleText}>Аа</button><span className="demo-tag">{config.accountMode === "test" ? t("testAccounts") : config.mode === "demo" ? m("demoBadge") : t("pilotMode")}</span></div>
-      </header>
+        {/* On /mobile the page header carries "Aa" and the strip carries the mode, so the phone keeps one row. */}
+        {bare ? <span className="appbar-spacer" aria-hidden="true" /> : <div className="phone-toolbar-actions"><PhoneTextSize label={m("largeText")} /><span className="demo-tag">{config.accountMode === "test" ? t("testAccounts") : config.mode === "demo" ? m("demoBadge") : t("pilotMode")}</span></div>}
+      </header>}
       <div className="phone-body">
         {offline && <p className="phone-alert warning" role="status">{m("offline")}</p>}
         {screen === "home" ? <section className="mobile-tool home-tools">
@@ -355,7 +361,7 @@ export function TransferPhone({ config, form, setForm, recipientType, setRecipie
         </form>}
       </div>
       <nav className="phone-tabbar" aria-label={t("mobile")}>
-        {([["home", "tabHome", House], ["transfer", "tabTransfers", ArrowLeftRight], ["circle", "circle", Users], ["scam", "scam", ScanText]] as const).map(([page, label, Icon]) =>
+        {([["home", "tabHome", House], ["transfer", "tabTransfers", ArrowLeftRight], ["circle", "tabCircle", Users], ["scam", "tabScam", ScanText]] as const).map(([page, label, Icon]) =>
           <button key={page} type="button" className={screen === page ? "active" : ""} aria-current={screen === page ? "page" : undefined}
             disabled={busy} onClick={() => setScreen(page)}><Icon size={18} aria-hidden="true" />{m(label)}</button>)}
       </nav>

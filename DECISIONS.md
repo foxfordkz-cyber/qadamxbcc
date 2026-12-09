@@ -238,3 +238,11 @@ Decision: keep the customer-facing decision exactly as it was and add an alert q
 Result on days 31–45 with the model trained on days 1–30, 1 % budget: 0.62 % honest alerts, 95.2 % of fraud money and 86.2 % of fraud transfers, against 51.6 % by decision score. Without paste: 93.5 % at 0.79 %. The shipped v3 (trained on another generator) gives 61.8 % with the days 1–30 cut and 79.8 % with the test-day cut.
 
 Disclosure: the days 1–30 model learns our own generator, so 95.2 % is an upper bound; v3's 61.8–79.8 % is the more transferable figure. Numbers from other teams use their own data and metrics and are not directly comparable. This changes the order of the SOC queue, not who gets paused.
+
+## /mobile: card and balance on the first screen (9 Dec 2026)
+
+Problem: on a 390 px phone `/mobile` showed four rows of service controls before the balance (header, a full-width green "Jury room", "Team wallet / Android" links, "Home · Aa · Reading mode"), about 200–300 of 844 px. Two equally bright green buttons ("Jury room" and "Send money") competed, and there were three entry points. On desktop the wallet stretched to a ~500 px card.
+
+Decision: one thin dark strip on top carries the mode label, "Jury room" and the APK link. One header row carries the brand, "Aa", ҚАЗ/РУС and a single soft "Sign in" (team wallet). On the phone the home screen has no title row: the tab bar already says "Home", and the screen title stays as an `sr-only` heading. Inner screens keep the back button and title. "Send money" is now the only bright green button. From 960 px the same wallet sits in a phone frame (its body scrolls inside) with a three-step explanation beside it. The tab labels are short ("Тексеру"/"Проверка", ru "Близкие") and never wrap; the home list keeps the full names. The jury link keeps the `.jury-entry` class that the jury-tour QA script reads.
+
+Result: the chrome above the balance went from about 300 px (ru) to about 96 px; the card, balance, "Send money", the protection list and the tab bar all fit in 390×844. Screenshots: `docs/screenshots/mobile-first-screen/{before,after}/`.
