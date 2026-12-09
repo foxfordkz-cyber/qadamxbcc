@@ -220,15 +220,17 @@ async def return_duress_hold(
 
 class OutreachClose(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    outcome: Literal["reached", "no_answer", "not_victim", "declined"]
+    outcome: Literal["reached", "no_answer", "not_victim", "declined", "money_returned"]
 
 
-def _task_out(task: OutreachTask) -> dict[str, object]:
+def _task_out(task: OutreachTask, names: dict[uuid.UUID, str]) -> dict[str, object]:
     return {
         "id": task.id,
         "hub_id": task.hub_id,
         "client_id": task.client_id,
+        "client": names.get(task.client_id, "***"),
         "via": task.via,
+        "drop": names.get(task.drop_id) if task.drop_id else None,
         "payments": task.payments,
         "amount_kzt": str(task.total_kzt),
         "last_paid_at": task.last_paid_at,
@@ -247,6 +249,23 @@ async def warn_hub_payers(account_id: uuid.UUID, session: SessionDep) -> dict[st
         raise HTTPException(exc.status, exc.code) from exc
 
 
+@router.get("/hubs/{account_id}/outreach/preview")
+async def preview_hub_payers(
+    account_id: uuid.UUID, session: SessionDep, response: Response
+) -> dict[str, object]:
+    """What the button would do: masked senders, amounts and drops. Creates nothing."""
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return await outreach.preview(session, account_id)
+    except outreach.OutreachError as exc:
+        raise HTTPException(exc.status, exc.code) from exc
+
+
+async def _names(session: SessionDep, tasks: list[OutreachTask]) -> dict[uuid.UUID, str]:
+    ids = {t.client_id for t in tasks} | {t.drop_id for t in tasks if t.drop_id}
+    return await outreach.masked_names(session, ids)
+
+
 @router.get("/outreach/tasks")
 async def outreach_queue(
     session: SessionDep,
@@ -255,7 +274,8 @@ async def outreach_queue(
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> dict[str, list[dict[str, object]]]:
     tasks = await outreach.queue(session, state=state, hub_id=hub_id, limit=limit)
-    return {"items": [_task_out(task) for task in tasks]}
+    names = await _names(session, tasks)
+    return {"items": [_task_out(task, names) for task in tasks]}
 
 
 @router.post("/outreach/tasks/{task_id}/close")
@@ -267,9 +287,8 @@ async def close_outreach_task(
 ) -> dict[str, object]:
     try:
         actor = four_eyes.officer(officer)
-        return _task_out(
-            await outreach.close_task(session, task_id, outcome=body.outcome, officer=actor)
-        )
+        task = await outreach.close_task(session, task_id, outcome=body.outcome, officer=actor)
+        return _task_out(task, await _names(session, [task]))
     except four_eyes.ApprovalError as exc:
         raise HTTPException(exc.status, exc.code) from exc
     except outreach.OutreachError as exc:

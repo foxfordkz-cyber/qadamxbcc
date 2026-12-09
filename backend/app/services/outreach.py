@@ -30,7 +30,9 @@ MIN_DROP_SENDERS: Final = 2
 # Rate limits: tasks created per run, Telegram messages per minute (enforced by the worker).
 MAX_CLIENTS_PER_RUN: Final = 200
 MAX_TELEGRAM_PER_MINUTE: Final = 20
-OUTCOMES: Final = ("reached", "no_answer", "not_victim", "declined")
+OUTCOMES: Final = ("reached", "no_answer", "not_victim", "declined", "money_returned")
+# "No answer" is a retry: a later call may still record what happened.
+RETRYABLE: Final = "no_answer"
 
 CLIENT_WARNING: Final[dict[str, str]] = {
     "kk": (
@@ -237,6 +239,63 @@ async def run_for_hub(
     }
 
 
+def mask_name(full_name: str) -> str:
+    """First name and the initial of the surname: enough for a call, not a full identity."""
+    parts = full_name.split()
+    if len(parts) < 2:
+        return parts[0][:1] + "***" if parts else "***"
+    return f"{parts[0]} {parts[1][0]}."
+
+
+async def masked_names(session: AsyncSession, ids: set[uuid.UUID]) -> dict[uuid.UUID, str]:
+    if not ids:
+        return {}
+    rows = await session.execute(select(Account.id, Account.full_name).where(Account.id.in_(ids)))
+    return {row[0]: mask_name(row[1]) for row in rows}
+
+
+async def preview(
+    session: AsyncSession, hub_id: uuid.UUID, *, now: datetime | None = None
+) -> dict[str, object]:
+    """Who the button would warn, without creating anything. Names are masked."""
+    now = now or utcnow()
+    hub = await session.get(Account, hub_id)
+    if hub is None:
+        raise OutreachError(404, "account_not_found")
+    if not hub.is_flagged:
+        raise OutreachError(409, "hub_not_flagged")
+    found = await victims_of(session, hub_id, now)
+    shown = found[:MAX_CLIENTS_PER_RUN]
+    names = await masked_names(
+        session, {v.client_id for v in shown} | {v.drop_id for v in shown if v.drop_id}
+    )
+    with_contact = 0
+    items: list[dict[str, object]] = []
+    for victim in shown:
+        contact = bool(await contacts_for(session, victim.client_id))
+        with_contact += contact
+        items.append(
+            {
+                "client_id": victim.client_id,
+                "client": names.get(victim.client_id, "***"),
+                "via": victim.via,
+                "drop": names.get(victim.drop_id) if victim.drop_id else None,
+                "payments": victim.payments,
+                "amount_kzt": format(victim.total.quantize(Decimal("0.01")), "f"),
+                "last_paid_at": victim.last_paid_at,
+                "priority": priority(victim.total, victim.last_paid_at, now),
+                "trusted_contact": contact,
+            }
+        )
+    return {
+        "hub_id": hub_id,
+        "found": len(found),
+        "with_trusted_contact": with_contact,
+        "not_processed": max(0, len(found) - MAX_CLIENTS_PER_RUN),
+        "items": items,
+    }
+
+
 async def queue(
     session: AsyncSession, *, state: str = "open", hub_id: uuid.UUID | None = None, limit: int = 50
 ) -> list[OutreachTask]:
@@ -261,7 +320,7 @@ async def close_task(
     )
     if task is None:
         raise OutreachError(404, "task_not_found")
-    if task.state == "done":
+    if task.state == "done" and (task.outcome != RETRYABLE or outcome == RETRYABLE):
         return task
     task.state = "done"
     task.outcome = outcome
