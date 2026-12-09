@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from typing import Literal
 
 from fastapi.routing import APIRoute
 from pydantic import TypeAdapter
@@ -16,12 +17,20 @@ from app.api.v1 import (
     scam_check,
     trusted_contacts,
 )
-from app.integrations.scam_check import EXPLANATIONS, ScamCheckRequest, analyze
-from app.integrations.telegram.scam_check import COPY as SCAN_COPY
+from app.integrations.bot_scan import HEADINGS, TEXT, Verdict
+from app.integrations.scam_check import EXPLANATIONS, Language, ScamCheckRequest, analyze
 from app.integrations.timeline import LABELS
 from app.main import create_app
 
 DOCS = Path(__file__).resolve().parents[2] / "docs/integrations"
+
+
+LANGUAGES: tuple[Language, ...] = ("ru", "kk")
+STATUSES: tuple[Literal["signals_detected"] | Verdict, ...] = (
+    "signals_detected",
+    "no_known_signals",
+    "insufficient_context",
+)
 
 
 def export() -> None:
@@ -136,8 +145,11 @@ def export() -> None:
     texts = json.loads((DOCS / "ui_texts.json").read_text(encoding="utf-8"))
     texts["scam_check"] = {
         "statuses": {
-            code: {lang: SCAN_COPY[lang][code] for lang in ("ru", "kk")}
-            for code in ("signals_detected", "no_known_signals", "insufficient_context")
+            code: {
+                lang: TEXT[lang]["signals"] if code == "signals_detected" else HEADINGS[lang][code]
+                for lang in LANGUAGES
+            }
+            for code in STATUSES
         },
         "signals": {code: {"ru": value[0], "kk": value[1]} for code, value in EXPLANATIONS.items()},
     }

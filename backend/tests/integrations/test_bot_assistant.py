@@ -16,7 +16,9 @@ from aiogram.types import InlineKeyboardMarkup, Update
 from sqlalchemy import func, select
 
 from app.db.base import utcnow
+from app.integrations import bot_scan
 from app.integrations.models import ContactNotification, GuardianReport, TrustedContact
+from app.integrations.scam_check import Language
 from app.integrations.telegram.assistant_ui import COMMANDS, COPY, configure_commands, display
 from app.integrations.telegram.bot import build_ingress_router
 from app.integrations.telegram.guardian import TEXT, menu
@@ -449,14 +451,16 @@ async def test_command_registration_private_localized_and_no_sends(chat: Chat) -
 
 
 @pytest.mark.parametrize("lang", ["ru", "kk"])
-async def test_private_scan_menu_language_and_no_raw_persistence(chat: Chat, lang: str) -> None:
+async def test_private_scan_menu_language_and_no_raw_persistence(
+    chat: Chat, lang: Language
+) -> None:
     await chat.feed("g:" + lang)
     await chat.feed("s:begin")
     assert chat.last.text == SCAN[lang]["prompt"]
     state = chat.dp.fsm.get_context(bot=chat.bot, chat_id=123, user_id=123)
     assert set(await state.get_data()) == {"language", "scan_expires"}
     await chat.feed(text="Переведите деньги на безопасный счет. SYNTHETIC_SECRET")
-    assert SCAN[lang]["signals_detected"] in chat.last.text
+    assert bot_scan.TEXT[lang]["signals"] in chat.last.text
     assert "SYNTHETIC_SECRET" not in chat.last.text
     assert await state.get_data() == {"language": lang}
     assert chat.last.parse_mode is None
@@ -471,7 +475,7 @@ async def test_scan_is_invalidated_when_leaving_flow(chat: Chat, stop: str) -> N
     state = await chat.dp.fsm.get_context(bot=chat.bot, chat_id=123, user_id=123).get_data()
     assert "scan_expires" not in state
     await chat.feed(text="Переведите деньги на безопасный счет. SYNTHETIC_SECRET")
-    assert SCAN["ru"]["signals_detected"] not in chat.last.text
+    assert bot_scan.TEXT["ru"]["signals"] not in chat.last.text
     assert "SYNTHETIC_SECRET" not in chat.last.text
 
 

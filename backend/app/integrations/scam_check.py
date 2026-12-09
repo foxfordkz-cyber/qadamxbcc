@@ -275,3 +275,28 @@ def analyze(body: ScamCheckRequest) -> ScamCheckResult:
         limitation=LIMITATION[index],
         privacy=privacy,
     )
+
+
+def matched_phrases(text: str, limit: int = 4) -> list[str]:
+    """Words of the masked copy that made a rule fire. Numbers and secrets stay masked."""
+    value, _ = mask(text)
+    phrases: list[str] = []
+    for clause in re.split(r"[.!?;\n]+|\b(?:но|бірақ)\b|,\s*а\s+", value):
+        if len(clause.strip()) < 8 or NEGATED.search(clause):
+            continue
+        for code, (subject, action) in COMPILED.items():
+            first, second = subject.search(clause), action.search(clause)
+            if not first or not second:
+                continue
+            if code == "impersonation" and not re.search(MONEY + r"|установ|орнат", clause):
+                continue
+            for match in (first, second):
+                start, end = match.span()
+                while start and clause[start - 1].isalnum():
+                    start -= 1
+                while end < len(clause) and clause[end].isalnum():
+                    end += 1
+                phrase = clause[start:end].strip()[:60]
+                if phrase and phrase not in phrases:
+                    phrases.append(phrase)
+    return phrases[:limit]

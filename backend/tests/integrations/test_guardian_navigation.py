@@ -21,7 +21,11 @@ async def test_guardian_navigation_and_survey(
     request = AsyncMock(return_value=True)
     monkeypatch.setattr(bot.session, "make_request", request)
     dp = Dispatcher(events_isolation=SimpleEventIsolation())
-    dp.include_router(build_router(iw.factory, AsyncMock(return_value=True)))
+    dp.include_router(
+        build_router(
+            iw.factory, AsyncMock(return_value=True), b"k" * 32, AsyncMock(return_value=set())
+        )
+    )
     counter = 0
 
     async def feed(action: str | None = None) -> None:
@@ -106,7 +110,11 @@ async def test_guardian_ingress_boundary(
     request = AsyncMock(return_value=True)
     monkeypatch.setattr(bot.session, "make_request", request)
     dp = Dispatcher()
-    dp.include_router(build_router(iw.factory, AsyncMock(return_value=allowed)))
+    dp.include_router(
+        build_router(
+            iw.factory, AsyncMock(return_value=allowed), b"k" * 32, AsyncMock(return_value=set())
+        )
+    )
     try:
         await dp.feed_update(
             bot,

@@ -3,7 +3,7 @@
 import secrets
 import time
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
 
 from aiogram import F, Router
 from aiogram.dispatcher.event.bases import SkipHandler
@@ -210,11 +210,14 @@ async def recipient_view(
 
 
 def build_router(
-    factory: async_sessionmaker[AsyncSession], admitted: Callable[[int], Awaitable[bool]]
+    factory: async_sessionmaker[AsyncSession],
+    admitted: Callable[[int], Awaitable[bool]],
+    scan_key: bytes,
+    registry: Callable[[], Awaitable[Collection[str]]],
 ) -> Router:
     router = Router(name="guardian")
     router.include_router(build_report_router(factory, admitted))
-    router.include_router(build_scan_router(admitted))
+    router.include_router(build_scan_router(admitted, factory, scan_key, registry))
 
     commands = {
         "start": "home",
