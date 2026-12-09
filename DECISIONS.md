@@ -275,3 +275,12 @@ Result on the frozen days 31–45 (hash `c1df7e4c…`, one run after the thresho
 Disclosure: the forest learns the same generator as the test days, and the segment was chosen knowing which schemes were weak on earlier runs of those days, so 74.4 % and 65.6 % are upper bounds. In our generator no honest payer pastes details. In a real bank pasting a card number is common, so the threshold must be re-chosen on the bank's labelled transfers, starting in observation mode. The SOC queue barely improved. Leave-one-scheme-out does not apply to v4.
 
 Qaqpan's public repository has no licence file, so their message test sets were not downloaded or run.
+
+## Threshold simulator in SOC analytics (9 Dec 2026)
+
+`GET /mobile/v1/wallet/soc/threshold-simulation?days=&hold=&block=&limit=` replays the last N (default 500, max 2,000) transfers of the 7/30/90-day window under the current 40/75 and a proposed pair of cut-offs. Each transfer keeps its frozen initial `risk_score`; only the thresholds move, so the replay is deterministic and has no model or randomness in it.
+
+- Fraud = a live closed case labelled `confirmed_fraud` (same labels as the policy comparison). Everything else counts as honest, so "honest paused per 1,000" is an upper bound while labels are sparse.
+- "Stopped" means paused or blocked. Money sums are KZT only.
+- SOC cases per day = (pauses + blocks) / window days, or / the sample's own time span when the sample hit `limit`.
+- The wallet never recomputes: sliders re-query the endpoint on release, and the CSV and printed one-page report reuse that response.
