@@ -28,6 +28,7 @@ from app.api.v1 import (
 )
 from app.core.config import Settings, get_settings
 from app.core.resources import Resources
+from app.core.stand_lock import StandLock
 from app.integrations.config import get_integration_settings
 from app.integrations.errors import IntegrationError
 from app.ml.features import Features
@@ -86,6 +87,9 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
         max_bytes=cfg.max_request_bytes,
         per_minute=cfg.request_rate_limit_per_minute,
     )
+    if cfg.stand_lock:
+        key = cfg.presenter_key.get_secret_value() if cfg.presenter_key else ""
+        app.add_middleware(StandLock, key=key)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cfg.cors_origins,
@@ -101,7 +105,8 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
 
     @app.get("/health", tags=["meta"])
     async def health() -> dict[str, str]:
-        return {"status": "ok", "service": cfg.app_name}
+        body = {"status": "ok", "service": cfg.app_name}
+        return body | ({"lock": "on"} if cfg.stand_lock else {})
 
     @app.get("/ready", tags=["meta"], dependencies=[Depends(require_soc_access)])
     async def ready(request: Request) -> dict[str, str]:

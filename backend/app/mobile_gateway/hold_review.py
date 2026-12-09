@@ -8,17 +8,27 @@ from datetime import timedelta
 from sqlalchemy import exists, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.orm import aliased
 
 from app.db.base import utcnow
 from app.integrations.cases.hold_case import SYSTEM, Trigger, open_hold_case
 from app.integrations.cases.models import FraudCase
 from app.integrations.models import ContactNotification, GuardianReport
 from app.integrations.telegram.schemas import NotificationState
-from app.models import Transaction, TransactionStatus
+from app.models import RiskEvent, Transaction, TransactionStatus
 from app.models.family_approval import FamilyApproval
+from app.services.antifraud import AntifraudEngine
 from app.services.duress import return_due
+from app.services.transfers import TransferService
 
-__all__ = ["SYSTEM", "escalate_due", "escalate_unavailable", "monitor", "review"]
+__all__ = [
+    "SYSTEM",
+    "escalate_due",
+    "escalate_unavailable",
+    "monitor",
+    "recheck_postponed",
+    "review",
+]
 
 
 async def review(db: AsyncSession, tx: Transaction, *, trigger: Trigger) -> uuid.UUID:
@@ -114,12 +124,44 @@ async def escalate_unavailable(factory: async_sessionmaker[AsyncSession]) -> Non
                 await review(db, tx, trigger="approval_unavailable")
 
 
-async def monitor(factory: async_sessionmaker[AsyncSession]) -> None:
+async def recheck_postponed(
+    factory: async_sessionmaker[AsyncSession], engine: AntifraudEngine
+) -> None:
+    """Re-score holds whose postponed hour has passed. It never releases money."""
+    outcome = aliased(RiskEvent)
+    due = (
+        select(Transaction.id)
+        .join(RiskEvent, RiskEvent.transaction_id == Transaction.id)
+        .where(
+            Transaction.status == TransactionStatus.COOLING_OFF,
+            Transaction.cooling_until <= utcnow(),
+            RiskEvent.rule_code == "CUSTOMER_POSTPONED",
+            ~exists(
+                select(outcome.id).where(
+                    outcome.transaction_id == Transaction.id,
+                    outcome.rule_code.in_(["POSTPONE_ESCALATED", "POSTPONE_CLEARED"]),
+                )
+            ),
+        )
+        .order_by(Transaction.cooling_until, Transaction.id)
+    )
+    async with factory() as db:
+        ids = list(await db.scalars(due.limit(32)))
+    for key in ids:
+        async with factory() as db:
+            try:
+                await TransferService(db, engine).recheck_postponed(key)
+            except Exception:  # isolation boundary: one bad row must not stop the monitor
+                logging.getLogger(__name__).warning("Postponed re-check skipped one transfer")
+
+
+async def monitor(factory: async_sessionmaker[AsyncSession], engine: AntifraudEngine) -> None:
     while True:
         try:
             await escalate_due(factory)
             await escalate_unavailable(factory)
             await return_due(factory)
+            await recheck_postponed(factory, engine)
         except SQLAlchemyError:
             logging.getLogger(__name__).warning("Guardian deadline check unavailable")
         await asyncio.sleep(15)

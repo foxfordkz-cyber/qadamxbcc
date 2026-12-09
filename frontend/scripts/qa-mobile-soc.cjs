@@ -497,7 +497,7 @@ async function main() {
     // Recovery may reopen the held transfer's questionnaire here too; leave it on hold first.
     const reopened = phone.locator('dialog.cooling-modal[open]');
     await reopened.waitFor({ timeout: 5000 }).catch(() => {});
-    if (await reopened.isVisible()) await reopened.locator('.cooling-later .secondary').click();
+    if (await reopened.isVisible()) await reopened.locator('.cooling-later .cooling-leave').click();
     await phone.locator('.topbar').getByRole('button', { name: 'РУС', exact: true }).click();
     // Recovery may reopen this browser's last receipt (same origin storage); start a new transfer from it.
     await phone.locator('.phone-stage.is-bare').waitFor();

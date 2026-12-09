@@ -29,6 +29,8 @@ from sqlalchemy import select
 from app.api.deps import SessionDep
 from app.core.config import Settings
 from app.core.resources import Resources
+from app.core.stand_lock import HEADER as PRESENTER_HEADER
+from app.core.stand_lock import StandLock
 from app.integrations.capabilities import Principal, issue_token
 from app.integrations.config import IntegrationSettings
 from app.integrations.scam_check import EXPLANATIONS, GUIDANCE, LIMITATION, ScamCheckResult
@@ -44,7 +46,7 @@ CLIENT_PATHS = [
     ("POST", r"transfers/evaluate"),
     ("POST", rf"transfers/requests/{UUID_PATTERN}/abandon"),
     ("GET", rf"transfers/{UUID_PATTERN}"),
-    ("POST", rf"transfers/{UUID_PATTERN}/(?:resolve-cooling|cancel)"),
+    ("POST", rf"transfers/{UUID_PATTERN}/(?:resolve-cooling|cancel|postpone)"),
     ("POST", r"call-check"),
     ("GET", r"trusted-contacts"),
     ("POST", r"trusted-contacts"),
@@ -207,7 +209,9 @@ def create_mobile_app(
                 if not core.state.integration_settings.enabled:
                     yield
                     return
-                task = asyncio.create_task(monitor(app.state.resources.session_factory))
+                task = asyncio.create_task(
+                    monitor(app.state.resources.session_factory, app.state.resources.engine)
+                )
                 try:
                     async with mobile_worker(
                         cfg,
@@ -227,6 +231,9 @@ def create_mobile_app(
     install_compatibility(app, cfg)
     app.state.mobile_settings = cfg
     app.state.transfer_key_origin = transfer_key_origin
+    if core_cfg.stand_lock:
+        presenter = core_cfg.presenter_key.get_secret_value() if core_cfg.presenter_key else ""
+        app.add_middleware(StandLock, key=presenter)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=cfg.cors_origins,
@@ -257,7 +264,12 @@ def create_mobile_app(
 
     @app.get("/health")
     async def health() -> dict[str, str | bool]:
-        return {"status": "ok", "mode": "synthetic-test", "ephemeral_store": cfg.ephemeral_store}
+        body: dict[str, str | bool] = {
+            "status": "ok",
+            "mode": "synthetic-test",
+            "ephemeral_store": cfg.ephemeral_store,
+        }
+        return body | ({"lock": "on"} if core_cfg.stand_lock else {})
 
     from app.mobile_gateway.accounts import install_accounts
     from app.mobile_gateway.passwords import PasswordLogin, verify
@@ -461,6 +473,9 @@ def create_mobile_app(
                 icfg.signing_key.get_secret_value(),
                 ttl=60,
             )
+        # The core checks the stand lock again, so the presenter's key travels with the call.
+        if presenter_header := request.headers.get(PRESENTER_HEADER):
+            headers[PRESENTER_HEADER] = presenter_header
         key = request.headers.get("idempotency-key")
         if key:
             try:
