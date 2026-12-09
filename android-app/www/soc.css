@@ -738,3 +738,30 @@ html[data-theme="dark"] #app .sx-shell :is(#case-close > button, .sx-callback .p
 #app .sx-shell .sx-dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 10px 0 0; }
 #app .sx-shell .sx-dl dt { color: var(--sx-ink-2); }
 #app .sx-shell .sx-dl dd { margin: 0; }
+
+/* Four-eyes: stop-list proposals decided by a second officer. */
+#app .sx-shell .g-approvals { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; }
+#app .sx-shell .sx-approval-list { list-style: none; margin: 12px 0 0; padding: 0; }
+#app .sx-shell .sx-approval { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 14px 0; border-top: 1px solid var(--sx-line); }
+#app .sx-shell .sx-approval:first-child { border-top: 0; }
+#app .sx-shell .sx-approval > div:first-child { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; flex: 1 1 auto; }
+#app .sx-shell .sx-approval .sx-pill { height: 28px; padding: 0 12px; margin-top: 4px; font-size: .8rem; }
+#app .sx-shell .sx-approval b { color: var(--sx-ink); font-weight: 650; overflow-wrap: anywhere; }
+#app .sx-shell .sx-approval small { color: var(--sx-muted); font-size: .84rem; line-height: 1.4; overflow-wrap: anywhere; }
+#app .sx-shell .sx-approval-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; flex: none; }
+#app .sx-shell .sx-approval-actions .sx-primary { height: 44px; padding: 0 20px; }
+#app .sx-shell .sx-approval-actions .sx-soft { width: auto; height: 44px; margin: 0; padding: 0 18px; }
+#app .sx-shell .sx-propose { margin-top: var(--sx-gap); }
+#app .sx-shell .sx-propose-form { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+#app .sx-shell .sx-propose-form label { display: flex; flex-direction: column; gap: 6px; flex: 1 1 280px; color: var(--sx-muted); font-size: .86rem; }
+#app .sx-shell .sx-propose-form input { height: 52px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--sx-line); background: transparent; color: var(--sx-ink); font: inherit; font-size: 1rem; }
+@media (max-width: 900px) {
+  #app .sx-shell .g-approvals { grid-template-columns: minmax(0, 1fr); }
+  #app .sx-shell .sx-approval { flex-direction: column; align-items: stretch; }
+  #app .sx-shell .sx-approval-actions { justify-content: flex-start; }
+}
+/* Six tabs on a phone: keep each label on one line. */
+@media (max-width: 1079px) {
+  #app .sx-shell .sx-nav:has(> button:nth-child(6)) button { padding: 6px 0; font-size: .7rem; }
+  #app .sx-shell .sx-nav:has(> button:nth-child(6)) button span { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}

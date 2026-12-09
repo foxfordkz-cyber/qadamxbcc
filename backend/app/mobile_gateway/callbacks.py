@@ -259,7 +259,7 @@ async def record(
 
 def install_callbacks(app: FastAPI, cfg: MobileSettings, enabled: bool) -> None:
     def officer(identity: IdentityDep) -> Principal:
-        if identity.role != "admin" or identity.subject != cfg.officer_id:
+        if identity.role != "admin" or identity.subject not in cfg.officers():
             raise HTTPException(403, "officer_required")
         if not enabled:
             raise HTTPException(404, "callback_unavailable")
