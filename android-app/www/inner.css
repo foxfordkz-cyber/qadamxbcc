@@ -265,3 +265,7 @@ html, body { overflow-x: clip; }
 #app[data-actor=client] .segments > button[aria-pressed=true] {
   background: linear-gradient(135deg, #12c98c, #007a53); color: #fff; box-shadow: 0 10px 20px -8px rgb(0 135 92 / 80%);
 }
+#app[data-actor=client] main .section-title::before { content: none !important; display: none !important; }
+#app[data-actor=client]:not([data-screen=login]):not([data-screen=home]) main .ledger:has(.day-group) {
+  background: none; box-shadow: none; border: 0; backdrop-filter: none; border-radius: 0;
+}
