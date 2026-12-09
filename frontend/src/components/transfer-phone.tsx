@@ -4,7 +4,7 @@ import { BrandMark } from "./brand-mark";
 
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { FxCard } from "./fx-card";
-import { AlertTriangle, ArrowLeft, ArrowLeftRight, BatteryFull, Check, ChevronDown, ChevronRight, Clock3, House, Landmark, LoaderCircle, LockKeyhole, Users, PhoneCall, ScanText, ShieldCheck, ShieldX, Signal, SlidersHorizontal, Smartphone, Wifi, XCircle } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowLeftRight, ArrowRight, Network, BatteryFull, Check, ChevronDown, ChevronRight, Clock3, House, Landmark, LoaderCircle, LockKeyhole, Users, PhoneCall, ScanText, ShieldCheck, ShieldX, Signal, SlidersHorizontal, Smartphone, Wifi, XCircle } from "lucide-react";
 import { api, type AppConfig, type CallCheck, type Evaluation, type PresetForm } from "@/lib/contracts";
 import { money, useLocale, type MessageKey } from "@/lib/i18n";
 import { mobileText } from "@/lib/mobile-copy";
@@ -78,6 +78,8 @@ interface Props {
 /** Synthetic balance of the demo card. It is labelled as a demo value wherever it is shown. */
 const DEMO_BALANCE = 1_250_000;
 const contextKeys = ["active_call", "from_deposit", "is_new_device"] as const;
+/** Ready-made stories for the jury: the same presets as the full layout, filled into the form. */
+const scenarioIcons = { normal: ArrowRight, scam: PhoneCall, hub: Network } as const;
 const contactSlots = [
   { key: "normal", fallback: "contactOne", tone: "mint" },
   { key: "scam", fallback: "contactTwo", tone: "lilac" },
@@ -117,6 +119,18 @@ export function TransferPhone({ config, form, setForm, recipientType, setRecipie
   const [step, setStep] = useState<"details" | "confirm" | "family" | "discarded">("details");
   const [screen, setScreen] = useState<"home" | "transfer" | "circle" | "scam" | "returns">(bare ? "home" : "transfer");
   const [offline, setOffline] = useState(false);
+  // The sender UUID is a stand detail, not something a client types: on /mobile it shows only
+  // with ?debug=1 or when the configuration left it empty.
+  const [debug, setDebug] = useState(false);
+  useEffect(() => { try { setDebug(new URLSearchParams(window.location.search).get("debug") === "1"); } catch { /* Keep it hidden. */ } }, []);
+  const showSender = !bare || debug || !form.sender;
+  const showScenarios = !!config.demoActionsEnabled && config.accountMode !== "pilot" && (config.mode === "demo" || config.accountMode === "test");
+  function pickScenario(key: keyof typeof scenarioIcons) {
+    const preset = config.presets[key];
+    sensor.reset(); setRecipientType("phone");
+    setForm({ ...preset, context: { ...preset.context } });
+    setStep("confirm");
+  }
   const [verifiedFor, setVerifiedFor] = useState<string | null>(null);
   const payeeEnabled = !!config.demoActionsEnabled && (config.mode === "demo" || config.accountMode === "test");
   const payeeKey = recipientType + ":" + form.recipient;
@@ -306,6 +320,10 @@ export function TransferPhone({ config, form, setForm, recipientType, setRecipie
           if (contextDetails.current && contextDetails.current.contains(target)) contextDetails.current.open = true;
         }}>
           <fieldset disabled={busy || blocked} className="phone-fields">
+            {showScenarios && <section className="phone-scenarios" aria-labelledby="scenario-label">
+              <p id="scenario-label" className="field-label">{m("scenarioTitle")}</p>
+              <div className="scenario-chips">{(Object.keys(scenarioIcons) as (keyof typeof scenarioIcons)[]).map(key => { const Icon = scenarioIcons[key]; return <button key={key} type="button" className={`scenario-chip scenario-${key}`} disabled={busy || blocked || submissionPaused || !config.presets[key].recipient} onClick={() => pickScenario(key)}><Icon size={15} aria-hidden="true" />{t(key)}</button>; })}</div>
+            </section>}
             <section className="phone-section" aria-labelledby="source-label">
               <p id="source-label" className="field-label">{m("fromCard")}</p>
               {sourceCard}
@@ -346,7 +364,7 @@ export function TransferPhone({ config, form, setForm, recipientType, setRecipie
                   return <button className="toggle-row" type="button" role="switch" aria-checked={form.context[key]} key={key} onClick={() => setForm(v => ({ ...v, context: { ...v.context, [key]: !v.context[key] } }))}><span><Icon size={16} aria-hidden="true" />{t(key)}</span><i className={form.context[key] ? "on" : ""}><b /></i></button>;
                 })}
                 {config.demoActionsEnabled !== false && <button type="button" className="secondary bank-call-demo" onClick={() => void startBankCall()}><PhoneCall size={16} aria-hidden="true" />{bankCallStarted ? m("bankCallStarted") : m("bankCallDemo")}</button>}
-                <label className="field sender-field">{m("demoSender")}<input required value={form.sender} onChange={e => { sensor.reset(); setForm(v => ({ ...v, sender: e.target.value })); }} placeholder="00000000-0000-4000-8000-000000000001" autoComplete="off" spellCheck={false} /></label>
+                {showSender && <label className="field sender-field">{m("demoSender")}<input required value={form.sender} onChange={e => { sensor.reset(); setForm(v => ({ ...v, sender: e.target.value })); }} placeholder="00000000-0000-4000-8000-000000000001" autoComplete="off" spellCheck={false} /></label>}
               </div>
             </details>
             {onCall && <section className="call-check" aria-live="polite">

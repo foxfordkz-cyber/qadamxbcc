@@ -4,10 +4,12 @@ Checked on production builds at 390×844 and 1440×900 in kk and ru: `/`, `/mobi
 
 ## P0: the jury will notice in the first minute
 
-1. **The main feature is hidden.** The pause (15 minutes plus questions) is why we exist, but on `/mobile` you reach it only by opening "Көрсетуге арналған белгілер / Сигналы для показа", switching on three toggles (call, deposit, new device) and typing a new recipient. Nobody on the jury will find it alone. Fix: add three scenario chips on the transfer screen ("Кәдімгі / Обычный", "Қоңырау кезінде / Во время звонка", "Дроп / Дроп") that fill the form, the same as the presets on the full layout. Owner: frontend.
-2. **The client form shows a raw UUID field:** "Жіберуші шоты (UUID)" with `00000000-0000-4000-8000-…` inside the client's transfer screen. It's a developer field in a banking UI. Hide it behind `?debug=1`, or drop it from the phone layout. Owner: frontend.
-3. **The SOC opens empty.** At 1440 every KPI reads "—" or "0 ₸" and the feed says "Аударымдар жоқ" until someone presses "Тікелей ағын". The first impression is a dead dashboard. Seed 20–30 sample transfers on first open, or start the stream automatically in demo mode. Owner: frontend + backend.
-4. **SOC repeats the /mobile mistake.** A full-width green "Қазылар кабинеті" sits above the page, and on desktop it is the same colour and size as the real primary action "Тікелей ағын". Use the same thin strip as `/mobile`. Owner: frontend (reuse `.demo-strip`).
+1. ~~**The main feature is hidden.**~~ **Done.** The transfer screen now has three "Дайын сценарий / Готовый сценарий" chips (friend, call "from the bank", drop account). One tap fills the form and opens the confirmation, so the pause is two taps from the transfer screen.
+2. ~~**The client form shows a raw UUID field.**~~ **Done.** On `/mobile` the sender UUID shows only with `?debug=1` (or when the configuration left it empty).
+3. **Correction: the Next.js `/soc` page is not what the jury sees.** In production `/soc` redirects to the Railway wallet's SOC (`android-app/www`, `walletEntry("soc")`). The empty dashboard and the green jury button I first reported exist only on localhost. The real SOC is in better shape: its chips already scroll on phones and it has no competing jury button. Still open there: its numbers depend on what the jury room has sent, so check it is not empty before going on stage.
+4. ~~**Real SOC layout bugs.**~~ **Done.**
+   - At 1440 the magnifier illustration covered "2 клиента".
+   - At 1080–1279 px (common laptops) the feed table's arrow column spilled past the screen and the page scrolled sideways.
 5. **Wallet sign-in (`android-app/www`).**
    - At 1440 the left half of the card is about 250 px of empty space.
    - Three equal-weight grey buttons ("Веб-клиент", "Офлайн шолу", "Қазылар кабинеті") mean nothing to a juror.
@@ -32,7 +34,7 @@ Checked on production builds at 390×844 and 1440×900 in kk and ru: `/`, `/mobi
 
 ## P2: polish
 
-11. **SOC at 390 px:**
+11. **The localhost-only Next.js SOC at 390 px** (low priority; the jury doesn't see it):
     - The filter chips wrap to four rows.
     - The table's "Сома" column is clipped at the right edge.
     - The page is 4 161 px tall.
@@ -53,8 +55,8 @@ Checked on production builds at 390×844 and 1440×900 in kk and ru: `/`, `/mobi
 
 | Who | Takes |
 |---|---|
-| Frontend (site) | P0-1 scenario chips, P0-2 UUID field, P0-4 SOC strip, P2-11 SOC on phones |
-| Backend + frontend | P0-3 seeded SOC on first open |
+| Frontend (site) | ~~P0-1, P0-2, P0-4~~ done in this branch |
+| Before the show | P0-3: open the real SOC after a jury-room run and check it is not empty |
 | Android/wallet | P0-5 sign-in (cherry-pick from `client-safety-suite`), decide `design/inner-pages` |
 | Copy owner | P1-7 one word per concept, P1-9 cut the disclaimers |
 | Lead | P1-8 the jury path map, branch clean-up |

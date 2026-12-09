@@ -246,3 +246,11 @@ Problem: on a 390 px phone `/mobile` showed four rows of service controls before
 Decision: one thin dark strip on top carries the mode label, "Jury room" and the APK link. One header row carries the brand, "Aa", ҚАЗ/РУС and a single soft "Sign in" (team wallet). On the phone the home screen has no title row: the tab bar already says "Home", and the screen title stays as an `sr-only` heading. Inner screens keep the back button and title. "Send money" is now the only bright green button. From 960 px the same wallet sits in a phone frame (its body scrolls inside) with a three-step explanation beside it. The tab labels are short ("Тексеру"/"Проверка", ru "Близкие") and never wrap; the home list keeps the full names. The jury link keeps the `.jury-entry` class that the jury-tour QA script reads.
 
 Result: the chrome above the balance went from about 300 px (ru) to about 96 px; the card, balance, "Send money", the protection list and the tab bar all fit in 390×844. Screenshots: `docs/screenshots/mobile-first-screen/{before,after}/`.
+
+## /mobile scenarios, no UUID field, real SOC fixes (9 Dec 2026)
+
+- **Scenarios.** The jury could reach the pause only through three hidden toggles. The transfer screen now offers three "Дайын сценарий / Готовый сценарий" chips that reuse the full layout's presets (`config.presets`). A tap fills the form, then opens the confirmation instead of submitting at once, so the jury still sees the recipient check and presses "Transfer" themselves. Shown only in demo or test-account mode, never in pilot.
+- **Sender UUID.** It is a stand detail, so on `/mobile` it is hidden unless `?debug=1` is set or the configuration left it empty. The value stays in the form state.
+- **SOC scope.** In production `/soc` redirects to the Railway wallet SOC (`android-app/www`), so the Next.js officer page is not what the jury sees. The fixes went into `android-app/www/soc.css`:
+  - The "Участники в ленте" illustration no longer covers the number at ≥1080 px.
+  - At 1080–1279 px the feed table uses narrower minimum columns, so the page no longer scrolls sideways; checked at 1100, 1180, 1279 and 1280 px.

@@ -673,8 +673,10 @@ html[data-theme="dark"] #app .sx-shell :is(#case-close > button, .sx-callback .p
   #app .sx-shell .sx-kpi .bar { display: block; }
   #app .sx-shell .sx-kpi small { font-size: .88rem; }
   #app .sx-shell details.sx-net > summary { padding: 26px 26px 24px; gap: 12px; }
-  #app .sx-shell .sx-kpi-art { width: 92px; right: 18px; bottom: 34px; }
-  #app .sx-shell .sx-net strong { padding-right: 96px; }
+  /* The magnifier sits beside "Открыть связи", below the number, so "2 клиента" is never covered. */
+  #app .sx-shell .sx-kpi-art { width: 64px; right: 18px; bottom: 14px; }
+  #app .sx-shell .sx-net strong { position: relative; z-index: 1; padding-right: 0; }
+  #app .sx-shell .sx-net small { padding-right: 76px; }
   #app .sx-shell .sx-feed { padding: 26px 24px 20px; }
   #app .sx-shell .sx-feed-head { padding: 0 8px; }
   #app .sx-shell .sx-live { order: 0; }
@@ -738,3 +740,10 @@ html[data-theme="dark"] #app .sx-shell :is(#case-close > button, .sx-callback .p
 #app .sx-shell .sx-dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 10px 0 0; }
 #app .sx-shell .sx-dl dt { color: var(--sx-ink-2); }
 #app .sx-shell .sx-dl dd { margin: 0; }
+/* 1080–1279 px laptops: the seven feed columns need ~880 px at their desktop minimums, more
+   than is left beside the sidebar, so the arrow column spilled past the screen. */
+@media (min-width: 1080px) and (max-width: 1279px) {
+  #app .sx-shell .sx-table-head, #app .sx-shell .sx-row { grid-template-columns: minmax(104px, 1.2fr) minmax(130px, 2fr) 84px minmax(118px, 1.1fr) minmax(118px, 1.1fr) 56px 24px; column-gap: 12px; }
+  #app .sx-shell .sx-row .sx-pill { min-width: 0; padding: 0 12px; }
+  #app .sx-shell .sx-feed-tools .sx-search { width: 240px; }
+}

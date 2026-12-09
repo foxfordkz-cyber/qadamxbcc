@@ -419,3 +419,14 @@ button.appbar-back:hover:not(:disabled) { background: var(--surface-3); }
 /* Tab labels stay on one line (the long names live on the home list and the screen title). */
 .phone-tabbar button { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 960px) { .phone-stage.is-bare .phone-body { padding-top: 20px; } }
+
+/* Ready-made scenarios on the transfer screen: one tap fills the form and opens the confirmation. */
+.phone-scenarios { display: grid; gap: 8px; min-width: 0; }
+.scenario-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.scenario-chip { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 650; white-space: nowrap; }
+.scenario-chip:hover:not(:disabled) { border-color: var(--emerald); background: var(--emerald-soft); }
+.scenario-chip:focus-visible { outline: none; box-shadow: var(--focus); }
+.scenario-chip:disabled { opacity: .5; cursor: default; }
+.scenario-chip svg { color: var(--emerald-dark); }
+.scenario-chip.scenario-scam svg { color: var(--amber-ink); }
+.scenario-chip.scenario-hub svg { color: var(--red-ink); }
