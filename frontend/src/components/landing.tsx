@@ -19,6 +19,7 @@ import { ModelTrial } from "./model-trial";
 import { CollectionComparison } from "./collection-comparison";
 import { AssistantDock } from "./assistant-dock";
 import "./landing.css";
+import "./landing-night.css";
 
 const dropSteps = [1, 2, 3, 4] as const;
 const requirements = [1, 2, 3, 4, 5, 6] as const;

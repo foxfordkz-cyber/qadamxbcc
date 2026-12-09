@@ -1,0 +1,35 @@
+/*
+ * Homepage background only: a night-emerald canvas, a glowing banknote guilloche and two slow lights.
+ * The content, cards and their motion are unchanged. Text that sits straight on the canvas turns light.
+ */
+body:has(.public-home:not(.pitch-site)) { background: #031A14; }
+.public-home:not(.pitch-site) { position: relative; isolation: isolate; }
+.public-home:not(.pitch-site)::before { content: ""; position: fixed; inset: 0; z-index: -2; pointer-events: none;
+  background: url("./guilloche.svg") center / cover no-repeat,
+    radial-gradient(80% 60% at 85% 0%, #0C5A43 0%, transparent 70%),
+    radial-gradient(70% 55% at 0% 100%, #0A3F31 0%, transparent 70%),
+    linear-gradient(180deg, #05281F 0%, #031A14 55%, #02130F 100%); }
+.public-home:not(.pitch-site)::after { content: ""; position: fixed; inset: -20vmax; z-index: -1; pointer-events: none;
+  background: radial-gradient(34vmax 34vmax at 78% 22%, rgb(47 211 154 / 22%), transparent 70%), radial-gradient(30vmax 30vmax at 18% 78%, rgb(255 196 92 / 13%), transparent 70%);
+  animation: night-drift 38s ease-in-out infinite alternate; will-change: transform; }
+@keyframes night-drift { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(-5vmax, 3vmax, 0) scale(1.12); } }
+
+.public-home:not(.pitch-site) .eyebrow { color: #5BF0BC; }
+.public-home:not(.pitch-site) :is(.land-head h2, .bank-copy h2, .proof-head h2, .drops-steps li.is-active h3) { color: #fff; }
+.public-home:not(.pitch-site) :is(.land-head > p:not(.eyebrow), .bank-copy > p:not(.eyebrow), .proof-time, .drops-steps li.is-active p) { color: #D3EBE1; }
+.public-home:not(.pitch-site) :is(.drops-steps li, .drops-steps p, .proof-time span) { color: #B4D6C8; }
+.public-home:not(.pitch-site) .proof-time strong { color: #fff; }
+.public-home:not(.pitch-site) .bank-features li { color: #E3F5EE; border-color: rgb(255 255 255 / 14%); }
+.public-home:not(.pitch-site) .bank-features li::before { border-color: #5BF0BC; }
+.public-home:not(.pitch-site) .drops-steps li::before { background: rgb(255 255 255 / 16%); }
+.public-home:not(.pitch-site) .drops-dot { background: #0A3F31; color: #D3EBE1; box-shadow: inset 0 0 0 2px rgb(255 255 255 / 25%); }
+.public-home:not(.pitch-site) .drops-steps li.is-active .drops-dot { background: #2FD39A; color: #03281E; box-shadow: 0 0 0 6px rgb(47 211 154 / 25%); }
+.public-home:not(.pitch-site) .public-header { background: rgb(255 255 255 / 94%); box-shadow: 0 0 0 1px rgb(255 255 255 / 30%), 0 18px 40px -22px rgb(0 0 0 / 70%); }
+.public-home:not(.pitch-site) .public-footer { border-top-color: rgb(255 255 255 / 14%); }
+.public-home:not(.pitch-site) :is(.footer-brand strong, .public-footer nav b) { color: #fff; }
+.public-home:not(.pitch-site) :is(.footer-brand p, .public-footer nav a) { color: #A8CDBF; }
+.public-home:not(.pitch-site) .public-footer nav a:hover { color: #5BF0BC; }
+.public-home:not(.pitch-site) .land-hero { box-shadow: 0 0 0 1px rgb(255 255 255 / 40%), 0 60px 120px -50px rgb(0 0 0 / 80%), 0 0 90px -30px rgb(47 211 154 / 45%); }
+@media (prefers-reduced-motion: reduce) {
+  .public-home:not(.pitch-site)::after { animation: none; }
+}
