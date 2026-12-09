@@ -13,7 +13,7 @@ from sqlalchemy.orm import aliased
 from app.db.base import utcnow
 from app.integrations.cases.hold_case import SYSTEM, Trigger, open_hold_case
 from app.integrations.cases.models import FraudCase
-from app.integrations.models import ContactNotification, GuardianReport
+from app.integrations.models import ContactNotification, GuardianReport, TrustedContact
 from app.integrations.telegram.schemas import NotificationState
 from app.models import RiskEvent, Transaction, TransactionStatus
 from app.models.family_approval import FamilyApproval
@@ -49,6 +49,10 @@ async def escalate_due(factory: async_sessionmaker[AsyncSession]) -> None:
         FamilyApproval.transaction_id.is_not(None)
         & (ContactNotification.state == NotificationState.ACKNOWLEDGED)
     )
+    # Stage guardians only ever escalate by answering «suspicion»; silence from them proves nothing.
+    jury = ContactNotification.contact_id.in_(
+        select(TrustedContact.id).where(TrustedContact.is_jury.is_(True))
+    )
     due = (
         select(Transaction.id, ContactNotification.state)
         .join(ContactNotification, ContactNotification.transaction_id == Transaction.id)
@@ -59,11 +63,12 @@ async def escalate_due(factory: async_sessionmaker[AsyncSession]) -> None:
             or_(
                 FamilyApproval.transaction_id.is_(None),
                 FamilyApproval.contact_id == ContactNotification.contact_id,
+                jury,
             ),
             deadline > now - timedelta(days=7),
             or_(
                 ContactNotification.state == NotificationState.SUSPICION,
-                (deadline <= now) & unanswered & FamilyApproval.approved_at.is_(None),
+                (deadline <= now) & unanswered & FamilyApproval.approved_at.is_(None) & ~jury,
             ),
             ~exists(
                 select(GuardianReport.id)
@@ -101,7 +106,10 @@ async def escalate_unavailable(factory: async_sessionmaker[AsyncSession]) -> Non
             FamilyApproval.approved_at.is_(None),
             ~exists(
                 select(ContactNotification.id).where(
-                    ContactNotification.transaction_id == Transaction.id
+                    ContactNotification.transaction_id == Transaction.id,
+                    ~ContactNotification.contact_id.in_(
+                        select(TrustedContact.id).where(TrustedContact.is_jury.is_(True))
+                    ),
                 )
             ),
             ~exists(

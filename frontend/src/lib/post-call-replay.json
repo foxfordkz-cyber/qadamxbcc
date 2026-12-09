@@ -55,8 +55,8 @@
       "decision": "approved"
     },
     "unchanged": {
-      "score": 20,
-      "decision": "approved"
+      "score": 40,
+      "decision": "cooling_off"
     },
     "reported": {
       "score": 40,

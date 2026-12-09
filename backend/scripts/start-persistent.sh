@@ -7,12 +7,20 @@ case "${DATABASE_URL:-}" in
 esac
 : "${BCC_REDIS_URL:?Shared Key Value is required}"
 export BCC_MOBILE_EPHEMERAL_STORE=false BCC_RENDER_TELEGRAM_TEST=false
+# The wallet has no pre-deploy job: apply pending migrations itself when asked to.
+migrate_if_asked() {
+  if [ "${BCC_MIGRATE_ON_START:-false}" = true ]; then
+    alembic upgrade head
+  fi
+}
 case "${1:-api}" in
   migrate)
     alembic upgrade head
     python -m scripts.bootstrap_demo
     ;;
   api)
+    migrate_if_asked
+    python -m scripts.seed_soc_demo || echo 'SOC demo seed failed; starting without it' >&2
     exec uvicorn app.mobile_gateway.app:factory --factory --host 0.0.0.0 --port "${PORT:-10000}"
     ;;
   staging-api)
@@ -29,6 +37,8 @@ case "${1:-api}" in
     ;;
   all)
     # One container for both, when the plan has no spare service. Run exactly one replica.
+    migrate_if_asked
+    python -m scripts.seed_soc_demo || echo 'SOC demo seed failed; starting without it' >&2
     if [ "${BCC_INTEGRATIONS_TELEGRAM_MODE:-fake}" = test ]; then
       python -m app.integrations.telegram.hosted &
     else

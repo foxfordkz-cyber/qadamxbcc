@@ -6,7 +6,7 @@ import samples from "../src/lib/scenario-details.json";
 
 test("shadow evaluation preserves original holds, adds pauses inclusively and sums exact tiyn", () => {
   assert.deepEqual(estimatePolicy(samples, null), {
-    missed: 3, honestHeld: 4,
+    missed: 2, honestHeld: 4,
     missedTiyn: samples.filter(r => r.fraud && r.decision === "approved").reduce((n,r) => n+r.amount_tiyn,0),
     honestHeldTiyn: samples.filter(r => !r.fraud && r.decision !== "approved").reduce((n,r) => n+r.amount_tiyn,0),
   });

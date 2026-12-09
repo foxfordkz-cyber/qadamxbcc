@@ -8,8 +8,10 @@ is taken before any scoring. Each variant replays the whole stream through the r
 engine (behavioral, velocity, graph and ML layers on fakeredis) in time order:
 
 * rules only (the ML layer returns no uplift);
-* rules + the shipped model;
-* rules + a model trained on days 1-30 of this stream (time split);
+* rules + the shipped model (v4: v3's call forest, a no-call forest that also learned
+  days 1-30 of this stream, and the step-up pause), the same without the step-up,
+  and the previous release v3;
+* rules + a model trained on days 1-30 of this stream only (time split);
 * leave-one-scheme-out: the same, with one scheme removed from training;
 * rules only without the new-payee rules (daily limit, split, test transfer);
 * rules only and rules + the shipped model without the established-recipient rule.
@@ -30,6 +32,7 @@ from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 import numpy as np
 from fakeredis import FakeAsyncRedis
@@ -37,7 +40,15 @@ from numpy.typing import NDArray
 from sklearn.ensemble import RandomForestClassifier
 
 from app.ml.features import FEATURE_NAMES, Features
-from app.ml.model import CallAwareFraudModel, Prediction, RiskScorer, get_model
+from app.ml.model import (
+    CallAwareFraudModel,
+    FraudModel,
+    Prediction,
+    RiskScorer,
+    get_model,
+    model_from_artifact,
+)
+from app.ml.training import FINAL_BANK_MANIFEST, FINAL_BANK_ROWS, rows_digest, train_v3
 from app.models import TransactionStatus
 from app.services import antifraud
 from app.services.antifraud import AntifraudEngine, TransferContext
@@ -383,6 +394,16 @@ class WithoutPaste:
         return self.inner.score(replace(features, paste_detected=False))
 
 
+@dataclass(slots=True)
+class WithoutStepUp:
+    """The shipped model with its step-up pause switched off: the ablation of that rule."""
+
+    inner: RiskScorer
+
+    def score(self, features: Features) -> Prediction:
+        return replace(self.inner.score(features), step_up_threshold=None)
+
+
 PASTE = FEATURE_NAMES.index("paste_detected")
 
 
@@ -416,7 +437,8 @@ class Replay:
     ml: dict[int, float] = field(default_factory=dict)  # model probability by transfer
 
 
-async def replay(stream: Stream, model: RiskScorer) -> Replay:
+async def replay(stream: Stream, model: RiskScorer, *, until_day: int | None = None) -> Replay:
+    """Score the stream in time order; ``until_day`` stops before that day."""
     redis = FakeAsyncRedis()
     graph = GraphStore()
     old = (START - timedelta(days=60)).timestamp()
@@ -435,6 +457,8 @@ async def replay(stream: Stream, model: RiskScorer) -> Replay:
     stopped: set[str] = set()
     try:
         for e in stream.events:
+            if until_day is not None and e.day >= until_day:
+                break
             ctx = TransferContext(
                 tx_id=f"t{e.seq}",
                 sender_id=e.sender,
@@ -650,6 +674,37 @@ def training_rows(
     ]
 
 
+def rows_array(
+    rows: list[tuple[tuple[float, ...], int]],
+) -> tuple[NDArray[np.float32], NDArray[np.int8]]:
+    x = np.asarray([r for r, _ in rows], dtype=np.float32).reshape(-1, len(FEATURE_NAMES))
+    return x, np.asarray([label for _, label in rows], dtype=np.int8)
+
+
+async def export_training_rows(seed: int = SEED) -> dict[str, Any]:
+    """Write days 1-30 as the rules-only engine saw them: the v4 no-call training rows."""
+    stream = Stream(seed, CLIENTS, ORDINARY, CASES_PER_SCHEME)
+    digest = stream.digest()
+    # The engine constructor loads the shipped model, which is trained from these rows.
+    with patch.object(antifraud, "get_model", lambda **_: NoUplift()):
+        rules = await replay(stream, NoUplift(), until_day=TRAIN_DAYS)
+    x, y = rows_array(training_rows(rules))
+    np.savez_compressed(FINAL_BANK_ROWS, x=x, y=y)
+    manifest = {
+        "generated_by": "backend/scripts/benchmark_final.py --export-training-rows",
+        "data": "synthetic; days 1-30 of the final benchmark bank, rules-only replay",
+        "seed": seed,
+        "stream_sha256": digest,
+        "train_days": TRAIN_DAYS,
+        "rows": len(y),
+        "fraud_rows": int(y.sum()),
+        "feature_names": list(FEATURE_NAMES),
+        "sha256": rows_digest(x, y),
+    }
+    FINAL_BANK_MANIFEST.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    return manifest
+
+
 async def run(
     seed: int = SEED,
     clients: int = CLIENTS,
@@ -662,8 +717,14 @@ async def run(
     digest = stream.digest()  # Frozen before any variant is scored.
     rules = await replay(stream, NoUplift())
     variants: dict[str, Any] = {"rules_only": measure(stream, rules)}
-    shipped = await replay(stream, get_model(allow_training=False))
+    shipped_model = get_model(allow_training=False)
+    shipped = await replay(stream, shipped_model)
     variants["rules_plus_shipped_model"] = measure(stream, shipped)
+    variants["rules_plus_shipped_model_without_step_up"] = measure(
+        stream, await replay(stream, WithoutStepUp(shipped_model))
+    )
+    previous: FraudModel = model_from_artifact(train_v3())
+    variants["rules_plus_v3"] = measure(stream, await replay(stream, previous))
     trained = await replay(stream, train(training_rows(rules)))
     variants["rules_plus_time_split_model"] = measure(stream, trained)
     no_paste = WithoutPaste(train(training_rows(rules, paste=False)))
@@ -693,11 +754,12 @@ async def run(
             stream, await replay(stream, NoUplift())
         )
         variants["rules_plus_shipped_model_without_established_rule"] = measure(
-            stream, await replay(stream, get_model(allow_training=False))
+            stream, await replay(stream, shipped_model)
         )
     finally:
         restore(saved)
     test_events = [e for e in stream.events if e.scored and e.day >= TRAIN_DAYS]
+    manifest = json.loads(FINAL_BANK_MANIFEST.read_text(encoding="utf-8"))
     return {
         "generated_by": "backend/scripts/benchmark_final.py",
         "data": "synthetic; one deterministic bank, no real customer data",
@@ -718,6 +780,15 @@ async def run(
         ),
         "features_used": list(FEATURE_NAMES),
         "features_excluded": ["age", "gender", "home city", "nationality", "income"],
+        "shipped_model": {
+            "version": shipped_model.version,
+            "step_up_threshold": shipped_model.step_up_threshold,
+            "trained_on": "v2 routine rows + days 1-30 of this stream (no-call forest); "
+            "v3 call forest unchanged. Days 31-45 never used for training or thresholds.",
+            # True when this run's days 1-30 are exactly the rows the shipped model learned.
+            "training_rows_match_this_stream": rows_digest(*rows_array(training_rows(rules)))
+            == manifest["sha256"],
+        },
         "variants": variants,
         "leave_one_scheme_out": held_out,
     }
@@ -731,7 +802,15 @@ def main() -> None:
     parser.add_argument("--ordinary", type=int, default=ORDINARY)
     parser.add_argument("--cases", type=int, default=CASES_PER_SCHEME)
     parser.add_argument("--no-loso", action="store_true")
+    parser.add_argument(
+        "--export-training-rows",
+        action="store_true",
+        help="write days 1-30 rows for the shipped model (app/ml/final_bank_days_1_30.*)",
+    )
     args = parser.parse_args()
+    if args.export_training_rows:
+        print(json.dumps(asyncio.run(export_training_rows(args.seed)), indent=2))
+        return
     report = asyncio.run(
         run(args.seed, args.clients, args.ordinary, args.cases, loso=not args.no_loso)
     )

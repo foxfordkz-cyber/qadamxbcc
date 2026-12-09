@@ -17,12 +17,14 @@ from app.integrations.nbk_mock.adapter import MockGatewayAdapter
 from app.integrations.nbk_mock.client import GatewayClient
 from app.integrations.observability import HEARTBEAT, configure_logging
 from app.integrations.orchestrator import process_one
+from app.integrations.telegram import jury
 from app.integrations.telegram.adapter import AiogramTelegramAdapter, TelegramAdapter
 from app.integrations.telegram.fake_adapter import FakeTelegramAdapter
 from app.integrations.telegram.family import deliver_family
 from app.integrations.telegram.worker import deliver_contact_change, deliver_one, settle_contacts
 
 CONTACT_CADENCE_SECONDS = 5
+JURY_CADENCE_SECONDS = 1
 
 
 async def run(*, once: bool = False, check_health: bool = False) -> None:
@@ -49,6 +51,7 @@ async def run(*, once: bool = False, check_health: bool = False) -> None:
     client = GatewayClient(MockGatewayAdapter(), timeout=cfg.gateway_timeout_seconds)
     last_cleanup = 0.0
     last_contacts = 0.0
+    last_jury = 0.0
     burst = 0
     try:
         while True:
@@ -67,6 +70,11 @@ async def run(*, once: bool = False, check_health: bool = False) -> None:
                         await settle_contacts(factory)
                         noticed = await deliver_contact_change(factory, adapter, cfg)
                         last_contacts = time.monotonic()
+                    if time.monotonic() - last_jury >= JURY_CADENCE_SECONDS:
+                        if isinstance(adapter, AiogramTelegramAdapter):
+                            adapter.jury_chats = frozenset(await jury.delivery_chats(factory))
+                        await jury.sweep(factory, cfg)
+                        last_jury = time.monotonic()
                     processed = await process_one(factory, redis, cfg, client)
                     delivered = await deliver_one(factory, adapter, cfg)
                     asked = await deliver_family(factory, adapter, cfg)

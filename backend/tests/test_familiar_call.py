@@ -94,7 +94,7 @@ async def test_observer_failure_cannot_interrupt_a_transfer(
         result = await engine.evaluate(ctx)
         assert result.shadow_prediction is None
         assert engine.call_observer is None
-        assert result.ml_model_version == "bcc-synthetic-rf-v3"
+        assert result.ml_model_version == "bcc-synthetic-rf-v4"
         assert result.decision.value == "approved"
     finally:
         await redis.aclose()

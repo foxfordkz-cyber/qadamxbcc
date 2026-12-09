@@ -9,7 +9,7 @@ inside score(). Only locally generated, trusted joblib artifacts may be loaded.
 
 import math
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -23,8 +23,10 @@ from sklearn.tree import DecisionTreeClassifier
 
 from app.ml.features import FEATURE_LABELS, FEATURE_NAMES, ExplanationMethod, Features
 
-MODEL_VERSION: Final = "bcc-synthetic-rf-v3"
-GENERATOR_VERSION: Final = "v3-assisted-transfers"
+MODEL_VERSION: Final = "bcc-synthetic-rf-v4"
+GENERATOR_VERSION: Final = "v4-final-bank-days-1-30"
+V3_MODEL_VERSION: Final = "bcc-synthetic-rf-v3"
+V3_GENERATOR_VERSION: Final = "v3-assisted-transfers"
 MODEL_PATH: Final = Path(__file__).with_name("fraud_model.joblib")
 MAX_TREES: Final = 128
 MAX_TREE_NODES: Final = 4095
@@ -48,6 +50,14 @@ class Prediction:
     model_version: str = MODEL_VERSION
     explanation_method: ExplanationMethod = "tree_path_probability"
     review_threshold: float | None = None
+    # At or above this probability a first payment to a new payee gets the questionnaire.
+    step_up_threshold: float | None = None
+    # v4 on a first payment to a new payee without a call: ``score`` is the more
+    # suspicious of two forests (SOC display and queue order), ``uplift_score`` is the
+    # routine forest that drives the capped uplift exactly as in v3, and
+    # ``step_up_score`` is the new-payee forest that alone can ask the questionnaire.
+    uplift_score: float | None = None
+    step_up_score: float | None = None
 
 
 class RiskScorer(Protocol):
@@ -64,7 +74,17 @@ class Tree:
 
 
 class FraudModel:
-    def __init__(self, estimator: RandomForestClassifier) -> None:
+    def __init__(
+        self,
+        estimator: RandomForestClassifier,
+        *,
+        version: str = MODEL_VERSION,
+        step_up_threshold: float | None = None,
+    ) -> None:
+        if step_up_threshold is not None and not 50 <= step_up_threshold <= 100:
+            raise ValueError("Invalid ML step-up threshold")
+        self.version = version
+        self.step_up_threshold = step_up_threshold
         if (
             not isinstance(estimator, RandomForestClassifier)
             or getattr(estimator, "n_outputs_", None) != 1
@@ -147,6 +167,8 @@ class FraudModel:
             raise ValueError("ML inference produced non-finite values")
         return Prediction(
             score=max(0.0, min(100.0, probability)),
+            model_version=self.version,
+            step_up_threshold=self.step_up_threshold,
             base_score=self.base_score,
             contributors=tuple(
                 Contributor(
@@ -161,18 +183,41 @@ class FraudModel:
 
 
 class CallAwareFraudModel(FraudModel):
-    """Select one validated forest per request; preserve the no-call model exactly."""
+    """Select one validated forest per request.
+
+    Payments during a call use the call forest; other payments the routine forest, exactly
+    as in the previous release. A first payment to a new payee without a call also gets
+    the new-payee forest when the artifact has one (v4): see ``Prediction``.
+    """
 
     def __init__(
-        self, estimator: RandomForestClassifier, call_estimator: RandomForestClassifier
+        self,
+        estimator: RandomForestClassifier,
+        call_estimator: RandomForestClassifier,
+        *,
+        new_payee_estimator: RandomForestClassifier | None = None,
+        version: str = MODEL_VERSION,
+        step_up_threshold: float | None = None,
     ) -> None:
-        super().__init__(estimator)
-        self.call_model = FraudModel(call_estimator)
+        super().__init__(estimator, version=version, step_up_threshold=step_up_threshold)
+        self.call_model = FraudModel(
+            call_estimator, version=version, step_up_threshold=step_up_threshold
+        )
+        self.new_payee_model = (
+            FraudModel(new_payee_estimator, version=version, step_up_threshold=step_up_threshold)
+            if new_payee_estimator is not None
+            else None
+        )
 
     def score(self, features: Features) -> Prediction:
         if features.active_call:
             return self.call_model.score(features)
-        return super().score(features)
+        routine = super().score(features)
+        if not features.new_recipient or self.new_payee_model is None:
+            return routine
+        specialist = self.new_payee_model.score(features)
+        best = specialist if specialist.score > routine.score else routine
+        return replace(best, uplift_score=routine.score, step_up_score=specialist.score)
 
 
 def train_artifact(path: Path = MODEL_PATH) -> dict[str, Any]:
@@ -209,11 +254,23 @@ def load_model(path: Path = MODEL_PATH, *, allow_training: bool = True) -> Fraud
             if not allow_training:
                 raise RuntimeError("ML artifact metadata mismatch; pilot startup refused")
             artifact = train_artifact(path)
-    if artifact.get("generator_version") == GENERATOR_VERSION:
+    return model_from_artifact(artifact)
+
+
+def model_from_artifact(artifact: dict[str, Any]) -> FraudModel:
+    version = str(artifact.get("model_version", MODEL_VERSION))
+    if artifact.get("generator_version") in {GENERATOR_VERSION, V3_GENERATOR_VERSION}:
         if "call_estimator" not in artifact:
             raise ValueError("Missing phone-call fraud estimator")
-        return CallAwareFraudModel(artifact["estimator"], artifact["call_estimator"])
-    return FraudModel(artifact["estimator"])
+        threshold = artifact.get("step_up_threshold")
+        return CallAwareFraudModel(
+            artifact["estimator"],
+            artifact["call_estimator"],
+            new_payee_estimator=artifact.get("new_payee_estimator"),
+            version=version,
+            step_up_threshold=float(threshold) if threshold is not None else None,
+        )
+    return FraudModel(artifact["estimator"], version=version)
 
 
 @lru_cache(maxsize=2)

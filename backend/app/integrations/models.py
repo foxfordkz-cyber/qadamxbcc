@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, ForeignKey, Index, String, UniqueConstraint, true
+from sqlalchemy import Boolean, ForeignKey, Index, String, UniqueConstraint, false, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base, utcnow
@@ -45,6 +45,9 @@ class TrustedContact(Base):
     mute_at: Mapped[datetime | None] = mapped_column()
     # "queued" until the worker has told the contact about the pending change, then "sent"/"failed".
     change_notice: Mapped[str | None] = mapped_column(String(8))
+    # A temporary stage guardian who joined through a presenter's jury link: never listed in the
+    # client's own guardians, never counted against their limit, erased when it expires.
+    is_jury: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class ContactNotification(Base):

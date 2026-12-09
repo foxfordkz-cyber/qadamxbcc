@@ -11,7 +11,7 @@ The landing was fine; most other pages were not. This pass opened every route of
 | `/mobile` → Близкие | A lone "Обновить" button, a raw bot handle, a red error as the only content | Intro "Близкие рядом" with one sentence on what the circle does; "Доверенные · n / 3" with a refresh icon; a calm retry card; the bot as a Telegram chip |
 | `/mobile` → Проверка | "Вопросы Guardian · Интеграция временно недоступна" wrapped around a button | "Вопросы для самопроверки"; a failure is one tidy row with a text "Обновить" |
 | `/mobile?screen=returns` | Opened an error in demo mode | Opens only where the home screen offers returns (live test accounts) |
-| `/pitch/web` | The presenter bar (slide counter, 5:00 clock) floated over cards and phones for every visitor; test count still 829 / 214 / 55 | The bar appears with `?present=1` or once the arrow keys drive the slides; tests 1 144 backend, 239 frontend, 81 Android (also on the `/pitch` test slide) |
+| `/pitch/web` | The presenter bar (slide counter, 5:00 clock) floated over cards and phones for every visitor; test count still 829 / 214 / 55 | The bar appears with `?present=1` or once the arrow keys drive the slides; tests 1 162 backend, 239 frontend, 81 Android (also on the `/pitch` test slide) |
 | `/pitch` on an upright phone | The 16:9 deck shrank to a strip between black bars | A note: turn the phone or open the web version (link to `/pitch/web`) |
 | `/download/android` | Four blank white circles in the phone mock-up | The wallet's four actions with icons and labels |
 | Railway root `/` (`release.html`) | Old name "Qadam Shield", system font, ru and kk printed together | Brand hero with the 3D shield, ҚАЗ/РУС switcher (`qadam.language`), three number cards, the same links and the APK placeholder |

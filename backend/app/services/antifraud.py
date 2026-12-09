@@ -165,6 +165,10 @@ ESCALATION_RULE: Final = "YOUNG_PAYEE_ESCALATION"
 ESCALATION_MIN_KZT: Final = 100_000
 ESCALATION_MIN_AGE_S: Final = 86_400
 
+# A first payment to a new payee whose model probability reaches the model's step-up
+# threshold gets the questionnaire. Floor at the pause threshold, never a block.
+ML_STEP_UP_RULE: Final = "ML_STEP_UP"
+
 # Established recipients and recurring patterns (payroll, repeated collections to one
 # shared account, a payee with a history of settled transfers). Without any call,
 # remote-access, pressure or complaint signal, the signals such a relationship explains
@@ -186,8 +190,8 @@ _RECIPIENT_POPULARITY: Final = frozenset(
     {"DROP_HUB_FAN_IN", "FAN_IN_VELOCITY", "RECIPIENT_MANY_SENDERS", "RECIPIENT_TRANSIT_RATIO"}
 )
 ESTABLISHED_EXPLAINS: Final[dict[str, frozenset[str]]] = {
-    "payee": _RECIPIENT_POPULARITY | {"SENDER_BURST", "ML_RISK_UPLIFT"},
-    "collection": _RECIPIENT_POPULARITY | {"ML_RISK_UPLIFT"},
+    "payee": _RECIPIENT_POPULARITY | {"SENDER_BURST", "ML_RISK_UPLIFT", ML_STEP_UP_RULE},
+    "collection": _RECIPIENT_POPULARITY | {"ML_RISK_UPLIFT", ML_STEP_UP_RULE},
 }
 # Live money movement out of a mule, device farms and complaints are never explained away.
 ESTABLISHED_BLOCKERS: Final = frozenset(
@@ -602,7 +606,10 @@ class AntifraudEngine:
         raw = sum(r.score_delta for r in reasons)
         # Bounded residual blend: preserve rule floors; weak synthetic probabilities
         # add no friction. ML can add at most 15 points and cannot itself justify a block.
-        ml_delta = round(0.25 * max(0.0, prediction.score - 40.0))
+        uplift_basis = (
+            prediction.uplift_score if prediction.uplift_score is not None else prediction.score
+        )
+        ml_delta = round(0.25 * max(0.0, uplift_basis - 40.0))
         block_evidence = ctx.duress or any(r.code in HARD_BLOCK_EVIDENCE for r in network)
         rule_score = max(0, min(100 if block_evidence else BEHAVIORAL_ONLY_CAP, raw))
         if prediction.review_threshold is not None:
@@ -623,10 +630,33 @@ class AntifraudEngine:
                     "ML_RISK_UPLIFT",
                     LAYER_ML,
                     score - rule_score,
-                    ml_score=round(prediction.score, 2),
+                    ml_score=round(uplift_basis, 2),
                 )
             )
             reasons.sort(key=lambda r: (-r.score_delta, r.code))
+        step_up = prediction.step_up_threshold
+        specialist = prediction.step_up_score
+        if (
+            step_up is not None
+            and specialist is not None
+            and is_new_recipient
+            and specialist >= step_up
+            and score < COOLING_OFF_THRESHOLD
+        ):
+            # A confident model on a first payment to a new payee asks the questionnaire.
+            # It is a floor at the pause threshold: it never blocks and never adds to a
+            # score that rules already put at or above the pause.
+            reasons.append(
+                _reason(
+                    ML_STEP_UP_RULE,
+                    LAYER_ML,
+                    COOLING_OFF_THRESHOLD - score,
+                    ml_score=round(specialist, 2),
+                    threshold=step_up,
+                )
+            )
+            reasons.sort(key=lambda r: (-r.score_delta, r.code))
+            score = COOLING_OFF_THRESHOLD
         if recipient_metrics.flagged and score < BLOCK_THRESHOLD:
             # An explicitly reviewed SOC flag is a hard guard, independent of
             # synthetic ML confidence. Attribute its floor to that graph reason.
