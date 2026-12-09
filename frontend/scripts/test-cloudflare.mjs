@@ -129,10 +129,10 @@ try {
       const header = html.match(/<header\b[^>]*>[\s\S]*?<\/header>/)?.[0] ?? "";
       checkInitialLanguageSwitch(header);
       assert.match(header, /<img\b[^>]*src="\/saq-bol-mark\.svg"/, pathname);
-      // The Worker sends visitors through /connect, which wakes the Render stand before redirecting.
-      const entry = pathname === "/" ? "/connect?stand=wallet" : "/connect?stand=jury";
-      assert.ok(header.includes(`href="${entry}"`), pathname);
-      assert.ok(html.includes(pathname === "/" ? 'href="/connect?stand=soc"' : 'href="/connect?stand=wallet"'), pathname);
+      // The Worker sends visitors through /connect, which wakes the stand before redirecting.
+      // Both headers have one "Sign in" to the wallet; /mobile keeps the jury room in its demo strip.
+      assert.ok(header.includes('href="/connect?stand=wallet"'), pathname);
+      assert.ok(html.includes(pathname === "/" ? 'href="/connect?stand=soc"' : 'href="/connect?stand=jury"'), pathname);
     }
     if (pathname === "/") {
       assert.match(html, /class="public-signin"[^>]*>Кіру/, "Public navigation must lead to sign-in");
