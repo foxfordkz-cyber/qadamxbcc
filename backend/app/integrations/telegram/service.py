@@ -52,6 +52,7 @@ class TrustedContactService:
                     select(TrustedContact).where(
                         TrustedContact.owner_id == owner,
                         TrustedContact.state != ContactState.REVOKED,
+                        TrustedContact.is_jury.is_(False),
                     )
                 )
             ).all()
@@ -138,6 +139,7 @@ class TrustedContactService:
                     select(TrustedContact)
                     .where(
                         TrustedContact.owner_id == owner,
+                        TrustedContact.is_jury.is_(False),
                     )
                     .order_by(TrustedContact.created_at)
                 )
@@ -202,7 +204,7 @@ class TrustedContactService:
         if row.contact_consented_at:  # already waiting for the family's answer
             return row
         row.contact_consented_at = utcnow()
-        approvers = await family.others(self.session, row)
+        approvers = [] if row.is_jury else await family.others(self.session, row)
         if approvers:
             # The client approved the first person in the app; later ones need a trusted person.
             row.invitation_expires_at = utcnow() + family.APPROVAL_TTL

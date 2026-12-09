@@ -18,6 +18,7 @@ from app.api.v1 import (
     call_check,
     external_checks,
     integrations,
+    jury_guardian,
     payee_check,
     returns,
     scam_guide,
@@ -155,6 +156,7 @@ def create_app(settings: Settings | None = None, resources: Resources | None = N
     api.include_router(assistant.router, dependencies=[Depends(require_transfer_access)])
     api.include_router(soc.router, dependencies=[Depends(require_soc_access)])
     api.include_router(approvals.router, dependencies=[Depends(require_soc_access)])
+    api.include_router(jury_guardian.router, dependencies=[Depends(require_soc_access)])
     api.include_router(stoplist.router, dependencies=[Depends(require_soc_access)])
     api.include_router(trusted_contacts.router)
     api.include_router(external_checks.router)

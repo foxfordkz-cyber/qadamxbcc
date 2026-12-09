@@ -253,6 +253,9 @@ Core BFF возвращает `{"error": "notFound" | "conflict" | "invalid" |
 | `POST` | `/api/v1/soc/outreach/tasks/{task_id}/close` | `X-BCC-SOC-Key` | `OutreachClose` | `object` | 200, 422 |
 | `GET` | `/api/v1/soc/recipients/{account_id}/prior-receipts` | `X-BCC-SOC-Key` | — | `PriorReceipts` | 200, 422 |
 | `GET` | `/api/v1/soc/graph/{account_id}` | `X-BCC-SOC-Key` | — | `GraphResponse` | 200, 422 |
+| `POST` | `/api/v1/soc/jury-guardian/{owner_id}/link` | `X-BCC-SOC-Key` | — | `JuryLink` | 200, 422 |
+| `GET` | `/api/v1/soc/jury-guardian/{owner_id}` | `X-BCC-SOC-Key` | — | `JuryStatus` | 200, 422 |
+| `DELETE` | `/api/v1/soc/jury-guardian/{owner_id}` | `X-BCC-SOC-Key` | — | `JuryStatus` | 200, 422 |
 
 ### four-eyes
 
