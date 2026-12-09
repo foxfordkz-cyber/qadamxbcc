@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { RefreshCw, Send, Users } from "lucide-react";
 import { api, ApiError } from "@/lib/contracts";
 import { useLocale } from "@/lib/i18n";
 import { mobileText } from "@/lib/mobile-copy";
@@ -104,10 +105,19 @@ export function CircleMembers() {
   const active = members?.filter(member => member.state !== "CONTACT_REVOKED").length ?? 0;
   if (guest) return <CircleLogin onUnlocked={() => { setGuest(false); void load(); }} />;
   return <section className="mobile-tool">
-    <div className="tool-heading"><strong>{members && `${active} / 3`}</strong><button className="secondary" disabled={busy} onClick={() => void load()}>{m("refresh")}</button></div>
-    <p className="muted">{m("guardianTestChat")} <a href="https://t.me/bekzat_bcc_shield_test_bot" target="_blank" rel="noopener noreferrer">@bekzat_bcc_shield_test_bot</a></p>
-    {!members && !error && <p role="status">{m("loading")}</p>}
-    {error && <p className="error" role="alert">{m(error)}</p>}
+    <div className="tool-intro">
+      <span className="tool-intro-icon" aria-hidden="true"><Users size={20} /></span>
+      <div><b>{m("circleIntroTitle")}</b><p>{m("circleIntroText")}</p></div>
+    </div>
+    <div className="tool-heading">
+      <strong>{m("circleCount")} · <span className="tabular">{members ? active : "—"} / 3</span></strong>
+      <button type="button" className="tool-icon-button" aria-label={m("refresh")} title={m("refresh")} disabled={busy} onClick={() => void load()}><RefreshCw size={18} aria-hidden="true" /></button>
+    </div>
+    {!members && !error && <p className="muted" role="status">{m("loading")}</p>}
+    {error && <div className="tool-state" role="alert"><b>{m("circleUnavailable")}</b><p>{m(error)}</p>
+      <button type="button" className="secondary" disabled={busy} onClick={() => void load()}>{m("refresh")}</button></div>}
+    <p className="tool-bot"><span>{m("guardianTestChat")}</span>
+      <a className="tool-chip" href="https://t.me/bekzat_bcc_shield_test_bot" target="_blank" rel="noopener noreferrer"><Send size={15} aria-hidden="true" />@bekzat_bcc_shield_test_bot</a></p>
     {privateSession && <button className="secondary" disabled={busy} onClick={() => void logout()}>{circleLogoutLabel(lang)}</button>}
     {members && <>
       {!members.length && <p className="muted">{m("emptyCircle")}</p>}

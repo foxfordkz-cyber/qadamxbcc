@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   ArrowRight, Banknote, BarChart3, Check, ChevronLeft, ChevronRight, Expand, FileText, Fingerprint, Globe2, KeyRound,
@@ -154,6 +155,8 @@ export function PitchShow() {
   return <div ref={root} className={`sh-root${idle ? " is-idle" : ""}`} data-tone={slide.tone}
     onTouchStart={event => { touch.current = event.touches[0]?.clientX ?? null; }}
     onTouchEnd={event => { const start = touch.current; const end = event.changedTouches[0]?.clientX; if (start !== null && end !== undefined && Math.abs(end - start) > 50) go(index + (end < start ? 1 : -1)); touch.current = null; }}>
+    {/* The deck is 16:9 for the projector; held upright, a phone gets a pointer to the scrolling version. */}
+    <p className="sh-portrait-hint" role="note">{p(["Слайдтар көлденең экранға арналған. Телефонды бұрыңыз немесе", "Слайды рассчитаны на горизонтальный экран. Поверните телефон или откройте"])} <Link href="/pitch/web" prefetch={false}>{p(["веб-нұсқасын ашыңыз", "веб-версию"])}</Link></p>
     <div className="sh-stage" style={{ width: W, height: H, transform: `translate(-50%, -50%) scale(${scale})` }}>
       {SLIDES.map((item, i) => <section key={item.id} className={`sh-slide sh-s-${item.id} sh-${item.tone}`} data-on={i === index || undefined} aria-hidden={i !== index} aria-label={`${i + 1} / ${SLIDES.length}`}>
         <header className="sh-mark"><BrandMark size={36} /><span>Saq Bol</span><small>{String(i + 1).padStart(2, "0")} / {SLIDES.length}</small></header>
@@ -428,7 +431,7 @@ function MetricArt({ i, p }: { i: number; p: Tr }) {
   </div>;
   if (i === 3) return <div className="sh-dots sh-dots-wide" aria-hidden="true">{Array.from({ length: 114 }, (_, k) => <i key={k} className={k < 91 ? "on" : undefined} style={{ "--k": k * 0.6 } as CSSProperties} />)}</div>;
   if (i === 4) return <div className="sh-stackbar" aria-hidden="true">
-    {([["Backend", 829], ["Frontend", 214], ["Android", 55]] as const).map(([name, n], k) => <span key={name} style={{ flexGrow: n, "--k": k } as CSSProperties}><b>{n}</b>{name}</span>)}
+    {([["Backend", 1144], ["Frontend", 239], ["Android", 81]] as const).map(([name, n], k) => <span key={name} style={{ flexGrow: n, "--k": k } as CSSProperties}><b>{n}</b>{name}</span>)}
   </div>;
   return <div className="sh-chain" aria-hidden="true">{["Honor X6", "Telegram", "SOC", p(["Ақша орнында", "Деньги на месте"])].map((step, k) => <span key={step} style={{ "--k": k } as CSSProperties}>{step}</span>)}</div>;
 }

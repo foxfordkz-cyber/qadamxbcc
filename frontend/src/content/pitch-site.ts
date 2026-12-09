@@ -153,7 +153,7 @@ export const proof = {
     { value: "4 / 60", label: ["қалыпты аударым артық кідіртілді", "обычных перевода задержано лишний раз"], file: "docs/SCENARIO_STAND.md" },
     { value: "5 мс", label: ["скоринг өзегінің p95; HTTP және PostgreSQL арқылы — 99 мс", "p95 ядра скоринга; через HTTP и PostgreSQL — 99 мс"], file: "docs/evidence/performance-active-hold-20261120.json" },
     { value: "91 / 114", label: ["ULB нақты деректерінде (Kaggle) табылған алаяқтық операция", "мошеннических операций найдено на реальных данных ULB (Kaggle)"], file: "docs/REAL_DATA_ULB_RU.md" },
-    { value: "1 098", label: ["автотест: 829 backend, 214 frontend, 55 Android", "автотестов: 829 backend, 214 frontend, 55 Android"], file: "verify.sh" },
+    { value: "1 464", label: ["автотест: 1 144 backend, 239 frontend, 81 Android", "автотеста: 1 144 backend, 239 frontend, 81 Android"], file: "verify.sh" },
     { value: "900 000 ₸", label: ["нақты Honor телефоны мен Telegram арқылы: жақын адам ескертті, SOC шешті, ақша шотта қалды", "через настоящий Honor и Telegram: близкий предупредил, SOC разобрал, деньги остались на счёте"], file: "docs/FINAL_RELEASE_ACCEPTANCE_2026_11_26_RU.md" },
   ] as { value: string; label: L; file: string }[],
   note: ["Әр сан репозиторийдегі есепке апарады. 26 қарашада толық тізбек нақты телефонда және Telegram-да тексерілді.", "Каждая цифра ведёт на отчёт в репозитории. 26 ноября вся цепочка проверена на настоящем телефоне и в Telegram."],

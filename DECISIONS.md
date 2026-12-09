@@ -300,3 +300,14 @@ Item 4 of `docs/BANK_DESIGN_COMPARISON.md`. Kaspi, Halyk and BCC each carry one 
   - A close-up shows the same shape and colours, with no new detail invented: `docs/screenshots/shield-3d/sharpness-before-after.png` (left: the old file stretched by the browser; right: the upscale).
   - `ShieldArt` serves both files through `srcset`/`sizes`. At 2× the `/pitch` cover loads the 1024 px file; the 72 px and 128 px placements keep the 384 px one.
   - The SOC keeps its 384 px file, which is enough for its small feed rows.
+
+## Every page checked; the worst ones fixed (9 Dec 2026)
+
+Everyone agreed the landing was fine and the other pages were not. Every route of the site and of the Railway wallet was opened at 390 and 1440 px in kk and ru: a production build, with the backend on SQLite and seeded demo data. Full list and screenshots: `docs/PAGE_PASS.md`.
+
+- **`/connect` and 404 share one centred status card** (`status-page.css`): brand, kk/ru switch, one main button and one secondary. `/connect` adds the 3D shield and an indeterminate progress bar, because a minute of waiting must read as work.
+- **`/mobile` circle and check tabs explain themselves.** Errors became calm amber cards or a one-line note, the bot handle became a chip, and "Guardian" became "Вопросы для самопроверки". `?screen=returns` follows the home screen's rule, so demo mode never opens an error.
+- **`/pitch/web` hides the presenter bar** until `?present=1` or the keyboard drives the slides. `/pitch` itself, the stage deck, is unchanged except for a portrait-phone note.
+- **Test count updated** to the current run: 1 144 backend, 239 frontend, 81 Android.
+- **Railway root (`release.html`) rewritten** in the brand style with a ҚАЗ/РУС switcher; only the `<!-- android-download -->` placeholder is relied on by `backend/tests/test_mobile_readiness.py`.
+- **`counterparty.html`** gets a page-scoped class, so `.paper` elsewhere in the wallet is untouched.

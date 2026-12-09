@@ -34,8 +34,9 @@
 .installer-minicard i { position: absolute; left: 8%; top: 40%; width: 13%; aspect-ratio: 1.25; border-radius: 4px; background: linear-gradient(135deg, #F3DE9C, #C79F4B); }
 .installer-minicard em { position: absolute; left: 8%; bottom: 12%; font-style: normal; letter-spacing: .12em; }
 .installer-actions { display: grid; grid-template-columns: repeat(4, 1fr); justify-items: center; }
-.installer-actions i { width: 34px; height: 34px; border-radius: 50%; background: var(--surface); }
-.installer-actions i.on { background: var(--emerald); }
+.installer-actions span { display: grid; justify-items: center; gap: 4px; color: var(--muted); font-size: 9px; }
+.installer-actions i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--surface); color: var(--emerald-ink); }
+.installer-actions i.on { background: var(--emerald); color: #fff; }
 .installer-ops { display: grid; gap: 7px; padding: 10px 12px; border-radius: 14px; background: var(--surface); }
 .installer-ops p { display: flex; justify-content: space-between; gap: 8px; margin: 0; }
 .installer-ops p + p { padding-top: 7px; border-top: 1px solid var(--line); }

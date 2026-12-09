@@ -128,9 +128,11 @@ export function TransferPhone({ config, form, setForm, recipientType, setRecipie
       setDebug(query.get("debug") === "1");
       // The landing's main button opens /mobile?screen=transfer, straight onto the ready-made scenarios.
       const wanted = query.get("screen");
-      if (bare && (wanted === "transfer" || wanted === "circle" || wanted === "scam" || wanted === "returns")) setScreen(wanted);
+      // Returns exist only for the live test accounts, the same rule as the home screen's button.
+      const returnsOn = config.mode === "live" && config.accountMode === "test" && !!config.demoActionsEnabled;
+      if (bare && (wanted === "transfer" || wanted === "circle" || wanted === "scam" || (wanted === "returns" && returnsOn))) setScreen(wanted);
     } catch { /* Keep the defaults. */ }
-  }, [bare]);
+  }, [bare, config.mode, config.accountMode, config.demoActionsEnabled]);
   const showSender = !bare || debug || !form.sender;
   const showScenarios = !!config.demoActionsEnabled && config.accountMode !== "pilot" && (config.mode === "demo" || config.accountMode === "test");
   function pickScenario(key: keyof typeof scenarioIcons) {
