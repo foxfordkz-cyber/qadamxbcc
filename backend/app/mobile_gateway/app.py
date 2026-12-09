@@ -284,6 +284,7 @@ def create_mobile_app(
     from app.mobile_gateway.callbacks import install_callbacks
     from app.mobile_gateway.cash_window import install_cash_window
     from app.mobile_gateway.client_rules import install_client_rules
+    from app.mobile_gateway.code_word import install_code_word
     from app.mobile_gateway.outreach import install_outreach
     from app.mobile_gateway.protection import install_protection
     from app.mobile_gateway.readiness import install_readiness
@@ -314,6 +315,7 @@ def create_mobile_app(
     install_transfer_receipts(app, cfg.receipt_key.get_secret_value())
     install_client_rules(app)
     install_outreach(app)
+    install_code_word(app)
     install_callbacks(app, cfg, core.state.integration_settings.enabled)
 
     @app.post("/mobile/v1/auth/login")

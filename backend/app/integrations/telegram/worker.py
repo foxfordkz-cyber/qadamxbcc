@@ -17,6 +17,7 @@ from app.db.session import build_engine, build_session_factory
 from app.integrations.audit import record
 from app.integrations.config import IntegrationSettings, get_integration_settings
 from app.integrations.models import ContactNotification, TrustedContact
+from app.integrations.telegram import family
 from app.integrations.telegram.adapter import (
     AiogramTelegramAdapter,
     ApprovalAdapter,
@@ -399,6 +400,7 @@ async def run(*, once: bool = False) -> None:
                         last_contacts = time.monotonic()
                     await deliver_one(factory, adapter, cfg)
                     await deliver_outreach(factory, adapter, cfg)
+                    await family.deliver_family(factory, adapter, cfg)
             except Exception:
                 logging.getLogger("bcc.integrations").warning(
                     "DELIVERY_DEPENDENCY_ERROR", extra={"event_code": "DELIVERY_DEPENDENCY_ERROR"}

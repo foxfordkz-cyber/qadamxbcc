@@ -35,6 +35,9 @@ class TrustedContact(Base):
     contact_consented_at: Mapped[datetime | None] = mapped_column()
     # Internal delivery address only: never exposed in API responses, audit or logs.
     telegram_chat_id: Mapped[str | None] = mapped_column(String(24))
+    # Keyed hash of the number the client typed; the number itself is never stored.
+    phone_hash: Mapped[str | None] = mapped_column(String(64))
+    phone_verified_at: Mapped[datetime | None] = mapped_column()
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     # The owner's request to remove a consented contact or silence it takes effect only at
     # these times; until then the contact keeps receiving alerts (CHANGE_GRACE in the service).
@@ -111,3 +114,30 @@ class BotScanCheck(Base):
     content_hash: Mapped[str] = mapped_column(String(64))
     verdict: Mapped[str] = mapped_column(String(24))
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class FamilyNotice(Base):
+    """A message to one trusted person about a change in the circle."""
+
+    __tablename__ = "family_notices"
+    __table_args__ = (
+        UniqueConstraint("contact_id", "subject_id", "kind", name="uq_family_notice"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    contact_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("trusted_contacts.id"))
+    subject_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("trusted_contacts.id"))
+    kind: Mapped[str] = mapped_column(String(12))  # approve_new | removal
+    state: Mapped[str] = mapped_column(String(8), default="queued")  # queued | sent | failed
+    message_id: Mapped[str | None] = mapped_column(String(32))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class FamilyCodeWord(Base):
+    """The family code word stays in the family. Only the client's own hint is stored."""
+
+    __tablename__ = "family_code_words"
+
+    owner_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("accounts.id"), primary_key=True)
+    hint: Mapped[str] = mapped_column(String(80))
+    updated_at: Mapped[datetime] = mapped_column(default=utcnow)

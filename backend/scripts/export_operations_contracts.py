@@ -64,7 +64,7 @@ def operations_examples() -> None:
                     }
                 ],
                 "next_after_id": None,
-                "active_contact_limit": 3,
+                "active_contact_limit": 5,
                 "recipients_per_notification": 1,
                 "retention_policy": (
                     "personal_fields_until_revoke_metadata_until_demo_database_removal"

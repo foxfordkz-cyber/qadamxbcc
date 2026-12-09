@@ -17,7 +17,10 @@ from aiogram.types import (
     ErrorEvent,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
+    KeyboardButton,
     Message,
+    ReplyKeyboardMarkup,
+    ReplyKeyboardRemove,
 )
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
@@ -28,6 +31,7 @@ from app.db.session import build_engine, build_session_factory
 from app.integrations.config import IntegrationSettings, get_integration_settings
 from app.integrations.errors import IntegrationError
 from app.integrations.link_check import REGISTRY_KEY
+from app.integrations.models import FamilyCodeWord, TrustedContact
 from app.integrations.telegram.assistant_ui import configure_commands
 from app.integrations.telegram.assistant_ui import language as preferred_language
 from app.integrations.telegram.guardian import TEXT, build_router, keyboard, menu
@@ -37,6 +41,25 @@ from app.integrations.telegram.schemas import SimulatedUpdate
 from app.integrations.telegram.service import TrustedContactService
 from app.integrations.telegram.templates import CONSENT, STATE_LABELS
 from app.integrations.telegram.web_session import issue_code
+
+PHONE_ASK = (
+    "Подтвердите, что приглашение пришло именно вам: нажмите кнопку и отправьте свой номер."
+    "\nШақыру дәл сізге келгенін растаңыз: батырманы басып, өз нөміріңізді жіберіңіз."
+)
+PHONE_BUTTON = "Отправить мой номер / Нөмірімді жіберу"
+PHONE_OK = "Номер совпал / Нөмір сәйкес келді"
+PHONE_MISMATCH = (
+    "Номер не совпал, приглашение отменено. Попросите близкого пригласить вас заново."
+    "\nНөмір сәйкес келмеді, шақыру жойылды. Жақыныңыздан қайта шақыруды сұраңыз."
+)
+FAMILY_WAIT = (
+    "Ждём одобрения доверенного человека",
+    "Сенімді адамның мақұлдауын күтеміз",
+)
+CODE_WORD = (
+    "Если «родственник» просит деньги, спросите семейное кодовое слово. Сами его не называйте."
+    "\nЕгер «туысыңыз» ақша сұраса, отбасылық құпия сөзді сұраңыз. Өзіңіз айтпаңыз."
+)
 
 
 def build_ingress_router(
@@ -137,6 +160,19 @@ def build_ingress_router(
                 await message.answer("Недействительный запрос / Жарамсыз сұрау")
                 return
         if kind == "start":
+            async with factory() as session:
+                invited = await session.get(TrustedContact, result.resource_id)
+                needs_phone = invited is not None and invited.phone_hash is not None
+            if needs_phone:
+                await message.answer(
+                    PHONE_ASK,
+                    reply_markup=ReplyKeyboardMarkup(
+                        keyboard=[[KeyboardButton(text=PHONE_BUTTON, request_contact=True)]],
+                        resize_keyboard=True,
+                        one_time_keyboard=True,
+                    ),
+                )
+                return
             await message.answer(
                 CONSENT,
                 reply_markup=InlineKeyboardMarkup(
@@ -157,6 +193,70 @@ def build_ingress_router(
         else:
             await message.answer("Согласие отозвано / Келісім қайтарылды")
 
+    @router.message(F.contact)
+    async def shared_phone(message: Message) -> None:
+        if (
+            message.chat.type != "private"
+            or message.from_user is None
+            or message.from_user.id != message.chat.id
+            or not await admitted(message.chat.id)
+        ):
+            return
+        card = message.contact
+        # Only the sender's own card proves anything: a forwarded card is someone else's.
+        if card is None or card.user_id != message.from_user.id:
+            await message.answer(PHONE_ASK)
+            return
+        async with factory() as session:
+            try:
+                contact = await TrustedContactService(session, cfg).verify_phone(
+                    message.chat.id, card.phone_number
+                )
+            except IntegrationError as exc:
+                await message.answer(
+                    PHONE_MISMATCH
+                    if exc.code == "phone_mismatch"
+                    else "Недействительный запрос / Жарамсыз сұрау",
+                    reply_markup=ReplyKeyboardRemove(),
+                )
+                return
+            contact_id = contact.id
+        await message.answer(PHONE_OK, reply_markup=ReplyKeyboardRemove())
+        await message.answer(
+            CONSENT,
+            reply_markup=InlineKeyboardMarkup(
+                inline_keyboard=[
+                    [
+                        InlineKeyboardButton(
+                            text="Согласен / Келісемін", callback_data=f"consent:{contact_id}"
+                        ),
+                        InlineKeyboardButton(
+                            text="Отказ / Бас тарту", callback_data=f"revoke:{contact_id}"
+                        ),
+                    ]
+                ]
+            ),
+        )
+
+    @router.message(Command("codeword"))
+    async def codeword(message: Message) -> None:
+        if (
+            message.chat.type != "private"
+            or message.from_user is None
+            or message.from_user.id != message.chat.id
+            or not await admitted(message.chat.id)
+        ):
+            return
+        owners = [o for o, chat in cfg.family_owner_chats.items() if chat == message.chat.id]
+        text = CODE_WORD
+        if owners:
+            async with factory() as session:
+                saved = await session.get(FamilyCodeWord, owners[0])
+            if saved is not None:
+                # The hint is shown only in the client's own configured chat.
+                text += "\n\nВаша подсказка / Сіздің ишараңыз: " + saved.hint
+        await message.answer(text, parse_mode=None)
+
     @router.callback_query(
         ~(F.data.startswith("g:") | F.data.startswith("r:") | F.data.startswith("s:"))
     )
@@ -170,7 +270,15 @@ def build_ingress_router(
         ):
             return
         parts = (query.data or "").split(":", 1)
-        if len(parts) != 2 or parts[0] not in {"consent", "revoke", "ack", "suspect", "approve"}:
+        if len(parts) != 2 or parts[0] not in {
+            "consent",
+            "revoke",
+            "ack",
+            "suspect",
+            "approve",
+            "family_yes",
+            "family_no",
+        }:
             return
         update = SimulatedUpdate.model_validate(
             {
@@ -185,7 +293,7 @@ def build_ingress_router(
                 service = TrustedContactService(session, cfg)
                 result = await process_update(service, update)
                 language = "ru"
-                if result.state == "CONTACT_VERIFIED":
+                if result.state == "CONTACT_VERIFIED" and parts[0] == "consent":
                     contact = await service.get_contact(result.resource_id)
                     language = preferred_language(
                         (await state.get_data()).get("language", contact.language)
@@ -195,19 +303,27 @@ def build_ingress_router(
                 return
         await query.answer("Принято / Қабылданды")
         labels = STATE_LABELS.get(result.state, ("Согласие подтверждено", "Келісім расталды"))
+        if parts[0] == "consent" and result.state == "CONTACT_PENDING_CONSENT":
+            labels = FAMILY_WAIT
+        elif parts[0] == "family_yes":
+            labels = ("Вы одобрили нового человека", "Жаңа адамды мақұлдадыңыз")
+        elif parts[0] == "family_no":
+            labels = ("Вы отказали", "Бас тарттыңыз")
         marker = "\n\nСтатус / Күй: "
         text = (message.text or "").split(marker)[0] + marker + " / ".join(labels)
         markup = (
             None
-            if result.state in {"CONTACT_REVOKED", "SUSPICION_REPORTED"}
+            if parts[0].startswith("family_")
+            or labels == FAMILY_WAIT
+            or result.state in {"CONTACT_REVOKED", "SUSPICION_REPORTED"}
             else message.reply_markup
         )
-        if result.state == "CONTACT_VERIFIED":
+        if result.state == "CONTACT_VERIFIED" and parts[0] == "consent":
             # Finish onboarding in the same message; do not leave the user on consent buttons.
             await state.set_data({"language": language})
             text = " / ".join(labels) + "\n\n" + TEXT[language]["welcome"]
             markup = menu(language)
-        elif result.state == "CONTACT_REVOKED":
+        elif result.state == "CONTACT_REVOKED" and parts[0] == "revoke":
             markup = InlineKeyboardMarkup(
                 inline_keyboard=[
                     [

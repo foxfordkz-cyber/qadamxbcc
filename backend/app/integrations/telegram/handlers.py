@@ -13,6 +13,11 @@ async def process_update(service: TrustedContactService, update: SimulatedUpdate
         resource_id = uuid.UUID(update.reference)
     except ValueError as exc:
         raise IntegrationError(422, "invalid_callback_reference") from exc
+    if update.kind in ("family_yes", "family_no"):
+        contact = await service.decide_member(
+            resource_id, update.chat_id, update.kind == "family_yes"
+        )
+        return UpdateOut(resource_id=contact.id, state=contact.state)
     if update.kind == "consent":
         contact = await service.consent(resource_id, update.chat_id)
         return UpdateOut(resource_id=contact.id, state=contact.state)

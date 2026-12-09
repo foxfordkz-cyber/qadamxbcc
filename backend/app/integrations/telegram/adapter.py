@@ -37,10 +37,45 @@ class ApprovalAdapter(Protocol):
     ) -> str: ...
 
 
+@runtime_checkable
+class ChoiceAdapter(Protocol):
+    async def send_choice(
+        self,
+        chat_id: int,
+        text: str,
+        notification_id: uuid.UUID,
+        buttons: list[tuple[str, str]],
+    ) -> str: ...
+
+
 class AiogramTelegramAdapter:
     def __init__(self, bot: Bot, allowed_chat_ids: list[int]) -> None:
         self.bot = bot
         self.allowed = frozenset(allowed_chat_ids)
+
+    async def send_choice(
+        self,
+        chat_id: int,
+        text: str,
+        notification_id: uuid.UUID,
+        buttons: list[tuple[str, str]],
+    ) -> str:
+        if chat_id not in self.allowed:
+            raise DeliveryNotAttemptedError("recipient_not_allowlisted")
+        keyboard = InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text=label, callback_data=data) for label, data in buttons]
+            ]
+        )
+        try:
+            message = await self.bot.send_message(
+                chat_id, text, reply_markup=keyboard if buttons else None
+            )
+            return str(message.message_id)
+        except TelegramRetryAfter as exc:
+            raise RejectedDeliveryError(exc.retry_after) from None
+        except TelegramAPIError as exc:
+            raise DeliveryError("telegram_api_error") from exc
 
     async def send_approval(
         self, chat_id: int, text: str, notification_id: uuid.UUID, language: str

@@ -980,6 +980,18 @@
               "const": true,
               "title": "Owner Consent",
               "type": "boolean"
+            },
+            "phone": {
+              "anyOf": [
+                {
+                  "pattern": "^\\+?[0-9 ()-]{10,20}$",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Phone"
             }
           },
           "required": [

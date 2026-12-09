@@ -27,7 +27,7 @@ async def operations_demo(base_url: str) -> None:
         assert all(not row["manual_resend_supported"] for row in jobs.json()["items"])
         permissions = await client.get(root + "/privacy/permissions", headers=owner)
         permissions.raise_for_status()
-        assert permissions.json()["active_contact_limit"] == 3
+        assert permissions.json()["active_contact_limit"] == 5
         assert permissions.json()["recipients_per_notification"] == 1
         assert "telegram_chat_id" not in permissions.text
         for permission in permissions.json()["permissions"]:

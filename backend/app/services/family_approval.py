@@ -124,6 +124,37 @@ async def queue_approval(
         record(session, tx.sender_id, notice.id, notice.correlation_id, notice.state)
     else:
         await session.flush()
+    await warn_circle(session, tx, policy.contact_id, expires)
+
+
+async def warn_circle(
+    session: AsyncSession, tx: Transaction, chosen: uuid.UUID, expires: datetime
+) -> None:
+    """The other trusted people get a plain alert, so any of them can say it is a scam."""
+    confirmer = await session.get(TrustedContact, chosen)
+    people = await session.scalars(
+        select(TrustedContact).where(
+            TrustedContact.owner_id == tx.sender_id,
+            TrustedContact.id != chosen,
+            TrustedContact.state == ContactState.VERIFIED,
+            TrustedContact.contact_consented_at.is_not(None),
+            TrustedContact.notifications_enabled.is_(True),
+            TrustedContact.telegram_chat_id.is_not(None),
+        )
+    )
+    for person in people:
+        if confirmer is not None and person.telegram_chat_id == confirmer.telegram_chat_id:
+            continue
+        notice = ContactNotification(
+            owner_id=tx.sender_id,
+            contact_id=person.id,
+            transaction_id=tx.id,
+            expires_at=expires,
+            state=NotificationState.QUEUED,
+        )
+        session.add(notice)
+        await session.flush()
+        record(session, tx.sender_id, notice.id, notice.correlation_id, notice.state)
 
 
 def matches_terms(approval: FamilyApproval, tx: Transaction) -> bool:
@@ -152,6 +183,18 @@ async def approval_state(
         return "unavailable", None
     if now >= approval.expires_at:
         return "expired", approval.expires_at
+    # One trusted person calling it a scam is enough, whoever was chosen to confirm.
+    suspected = await session.scalar(
+        select(ContactNotification.id)
+        .where(
+            ContactNotification.transaction_id == tx.id,
+            ContactNotification.owner_id == tx.sender_id,
+            ContactNotification.state == NotificationState.SUSPICION,
+        )
+        .limit(1)
+    )
+    if suspected is not None:
+        return "suspicious", approval.expires_at
     query = select(TrustedContact).where(TrustedContact.id == approval.contact_id)
     if releasing:
         query = query.with_for_update(read=True).execution_options(populate_existing=True)

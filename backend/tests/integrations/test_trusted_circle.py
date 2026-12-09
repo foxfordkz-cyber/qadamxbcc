@@ -16,13 +16,13 @@ ROOT = "/api/v1/trusted-contacts"
 )
 async def test_circle_concurrent_invites_respect_limit(iw: IntegrationWorld) -> None:
     responses = await asyncio.gather(
-        *(iw.client.post(ROOT, headers=iw.auth(), json={"owner_consent": True}) for _ in range(5))
+        *(iw.client.post(ROOT, headers=iw.auth(), json={"owner_consent": True}) for _ in range(7))
     )
-    assert sorted(r.status_code for r in responses) == [201, 201, 201, 409, 409]
+    assert sorted(r.status_code for r in responses) == [201] * 5 + [409] * 2
 
 
-async def test_circle_three_independent_contacts_no_fanout(iw: IntegrationWorld) -> None:
-    ids = [await iw.verified() for _ in range(3)]
+async def test_circle_five_independent_contacts_no_fanout(iw: IntegrationWorld) -> None:
+    ids = [await iw.verified() for _ in range(5)]
     full = await iw.client.post(ROOT, headers=iw.auth(), json={"owner_consent": True})
     assert full.status_code == 409
     assert full.json()["detail"] == "contact_limit_reached"
