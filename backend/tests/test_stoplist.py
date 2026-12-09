@@ -136,15 +136,19 @@ async def test_soc_screen_reads_masked_proposals_and_entries(world: World) -> No
     assert [row["id"] for row in pending] == [proposed["id"]]
     row = pending[0]
     assert row["proposed_by"] == "officer:officer.alice"
-    assert row["sources"] == ["soc_officer"] and row["reporters"] == 1
+    assert row["sources"] == ["soc_officer"]
+    assert row["reporters"] == 1
     assert row["note"] == "Seen in two incident packets"
     mask = row["recipient"]
-    assert "••••" in mask["iban_masked"] and "•••" in mask["phone_masked"]
-    assert world.acc["dana"].phone not in str(row) and world.acc["dana"].iban not in str(row)
+    assert "••••" in mask["iban_masked"]
+    assert "•••" in mask["phone_masked"]
+    assert world.acc["dana"].phone not in str(row)
+    assert world.acc["dana"].iban not in str(row)
     assert (await approve(world, proposed["id"])).status_code == 200
     assert (await world.client.get(f"{SOC}/proposals")).json() == []
     [entry] = await listed(world)
-    assert entry["sources"] == ["soc_officer"] and entry["recipient"] == mask
+    assert entry["sources"] == ["soc_officer"]
+    assert entry["recipient"] == mask
 
 
 async def test_victim_complaints_feed_the_stoplist(world: World) -> None:
