@@ -1,0 +1,307 @@
+{
+  "generated_by": "backend/scripts/select_ml_step_up.py",
+  "data": "synthetic; days 1-30 of the final benchmark bank only",
+  "stream_sha256": "c1df7e4ce0ebef69e38d96eac1f2c2860922fbf34bdd6b7c276785706f9bd474",
+  "training_rows_sha256": "2f1e7d0475fd8fbef9da85acec451338c287df39b044ce986b5f6c9f8adef09c",
+  "method": "out-of-fold probabilities, three ten-day blocks; v3 forests fixed",
+  "budget_honest_pause_rate_without_step_up": 0.03015,
+  "engine_honest_pause_rate_rules_plus_v3_days_1_30": 0.02992,
+  "chosen_threshold": 50.0,
+  "shipped_threshold": 50.0,
+  "points": [
+    {
+      "threshold": 50.0,
+      "honest_pause_rate": 0.03015,
+      "within_budget": true,
+      "fraud_money_stopped": 0.8895,
+      "case_recall_by_scheme": {
+        "counter_loan": 1.0,
+        "fake_relative": 0.7654,
+        "investment": 0.8442,
+        "marketplace_prepayment": 0.5682,
+        "mule_forwarding": 1.0,
+        "safe_account_call": 1.0
+      }
+    },
+    {
+      "threshold": 52.5,
+      "honest_pause_rate": 0.03015,
+      "within_budget": true,
+      "fraud_money_stopped": 0.8895,
+      "case_recall_by_scheme": {
+        "counter_loan": 1.0,
+        "fake_relative": 0.7654,
+        "investment": 0.8442,
+        "marketplace_prepayment": 0.5682,
+        "mule_forwarding": 1.0,
+        "safe_account_call": 1.0
+      }
+    },
+    {
+      "threshold": 55.0,
+      "honest_pause_rate": 0.03015,
+      "within_budget": true,
+      "fraud_money_stopped": 0.8895,
+      "case_recall_by_scheme": {
+        "counter_loan": 1.0,
+        "fake_relative": 0.7654,
+        "investment": 0.8442,
+        "marketplace_prepayment": 0.5682,
+        "mule_forwarding": 1.0,
+        "safe_account_call": 1.0
+      }
+    },
+    {
+      "threshold": 57.5,
+      "honest_pause_rate": 0.03015,
+      "within_budget": true,
+      "fraud_money_stopped": 0.8895,
+      "case_recall_by_scheme": {
+        "counter_loan": 1.0,
+        "fake_relative": 0.7654,
+        "investment": 0.8442,
+        "marketplace_prepayment": 0.5682,
+        "mule_forwarding": 1.0,
+        "safe_account_call": 1.0
+      }
+    },
+    {
+      "threshold": 60.0,
+      "honest_pause_rate": 0.03015,
+      "within_budget": true,
+      "fraud_money_stopped": 0.8895,
+      "case_recall_by_scheme": {
+        "counter_loan": 1.0,
+        "fake_relative": 0.7654,
+        "investment": 0.8442,
+        "marketplace_prepayment": 0.5682,
+        "mule_forwarding": 1.0,
+        "safe_account_call": 1.0
+      }
+    },
+    {
+      "threshold": 62.5,
+      "honest_pause_rate": 0.03015,
+      "within_budget": true,
+      "fraud_money_stopped": 0.8893,
+      "case_recall_by_scheme": {
+        "counter_loan": 1.0,
+        "fake_relative": 0.7654,
+        "investment": 0.8442,
+        "marketplace_prepayment": 0.5455,
+        "mule_forwarding": 1.0,
+        "safe_account_call": 1.0
+      }
+    },
+    {
+      "threshold": 65.0,
+      "honest_pause_rate": 0.03015,
+      "within_budget": true,
+      "fraud_money_stopped": 0.8865,
+      "case_recall_by_scheme": {
+        "counter_loan": 1.0,
+        "fake_relative": 0.7037,
+        "investment": 0.8442,
+        "marketplace_prepayment": 0.4773,
+        "mule_forwarding": 1.0,
+        "safe_account_call": 1.0
+      }
+    },
+    {
+      "threshold": 67.5,
+      "honest_pause_rate": 0.03015,
+      "within_budget": true,
+      "fraud_money_stopped": 0.8861,
+      "case_recall_by_scheme": {
+        "counter_loan": 1.0,
+        "fake_relative": 0.7037,
+        "investment": 0.8442,
+        "marketplace_prepayment": 0.4545,
+        "mule_forwarding": 1.0,
+        "safe_account_call": 1.0
+      }
+    },
+    {
+      "threshold": 70.0,
+      "honest_pause_rate": 0.03015,
+      "within_budget": true,
+      "fraud_money_stopped": 0.8861,
+      "case_recall_by_scheme": {
+        "counter_loan": 1.0,
+        "fake_relative": 0.7037,
+        "investment": 0.8442,
+        "marketplace_prepayment": 0.4545,
+        "mule_forwarding": 1.0,
+        "safe_account_call": 1.0
+      }
+    },
+    {
+      "threshold": 72.5,
+      "honest_pause_rate": 0.03015,
+      "within_budget": true,
+      "fraud_money_stopped": 0.8852,
+      "case_recall_by_scheme": {
+        "counter_loan": 1.0,
+        "fake_relative": 0.7037,
+        "investment": 0.8442,
+        "marketplace_prepayment": 0.4091,
+        "mule_forwarding": 1.0,
+        "safe_account_call": 1.0
+      }
+    },
+    {
+      "threshold": 75.0,
+      "honest_pause_rate": 0.03015,
+      "within_budget": true,
+      "fraud_money_stopped": 0.8816,
+      "case_recall_by_scheme": {
+        "counter_loan": 1.0,
+        "fake_relative": 0.642,
+        "investment": 0.8442,
+        "marketplace_prepayment": 0.3977,
+        "mule_forwarding": 1.0,
+        "safe_account_call": 1.0
+      }
+    },
+    {
+      "threshold": 77.5,
+      "honest_pause_rate": 0.03015,
+      "within_budget": true,
+      "fraud_money_stopped": 0.8811,
+      "case_recall_by_scheme": {
+        "counter_loan": 1.0,
+        "fake_relative": 0.642,
+        "investment": 0.8442,
+        "marketplace_prepayment": 0.3864,
+        "mule_forwarding": 1.0,
+        "safe_account_call": 1.0
+      }
+    },
+    {
+      "threshold": 80.0,
+      "honest_pause_rate": 0.03015,
+      "within_budget": true,
+      "fraud_money_stopped": 0.8808,
+      "case_recall_by_scheme": {
+        "counter_loan": 1.0,
+        "fake_relative": 0.642,
+        "investment": 0.8442,
+        "marketplace_prepayment": 0.3636,
+        "mule_forwarding": 1.0,
+        "safe_account_call": 1.0
+      }
+    },
+    {
+      "threshold": 82.5,
+      "honest_pause_rate": 0.03015,
+      "within_budget": true,
+      "fraud_money_stopped": 0.8801,
+      "case_recall_by_scheme": {
+        "counter_loan": 1.0,
+        "fake_relative": 0.642,
+        "investment": 0.8442,
+        "marketplace_prepayment": 0.3295,
+        "mule_forwarding": 1.0,
+        "safe_account_call": 1.0
+      }
+    },
+    {
+      "threshold": 85.0,
+      "honest_pause_rate": 0.03015,
+      "within_budget": true,
+      "fraud_money_stopped": 0.8741,
+      "case_recall_by_scheme": {
+        "counter_loan": 1.0,
+        "fake_relative": 0.5926,
+        "investment": 0.8442,
+        "marketplace_prepayment": 0.2727,
+        "mule_forwarding": 1.0,
+        "safe_account_call": 1.0
+      }
+    },
+    {
+      "threshold": 87.5,
+      "honest_pause_rate": 0.03015,
+      "within_budget": true,
+      "fraud_money_stopped": 0.8707,
+      "case_recall_by_scheme": {
+        "counter_loan": 1.0,
+        "fake_relative": 0.5679,
+        "investment": 0.8442,
+        "marketplace_prepayment": 0.1705,
+        "mule_forwarding": 1.0,
+        "safe_account_call": 1.0
+      }
+    },
+    {
+      "threshold": 90.0,
+      "honest_pause_rate": 0.03015,
+      "within_budget": true,
+      "fraud_money_stopped": 0.8682,
+      "case_recall_by_scheme": {
+        "counter_loan": 1.0,
+        "fake_relative": 0.4815,
+        "investment": 0.8442,
+        "marketplace_prepayment": 0.1364,
+        "mule_forwarding": 1.0,
+        "safe_account_call": 1.0
+      }
+    },
+    {
+      "threshold": 92.5,
+      "honest_pause_rate": 0.03015,
+      "within_budget": true,
+      "fraud_money_stopped": 0.8625,
+      "case_recall_by_scheme": {
+        "counter_loan": 1.0,
+        "fake_relative": 0.3704,
+        "investment": 0.8442,
+        "marketplace_prepayment": 0.125,
+        "mule_forwarding": 1.0,
+        "safe_account_call": 1.0
+      }
+    },
+    {
+      "threshold": 95.0,
+      "honest_pause_rate": 0.03015,
+      "within_budget": true,
+      "fraud_money_stopped": 0.8622,
+      "case_recall_by_scheme": {
+        "counter_loan": 1.0,
+        "fake_relative": 0.3704,
+        "investment": 0.8442,
+        "marketplace_prepayment": 0.1136,
+        "mule_forwarding": 1.0,
+        "safe_account_call": 1.0
+      }
+    },
+    {
+      "threshold": 97.5,
+      "honest_pause_rate": 0.03015,
+      "within_budget": true,
+      "fraud_money_stopped": 0.8595,
+      "case_recall_by_scheme": {
+        "counter_loan": 1.0,
+        "fake_relative": 0.3704,
+        "investment": 0.8442,
+        "marketplace_prepayment": 0.0795,
+        "mule_forwarding": 1.0,
+        "safe_account_call": 1.0
+      }
+    },
+    {
+      "threshold": null,
+      "honest_pause_rate": 0.03015,
+      "within_budget": true,
+      "fraud_money_stopped": 0.8595,
+      "case_recall_by_scheme": {
+        "counter_loan": 1.0,
+        "fake_relative": 0.3704,
+        "investment": 0.8442,
+        "marketplace_prepayment": 0.0795,
+        "mule_forwarding": 1.0,
+        "safe_account_call": 1.0
+      }
+    }
+  ]
+}

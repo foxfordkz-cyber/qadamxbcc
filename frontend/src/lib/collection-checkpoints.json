@@ -1,5 +1,5 @@
 {
-  "model": "bcc-synthetic-rf-v3",
+  "model": "bcc-synthetic-rf-v4",
   "payment": 15000,
   "checkpoints": [
     {
