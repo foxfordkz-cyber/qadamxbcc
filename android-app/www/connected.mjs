@@ -10,6 +10,9 @@ import { canUseTransferKey, verifyWithDevice } from "./transfer-key.mjs";
 import { brandReports } from "./brand-reports.mjs";
 import { participantStatements } from "./participant-statements.mjs";
 import { disputeView } from "./dispute.mjs";
+import { pinInput, pinSetup, pinView, validPin } from "./pin.mjs";
+import { deviceSignals } from "./device-signals.mjs";
+import { changes as ruleChanges, rulesView } from "./rules.mjs";
 import { emptyMule, muleView, requestBody as muleBody } from "./mule.mjs";
 import { walletUI, icon, cardThumbnail, formatTenge as amount } from "./wallet.mjs";
 import { serviceDesk } from "./service-desk.mjs";
@@ -279,6 +282,10 @@ const errText = (code) =>
   })[code] ?? T("Не удалось выполнить действие.", "Әрекет орындалмады.");
 let failureState = null;
 function failureText({status,login,offline,mutation,report,code}) {
+  if (code === "soc_review_required") return T("Риск всё ещё высокий. Перевод проверит сотрудник банка. Деньги на счёте.", "Тәуекел әлі жоғары. Аударымды банк қызметкері тексереді. Ақша шотта.");
+  if (code === "pin_required") return T("Введите PIN подтверждения.", "Растау PIN-ін енгізіңіз.");
+  if (code === "pin_invalid") return T("Неверный PIN. Перевод не отправлен.", "PIN қате. Аударым жіберілмеді.");
+  if (code === "pin_locked") return T("Слишком много неверных PIN. Повторите через 15 минут.", "Қате PIN тым көп. 15 минуттан кейін қайталаңыз.");
   if (code === "disputed_amount_reserved") return T("Эта сумма затрагивает спорное зачисление. Проверьте доступный остаток.",
     "Бұл сома даулы түсімді қамтиды. Қолжетімді қалдықты тексеріңіз.");
   return offline ? T("Нет интернета. Подключитесь и повторите.", "Интернет жоқ. Қосылып, қайталаңыз.")
@@ -373,6 +380,8 @@ async function open(next, id, remember=true) {
   if (gateway?.role==="platform_admin" && !["home","staff","settings","login"].includes(next)) next="home";
   if (next==="staff" && gateway?.role!=="platform_admin") return;
   if (next==="callbacks" && gateway?.role!=="client") return;
+  if (next==="rules" && gateway?.role!=="client") return;
+  if (next==="pin" && gateway?.role!=="client") return;
   if (next==="confirmCancel" && (gateway?.role!=="client" || !id)) return;
   if (next==="receipt" && (gateway?.role!=="client" || !id)) return;
   if(product && remember && page!==next && page!=="login") {
@@ -419,6 +428,11 @@ async function open(next, id, remember=true) {
   }
   await perform(async () => {
     if (next==="cash") data=await gateway.request("/wallet/cash");
+    else if (next==="rules") {
+      const [rules,lock]=await Promise.all([gateway.request("/protection/rules"),gateway.request("/protection/credit-lock")]);
+      data={rules,lock};
+    }
+    else if (next==="pin") data=await gateway.request("/protection/pin");
     else if (next==="mule") {
       const [incoming,mine]=await Promise.all([gateway.request("/wallet/mule-report/incoming"),
         gateway.request("/wallet/mule-report").catch(e=>{if(e.status===401)throw e;return {items:[]};})]);
@@ -476,10 +490,16 @@ async function open(next, id, remember=true) {
       guardReceived=Date.now();
     } else if (product && next === "transfer") {
       account = await gateway.request("/account");
-    } else if (product && next === "review" && draft?.payee) {
+    } else if (next === "review" && draft) {
       const reviewed = draft;
-      const check = await checkPayee(reviewed, api, account?.recipients, account?.supports_call_question);
-      if (page === "review" && draft === reviewed) data = check;
+      // A server without this route has no PINs; the transfer itself still enforces them.
+      const [pins, check] = await Promise.all([
+        gateway.role === "client" ? gateway.request("/protection/pin")
+          .catch(e => { if (e.status === 401) throw e; return null; }) : null,
+        product && reviewed.payee ? checkPayee(reviewed, api, account?.recipients, account?.supports_call_question) : null,
+      ]);
+      reviewed.pinNeeded = pins?.configured === true;
+      if (check && page === "review" && draft === reviewed) data = check;
     } else if (next === "detail") {
       const g = gateway, id = selectedId, rev = viewRevision;
       const current = () => gateway === g && page === "detail" && selectedId === id && viewRevision === rev;
@@ -838,7 +858,7 @@ function reviewView() {
   const disabled = (draft.payee && !canConfirmPayee(data)) || (ask && !draft.callAnswer);
   const bank = draft.payee?.bank === "other" ? T("Другой банк", "Басқа банк") : "Bank CenterCredit";
   const last4 = balanceHidden() ? "••••" : E(account?.card_last4 || "••••");
-  return `${title(T("Проверка перевода", "Аударымды тексеру"))}${transferSteps(true)}${product ? preliminaryRisk() : ""}<section class="paper transfer-review"><i class="art art-transfer" aria-hidden="true"></i><h2>${E(name || draft.recipient_phone)}</h2><small>${bank} · ${E(draft.recipient_phone)}</small><div class="amount">${amount(draft.amount)}</div><p>${T("Комиссия 0 ₸", "Комиссия 0 ₸")} · ${T("С карты", "Картадан")} •••• ${last4}</p></section>${callRequest}${checked}<p class="fine">${T("Ответ поможет защитить вас от мошенников.", "Жауабыңыз сізді алаяқтардан қорғауға көмектеседі.")}</p>${button("submit-transfer", T("Подтвердить перевод", "Аударымды растау"),"primary",disabled ? "disabled" : "")}${button("edit-transfer",T("Изменить данные","Деректерді өзгерту"),"text-button")}<p class="screen-foot">${T("Учебный сценарий · Деньги не списываются", "Оқу сценарийі · Ақша шешілмейді")}</p>`;
+  return `${title(T("Проверка перевода", "Аударымды тексеру"))}${transferSteps(true)}${product ? preliminaryRisk() : ""}<section class="paper transfer-review"><i class="art art-transfer" aria-hidden="true"></i><h2>${E(name || draft.recipient_phone)}</h2><small>${bank} · ${E(draft.recipient_phone)}</small><div class="amount">${amount(draft.amount)}</div><p>${T("Комиссия 0 ₸", "Комиссия 0 ₸")} · ${T("С карты", "Картадан")} •••• ${last4}</p></section>${callRequest}${checked}${draft.pinNeeded ? `<section class="paper form-stack">${pinInput("confirm-pin", T("PIN подтверждения", "Растау PIN-і"), E)}</section>` : ""}<p class="fine">${T("Ответ поможет защитить вас от мошенников.", "Жауабыңыз сізді алаяқтардан қорғауға көмектеседі.")}</p>${button("submit-transfer", T("Подтвердить перевод", "Аударымды растау"),"primary",disabled ? "disabled" : "")}${button("edit-transfer",T("Изменить данные","Деректерді өзгерту"),"text-button")}<p class="screen-foot">${T("Учебный сценарий · Деньги не списываются", "Оқу сценарийі · Ақша шешілмейді")}</p>`;
 }
 const questions = [
   [
@@ -901,6 +921,7 @@ function questionnaireView() {
   }
   return `${title(T("Проверка во время паузы", "Үзіліс кезіндегі тексеру"))}<div class="progress">${questions.map((_, i) => `<span class="${i <= step ? "filled" : ""}"></span>`).join("")}</div><span class="eyebrow">${step + 1} / 5</span><div class="question-card"><h2>${T(questions[step][1], questions[step][2])}</h2></div><div class="answer-grid">${button("answer-yes", T("Да", "Иә"))}${button("answer-no", T("Нет", "Жоқ"), "secondary")}</div>`;
 }
+const postponed = tx => (tx.reasons ?? []).some(r => r?.code === "CUSTOMER_POSTPONED");
 function coolingReceipt(tx, admin, explain = true) {
   const saved = savedAnswers(tx);
   const family = familyCheck(tx);
@@ -916,7 +937,7 @@ function coolingReceipt(tx, admin, explain = true) {
     <div class="pause-next"><p class="pause-calm">${T("Не спешите. Мошенники всегда торопят", "Асықпаңыз. Алаяқтар әрқашан асықтырады")}</p><p>${T("По истечении таймера деньги останутся на счёте. Для перевода потребуется ваше подтверждение.", "Таймер аяқталғанда ақша шотта қалады. Аудару үшін сіздің растауыңыз қажет.")}</p>
     ${admin || !explain ? "" : pauseWhy(tx, T, E, lang)}
     ${saved && !admin ? `<details><summary>${T("Сохранённые ответы", "Сақталған жауаптар")}</summary>${questions.map(([key, ru, kk]) => `<p>${T(ru,kk)} <strong>${saved[key] ? T("Да","Иә") : T("Нет","Жоқ")}</strong></p>`).join("")}</details>` : ""}
-    ${coSign}${admin ? "" : `<div class="inline-actions">${button("questionnaire",reviewLabel)}${button("cancel-confirm",T("Отменить перевод","Аударымды тоқтату"),"secondary")}</div>`}</div></section>`;
+    ${coSign}${admin ? "" : postponed(tx) ? `<p class="fine" role="status">${T("Перевод отложен на час. Сам он не отправится.", "Аударым бір сағатқа кейінге қалдырылды. Өзі жіберілмейді.")}</p>` : button("postpone-transfer",T("Отложить на час","Бір сағатқа кейінге қалдыру"),"text-button")}${admin ? "" : `<div class="inline-actions">${button("questionnaire",reviewLabel)}${button("cancel-confirm",T("Отменить перевод","Аударымды тоқтату"),"secondary")}</div>`}</div></section>`;
 }
 function moneyOutcome(state) {
   const wording={
@@ -1062,6 +1083,8 @@ function safetyView() {
       ["mule", "coins", T("Просят принять деньги?","Ақша қабылдауды сұрай ма?"), T("Заморозить и сообщить","Тоқтатып, хабарлау")],
     ];
     const service = [
+      ["pin", "shield", T("PIN и тревожный PIN","PIN және дабыл PIN-і"), T("Тихий сигнал, если заставляют перевести","Мәжбүрлесе, үнсіз дабыл")],
+      ["rules", "shield", T("Мои правила","Менің ережелерім"), T("Лимит, ночные переводы, запрет кредитов","Лимит, түнгі аударым, кредитке тыйым")],
       ["callbacks", "phone", T("Связь с сотрудником","Қызметкермен байланыс"), T("Приглашения по вашим делам","Істеріңіз бойынша шақырулар")],
       ["reports", "clock", T("Мои обращения","Менің өтініштерім"), T("История и отметка оператора","Тарих пен оператор белгісі")],
       ["call-transfer", "transfer", T("Перевод во время звонка","Қоңырау кезіндегі аударым"), T("Перевод с отметкой о звонке","Қоңырау белгісі бар аударым")],
@@ -1375,6 +1398,8 @@ function callLogView() {
 }
 
 const screens = {
+  rules:()=>rulesView(data,{T,E,amount,when,button}),
+  pin:()=>pinView(data,{T,E}),
   mule:()=>muleView(mule,data,{T,E,amount,when,button}),
   cash:()=>cashWindow(data,{T,E,amount,when,button}),
   brandReports:()=>brandReports(data,T,E),
@@ -1898,6 +1923,11 @@ root.addEventListener("click", async (event) => {
     return;
   }
   const act = b.dataset.action;
+  if (act === "rules" || act === "pin") { await open(act); window.scrollTo(0,0); return; }
+  if ((act === "credit-lock-on" || act === "credit-lock-off") && page === "rules" && gateway?.role === "client") {
+    await perform(async()=>{data={...data,lock:await gateway.request("/protection/credit-lock","POST",{action:act==="credit-lock-on"?"enable":"disable"})};});
+    return;
+  }
   if (act === "mule") { await open("mule"); window.scrollTo(0,0); return; }
   if (act === "mule-back") { mule={...mule,step:1}; render(); window.scrollTo(0,0); return; }
   if (act === "mule-freeze" && page==="mule" && mule.selected.length) {
@@ -2207,7 +2237,12 @@ root.addEventListener("click", async (event) => {
   if (act === "submit-transfer") {
     if (pending || !draft || (draft.payee && !canConfirmPayee(data))) return;
     if (needsCallAnswer(draft, data, account?.supports_call_question) && !draft.callAnswer) return;
-    const context = submissionContext(draft, account?.supports_call_question);
+    // Read before the screen re-renders; the PIN is held only until the request is sent.
+    const pin = draft.pinNeeded ? root.querySelector("#confirm-pin")?.value ?? "" : "";
+    if (draft.pinNeeded && !validPin(pin)) {
+      failureState = {status:422, code:"pin_required"}; error = failureText(failureState); render(); return;
+    }
+    const context = {...submissionContext(draft, account?.supports_call_question), ...await deviceSignals()};
     const terms = {recipient_phone: draft.recipient_phone, amount: draft.amount, context, currency:"KZT"};
     await perform(async () => {
       const { request_id: id } = await gateway.request("/requests", "POST", {});
@@ -2217,9 +2252,10 @@ root.addEventListener("click", async (event) => {
       mutationOutcome = true;
       let value;
       try {
-        value = await api("transfers/evaluate", "POST", payment);
+        value = await api("transfers/evaluate", "POST", pin ? {...payment, pin} : payment);
       } catch (failure) {
-        if (failure.status === 428 || failure.code === "disputed_amount_reserved") {
+        if (failure.code?.startsWith("pin_")) draft.pinNeeded = true;
+        if (failure.status === 428 || failure.code === "disputed_amount_reserved" || failure.code?.startsWith("pin_")) {
           mutationOutcome = false;
           await savePending("");
           account = await gateway.request("/account");
@@ -2313,6 +2349,16 @@ root.addEventListener("click", async (event) => {
     if(product && !error)await open("detail",selectedId,false);
     return;
   }
+  if (act === "postpone-transfer") {
+    const id = selectedId;
+    if (gateway?.role !== "client" || !id || id !== evaluation?.transaction_id || evaluation.status !== "cooling_off") return;
+    await perform(async () => {
+      const updated = await api(`transfers/${id}/postpone`, "POST", {});
+      if (updated.transaction_id !== id) throw new Error("transaction_mismatch");
+      accept(updated);
+    });
+    return;
+  }
   if (act === "cancel-confirm") {
     await open("confirmCancel", selectedId);
     return;
@@ -2390,6 +2436,19 @@ root.addEventListener("submit", async (event) => {
   if (loading) return;
   const form = event.target,
     fields = new FormData(form);
+  if (form.id === "pin-form") {
+    const {body, error: problem} = pinSetup(String(fields.get("pin")), String(fields.get("pin_again")), String(fields.get("duress_pin")));
+    if (!body) { data = {configured: data?.configured, error: problem}; render(); return; }
+    await perform(async()=>{data={...await gateway.request("/protection/pin","PUT",body),saved:true};});
+    return;
+  }
+  if (form.id === "rules-form") {
+    const body = ruleChanges(data.rules, fields.get("limit"), fields.get("night") !== null);
+    if (body === undefined) { data={...data,error:true}; render(); return; }
+    if (!Object.keys(body).length) return;
+    await perform(async()=>{data={...data,error:false,rules:await gateway.request("/protection/rules","POST",body)};});
+    return;
+  }
   if (form.id === "mule-form") { mule={...mule,step:2}; render(); window.scrollTo(0,0); return; }
   if (form.id === "personal-login") {
     if(initializingAccount)return;

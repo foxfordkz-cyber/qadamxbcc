@@ -2,7 +2,8 @@ import { test, expect } from "@playwright/test";
 import { mock, signIn } from "../../scripts/capture-client-screens.mjs";
 
 test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: "ignoreErrors" }); });
-test.use({ viewport: { width: 390, height: 844 } });
+// Sizes are measured at rest: an element still sliding in reports a fraction under its height.
+test.use({ viewport: { width: 390, height: 844 }, contextOptions: { reducedMotion: "reduce" } });
 
 const tooSmall = (page) => page.evaluate(() => [...document.querySelectorAll("#app button, #app a[href], #app select, #app input, #app textarea")]
   .filter((e) => {

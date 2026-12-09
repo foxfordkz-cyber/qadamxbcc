@@ -59,4 +59,4 @@ a normal cancellation; the alarm itself is never shown to the client.
   reads `transactions.status` directly must use the same masking.
 - A SOC officer's list of cases is not re-sorted by priority (cursor pagination is by
   time); filter on `priority == "urgent"` or use `GET /soc/duress`.
-- The Android app does not send `pin` yet.
+- The Android app sets the PINs under Защита and asks for one on the transfer review screen; it is not stored on the phone.

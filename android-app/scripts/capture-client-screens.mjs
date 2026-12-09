@@ -4,6 +4,7 @@
 import { chromium } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 const out = path.resolve(process.argv[2] ?? "../docs/screenshots/final/after");
 const langs = process.argv.slice(3).length ? process.argv.slice(3) : ["ru", "kk"];
@@ -92,7 +93,7 @@ async function shot(page, file) {
   console.log("saved", path.relative(process.cwd(), file));
 }
 
-if (import.meta.url === "file://" + process.argv[1]) {
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   await mkdir(out, { recursive: true });
   const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL ?? "chrome" });
   for (const lang of langs) {

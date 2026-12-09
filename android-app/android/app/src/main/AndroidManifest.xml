@@ -42,6 +42,14 @@
         </provider>
     </application>
 
+    <!-- Only these remote-control apps are made visible, for the transfer risk check. -->
+    <queries>
+        <package android:name="com.anydesk.anydeskandroid" />
+        <package android:name="com.carriez.flutter_hbb" />
+        <package android:name="com.teamviewer.teamviewer.market.mobile" />
+        <package android:name="com.teamviewer.quicksupport.market" />
+    </queries>
+
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />

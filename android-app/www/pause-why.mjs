@@ -1,7 +1,7 @@
 // "Почему пауза?": explains a held transfer using only what the server returned.
 // The comparison row is built from the server's own reason evidence (synthetic
 // training data) and is labelled so it is never read as real bank statistics.
-const SKIP = new Set(["CUSTOMER_CANCELLED"]);
+const SKIP = new Set(["CUSTOMER_CANCELLED", "CUSTOMER_POSTPONED", "POSTPONE_ESCALATED", "POSTPONE_CLEARED"]);
 
 export function pauseReasons(tx) {
   const reasons = Array.isArray(tx?.reasons) ? tx.reasons : [];

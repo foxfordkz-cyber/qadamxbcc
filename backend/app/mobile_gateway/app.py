@@ -41,6 +41,12 @@ from app.mobile_gateway.hosted_worker import mobile_worker, validate_hosted_work
 from app.mobile_gateway.staff_models import staff_status
 from app.models import Account, Transaction
 
+SAFE_CORE_ERRORS = {
+    403: ("pin_invalid",),
+    409: ("disputed_amount_reserved", "soc_review_required"),
+    422: ("pin_required",),
+    429: ("pin_locked",),
+}
 UUID_PATTERN = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
 CLIENT_PATHS = [
     ("POST", r"transfers/evaluate"),
@@ -497,14 +503,12 @@ def create_mobile_app(
         if result.status_code >= 400:
             # Core validation may echo arbitrary inputs; do not forward raw error bodies.
             data = json.dumps({"detail": f"mobile_core_{result.status_code}"}).encode()
-            if result.status_code == 409:
-                with suppress(ValueError):
-                    error = result.json()
-                    if (
-                        isinstance(error, dict)
-                        and error.get("detail") == "disputed_amount_reserved"
-                    ):
-                        data = b'{"detail":"disputed_amount_reserved"}'
+            with suppress(ValueError):
+                error = result.json()
+                code = error.get("detail") if isinstance(error, dict) else None
+                # Fixed codes the app must act on; they carry no input.
+                if code in SAFE_CORE_ERRORS.get(result.status_code, ()):
+                    data = json.dumps({"detail": code}, separators=(",", ":")).encode()
         elif path == "integrations/guardian/scam-check":
             # Translate the detected codes once, without resubmitting the customer's text.
             review = ScamCheckResult.model_validate_json(data)

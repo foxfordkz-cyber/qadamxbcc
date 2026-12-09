@@ -76,7 +76,8 @@ async def payment_terms(
     if not recipient:
         raise HTTPException(422, "mobile_recipient_unavailable")
     # Resolve the locator once. The core receives the exact account covered by the proof.
-    resolved = payment.model_dump(mode="json", exclude_none=True)
+    # The PIN is not a payment term: it stays out of the signed fingerprint.
+    resolved = payment.model_dump(mode="json", exclude_none=True, exclude={"pin"})
     del resolved["recipient_phone"]
     resolved.update(recipient_id=str(recipient), amount=format(payment.amount, ".2f"))
     fingerprint = digest(json.dumps(resolved, sort_keys=True, separators=(",", ":")))
@@ -108,7 +109,8 @@ async def authorize_payment(
         and (existing is not None or utcnow() < grant.verified_at + timedelta(seconds=TTL))
     ):
         raise HTTPException(428, "transfer_signature_required")
-    return resolved
+    # Serialising the model would mask the PIN, so forward what the client typed.
+    return resolved | ({"pin": body["pin"]} if "pin" in body else {})
 
 
 def install_transfer_keys(app: FastAPI, origin: str) -> None:
