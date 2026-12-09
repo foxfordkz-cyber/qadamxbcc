@@ -15,3 +15,19 @@ export function readSocDashboardSession(raw: string | null): SocDashboardSession
 }
 // Names, search text, financial details and credentials are deliberately not retained.
 export function writeSocDashboardSession(value: SocDashboardSession): string { return JSON.stringify(schema.parse(value)); }
+
+/** Key of the per-tab flag that the empty-SOC auto start already ran once. */
+export const SOC_AUTOSTART_KEY = "bcc-shield.soc-autostart";
+
+/**
+ * A first-time visitor opening an empty SOC used to see zeros and "no transfers" until they found
+ * "Live feed". Start the synthetic feed once per tab when the ledger is empty and the stand can stream;
+ * an officer who stops it is not overridden, and a ledger with history is shown as is.
+ */
+export function shouldAutoStartFeed(state: {
+  readOnly: boolean; mode: "transfers" | "cases"; canStart: boolean; active: boolean; inFlight: boolean;
+  ledgerTotal: number | undefined; alreadyStarted: boolean;
+}): boolean {
+  return !state.readOnly && state.mode === "transfers" && state.canStart && !state.active && !state.inFlight
+    && state.ledgerTotal === 0 && !state.alreadyStarted;
+}
