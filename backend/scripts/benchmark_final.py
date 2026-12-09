@@ -546,12 +546,18 @@ def measure(stream: Stream, run: Replay) -> dict[str, Any]:
 def disable_new_payee_rules() -> dict[str, Any]:
     saved = {
         name: getattr(antifraud, name)
-        for name in ("NEW_PAYEE_DAILY_LIMIT_KZT", "SPLIT_PATTERN_MIN_PAYMENTS", "PROBE_MAX_KZT")
+        for name in (
+            "NEW_PAYEE_DAILY_LIMIT_KZT",
+            "SPLIT_PATTERN_MIN_PAYMENTS",
+            "PROBE_MAX_KZT",
+            "ESCALATION_MIN_KZT",
+        )
     }
     off = {
         "NEW_PAYEE_DAILY_LIMIT_KZT": 10**12,
         "SPLIT_PATTERN_MIN_PAYMENTS": 10**9,
         "PROBE_MAX_KZT": -1,
+        "ESCALATION_MIN_KZT": 10**12,
     }
     for name, value in off.items():
         setattr(antifraud, name, value)

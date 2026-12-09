@@ -186,3 +186,43 @@ Since the four-eyes merge, the backend turns an officer's request to lift a reci
 The website now follows the backend rather than weakening it. The lift form asks for the officer's login (the same pattern as the backend, `^[A-Za-z0-9][A-Za-z0-9._-]{1,55}$`); the client sends it only in the header and only on the lift and the approval; the Next proxy forwards it only for those two routes, validates it again and allowlists exactly `soc/approvals/{uuid}/approve` (body `{note?}`). A proposal shows "Ждёт подтверждения второго сотрудника" with the proposer and a field for the second officer's login; the backend still refuses self-approval, and the UI says so. The browser demo (static Pages and `BCC_API_MODE=demo`) has no second officer and keeps lifting at once; its approve route answers 404. The server is the authority in both paths: the UI never marks a flag lifted until it re-reads the flag state.
 
 Limit: an open proposal lives in the officer's page. After a reload the flag still reads as flagged and the proposal waits in `GET /soc/approvals`, which the website does not list yet; a new proposal can be made. The officer login is a name, not authentication: the shared SOC service key remains the access boundary, as for the backend's four-eyes design (`docs/API_CONTRACTS.md`, four-eyes).
+
+## Escalating payments to a young payee (9 Dec 2026)
+
+Investment scams were the weakest scheme with money at stake. At the production pause threshold the engine found 32.7 % of cases and stopped 39.7 % of the money, and the same 32.7 % when the scheme was left out of training, so the model was not the answer. Public guidance names the shape: AUSTRAC's November 2026 investment-scam indicators ("start small, grow with trust"), and FICO and Mastercard on scoring the payee side of a payment.
+
+The engine now has `YOUNG_PAYEE_ESCALATION`. It gives the questionnaire when all three hold:
+
+- the payee was first paid 24 hours to 7 days ago;
+- the next payment is at least 3× the largest earlier one;
+- that payment is at least 100 000 ₸.
+
+It is a floor: it raises the score to 40, never adds to a higher score and never blocks by itself. It never fires in three cases:
+
+- earlier payments of 1 000 ₸ or less, which stay with `TEST_TRANSFER`;
+- the first day, where a deposit followed by the full price is ordinary and the new-payee limit and the post-call follow-up rule already apply;
+- a pair known only as a `graph_edges` aggregate, whose age and amounts are unknown, so an old payee does not look young after a restart.
+
+The ledger now also returns the largest settled amount of the pair.
+
+The first version had no 24-hour lower bound. It reached 90.0 % of fraud money on the benchmark, but the frozen follow-up pair set (`scripts/payee_followup_replay.py`) showed three honest arms paused (deposit then full price, all within 15 hours) for one extra scam caught. Our generator has no honest "deposit, then the rest" behaviour, so the benchmark could not show that cost. With the lower bound the pair set improves strictly: missed scams 4 → 3, honest pauses 1 → 1. `scripts.evaluate_fraud_model` gives a byte-identical report before and after.
+
+Result on the frozen days 31–45 (same stream hash `c1df7e4c…`, rules + shipped v3, production thresholds):
+
+| Metric | Before | After |
+|---|---|---|
+| Fraud money stopped | 72.6 % | 87.0 % |
+| Investment cases found (leave-one-scheme-out too) | 32.7 % | 81.6 % |
+| Investment money stopped | 39.7 % | 83.7 % |
+| Honest pauses | 480 | 480, the same split by honest kind |
+| False blocks | 0.086 % | 0.086 % |
+
+Of the nine investment cases still missed, two were stopped on days 27–29, before the test window. In the other seven the first top-up came within 24 hours. The "without new-payee rules" ablation also switches this rule off, because with probes disabled it would read a 1 ₸ card check as a real payment. The previous evidence is kept as `docs/evidence/final-benchmark-before-escalation-rule.json`.
+
+Disclosure:
+
+- The numeric thresholds were not tuned: 7 days, 3×, 100 000 ₸ and 24 hours were already engine constants.
+- The investment weakness was known from earlier runs on the same held-out days, and the 24-hour bound was added after seeing the pair set. That set is therefore no longer a clean holdout for this rule, and days 31–45 were run once per version; both results are reported.
+- The scheme's shape comes from our own generator, so 81.6 % is an upper bound. A scheme spread over more than a week, a top-up within the first day, or steps below 3× passes the rule. A bank would add a longer window and recipient-account data such as account age and inter-bank complaints.
+- The fixed false-pause points (0.2–1 %) barely move, because the rule is a pause floor at 40 and those thresholds sit above it.
+- "Relative in trouble" and marketplace prepayment remain the weak schemes. In this generator a single first payment to a new payee looks the same as an honest large purchase unless the details were pasted.

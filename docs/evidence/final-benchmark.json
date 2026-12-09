@@ -54,12 +54,12 @@
           "several_shops_in_an_hour": 37,
           "shop_new_payee": 10
         },
-        "fraud_money_stopped": 0.6998,
-        "fraud_transfers_stopped": 0.5806,
+        "fraud_money_stopped": 0.8444,
+        "fraud_transfers_stopped": 0.6667,
         "case_recall_by_scheme": {
           "counter_loan": 1.0,
           "fake_relative": 0.4103,
-          "investment": 0.3265,
+          "investment": 0.8163,
           "marketplace_prepayment": 0.0312,
           "mule_forwarding": 1.0,
           "safe_account_call": 1.0
@@ -67,12 +67,12 @@
         "money_stopped_by_scheme": {
           "counter_loan": 1.0,
           "fake_relative": 0.5962,
-          "investment": 0.3974,
+          "investment": 0.8371,
           "marketplace_prepayment": 0.0592,
           "mule_forwarding": 0.7009,
           "safe_account_call": 1.0
         },
-        "soc_cases_per_day": 41.9,
+        "soc_cases_per_day": 43.5,
         "honest_pause_rate_by_kind": {
           "bill_split_organizer": 0.122,
           "family_during_call": 0.0,
@@ -178,12 +178,12 @@
           "several_shops_in_an_hour": 37,
           "shop_new_payee": 10
         },
-        "fraud_money_stopped": 0.7256,
-        "fraud_transfers_stopped": 0.6108,
+        "fraud_money_stopped": 0.8702,
+        "fraud_transfers_stopped": 0.6968,
         "case_recall_by_scheme": {
           "counter_loan": 1.0,
           "fake_relative": 0.4103,
-          "investment": 0.3265,
+          "investment": 0.8163,
           "marketplace_prepayment": 0.25,
           "mule_forwarding": 1.0,
           "safe_account_call": 1.0
@@ -191,12 +191,12 @@
         "money_stopped_by_scheme": {
           "counter_loan": 1.0,
           "fake_relative": 0.5962,
-          "investment": 0.3974,
+          "investment": 0.8371,
           "marketplace_prepayment": 0.3791,
           "mule_forwarding": 0.7875,
           "safe_account_call": 1.0
         },
-        "soc_cases_per_day": 42.8,
+        "soc_cases_per_day": 44.4,
         "honest_pause_rate_by_kind": {
           "bill_split_organizer": 0.122,
           "family_during_call": 0.0,
@@ -302,12 +302,12 @@
           "several_shops_in_an_hour": 37,
           "shop_new_payee": 10
         },
-        "fraud_money_stopped": 0.7624,
-        "fraud_transfers_stopped": 0.6366,
+        "fraud_money_stopped": 0.8804,
+        "fraud_transfers_stopped": 0.7075,
         "case_recall_by_scheme": {
           "counter_loan": 1.0,
           "fake_relative": 0.4103,
-          "investment": 0.4898,
+          "investment": 0.8571,
           "marketplace_prepayment": 0.25,
           "mule_forwarding": 1.0,
           "safe_account_call": 1.0
@@ -315,12 +315,12 @@
         "money_stopped_by_scheme": {
           "counter_loan": 1.0,
           "fake_relative": 0.5962,
-          "investment": 0.5139,
+          "investment": 0.8728,
           "marketplace_prepayment": 0.3791,
           "mule_forwarding": 0.7779,
           "safe_account_call": 1.0
         },
-        "soc_cases_per_day": 42.9,
+        "soc_cases_per_day": 44.1,
         "honest_pause_rate_by_kind": {
           "bill_split_organizer": 0.122,
           "family_during_call": 0.0,
@@ -339,16 +339,16 @@
       "fixed_false_pause": [
         {
           "target_false_pause": 0.002,
-          "score_threshold": 70,
-          "false_pause_rate": 0.00092,
-          "fraud_money_stopped": 0.4712,
-          "fraud_transfers_stopped": 0.3849,
+          "score_threshold": 69,
+          "false_pause_rate": 0.00195,
+          "fraud_money_stopped": 0.4964,
+          "fraud_transfers_stopped": 0.4022,
           "case_recall_by_scheme": {
             "counter_loan": 0.8421,
             "fake_relative": 0.2821,
             "investment": 0.0,
             "marketplace_prepayment": 0.0,
-            "mule_forwarding": 0.2162,
+            "mule_forwarding": 0.4324,
             "safe_account_call": 1.0
           },
           "money_stopped_by_scheme": {
@@ -356,15 +356,15 @@
             "fake_relative": 0.386,
             "investment": 0.0,
             "marketplace_prepayment": 0.0,
-            "mule_forwarding": 0.2274,
+            "mule_forwarding": 0.3827,
             "safe_account_call": 1.0
           },
-          "soc_cases_per_day": 7.6
+          "soc_cases_per_day": 9.3
         },
         {
           "target_false_pause": 0.005,
           "score_threshold": 59,
-          "false_pause_rate": 0.00459,
+          "false_pause_rate": 0.00356,
           "fraud_money_stopped": 0.5134,
           "fraud_transfers_stopped": 0.4538,
           "case_recall_by_scheme": {
@@ -383,28 +383,28 @@
             "mule_forwarding": 0.4278,
             "safe_account_call": 1.0
           },
-          "soc_cases_per_day": 13.2
+          "soc_cases_per_day": 12.0
         },
         {
           "target_false_pause": 0.01,
           "score_threshold": 56,
-          "false_pause_rate": 0.00941,
-          "fraud_money_stopped": 0.5143,
-          "fraud_transfers_stopped": 0.4559,
+          "false_pause_rate": 0.00935,
+          "fraud_money_stopped": 0.5162,
+          "fraud_transfers_stopped": 0.4602,
           "case_recall_by_scheme": {
             "counter_loan": 1.0,
-            "fake_relative": 0.3077,
+            "fake_relative": 0.3333,
             "investment": 0.0,
             "marketplace_prepayment": 0.0,
-            "mule_forwarding": 0.5946,
+            "mule_forwarding": 0.6216,
             "safe_account_call": 1.0
           },
           "money_stopped_by_scheme": {
             "counter_loan": 1.0,
-            "fake_relative": 0.3971,
+            "fake_relative": 0.4013,
             "investment": 0.0,
             "marketplace_prepayment": 0.0,
-            "mule_forwarding": 0.4333,
+            "mule_forwarding": 0.4441,
             "safe_account_call": 1.0
           },
           "soc_cases_per_day": 18.9
@@ -548,12 +548,12 @@
           "several_shops_in_an_hour": 37,
           "shop_new_payee": 10
         },
-        "fraud_money_stopped": 0.6998,
-        "fraud_transfers_stopped": 0.5806,
+        "fraud_money_stopped": 0.8444,
+        "fraud_transfers_stopped": 0.6667,
         "case_recall_by_scheme": {
           "counter_loan": 1.0,
           "fake_relative": 0.4103,
-          "investment": 0.3265,
+          "investment": 0.8163,
           "marketplace_prepayment": 0.0312,
           "mule_forwarding": 1.0,
           "safe_account_call": 1.0
@@ -561,12 +561,12 @@
         "money_stopped_by_scheme": {
           "counter_loan": 1.0,
           "fake_relative": 0.5962,
-          "investment": 0.3974,
+          "investment": 0.8371,
           "marketplace_prepayment": 0.0592,
           "mule_forwarding": 0.7009,
           "safe_account_call": 1.0
         },
-        "soc_cases_per_day": 123.7,
+        "soc_cases_per_day": 125.3,
         "honest_pause_rate_by_kind": {
           "bill_split_organizer": 0.5515,
           "family_during_call": 0.0,
@@ -673,12 +673,12 @@
           "several_shops_in_an_hour": 37,
           "shop_new_payee": 10
         },
-        "fraud_money_stopped": 0.7256,
-        "fraud_transfers_stopped": 0.6108,
+        "fraud_money_stopped": 0.8702,
+        "fraud_transfers_stopped": 0.6968,
         "case_recall_by_scheme": {
           "counter_loan": 1.0,
           "fake_relative": 0.4103,
-          "investment": 0.3265,
+          "investment": 0.8163,
           "marketplace_prepayment": 0.25,
           "mule_forwarding": 1.0,
           "safe_account_call": 1.0
@@ -686,12 +686,12 @@
         "money_stopped_by_scheme": {
           "counter_loan": 1.0,
           "fake_relative": 0.5962,
-          "investment": 0.3974,
+          "investment": 0.8371,
           "marketplace_prepayment": 0.3791,
           "mule_forwarding": 0.7875,
           "safe_account_call": 1.0
         },
-        "soc_cases_per_day": 124.7,
+        "soc_cases_per_day": 126.3,
         "honest_pause_rate_by_kind": {
           "bill_split_organizer": 0.5526,
           "family_during_call": 0.0,
@@ -793,8 +793,8 @@
       "money_stopped_at_pause": 0.5962
     },
     "investment": {
-      "case_recall_at_pause": 0.3265,
-      "money_stopped_at_pause": 0.3974
+      "case_recall_at_pause": 0.8163,
+      "money_stopped_at_pause": 0.8371
     },
     "marketplace_prepayment": {
       "case_recall_at_pause": 0.25,

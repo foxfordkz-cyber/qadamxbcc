@@ -154,6 +154,16 @@ PROBE_WINDOW_S: Final = 1800
 PROBE_FOLLOWUP_MIN_KZT: Final = 20_000
 # Careful clients test a new payee too, so the probe adds weight only under call pressure.
 W_PROBE_UNDER_PRESSURE: Final = 10
+# Investment and "relative" schemes start with a modest payment and then ask for much
+# more within days (AUSTRAC 2026 investment-scam indicators: "start small, grow with
+# trust"). A payee first paid between ESCALATION_MIN_AGE_S and ESTABLISHED_PAIR_MIN_AGE_S
+# ago whose next payment is at least AMOUNT_SPIKE_RATIO times the largest earlier one,
+# and at least ESCALATION_MIN_KZT, gets the questionnaire. It never blocks by itself.
+# Within the first day a deposit and then the full price is an ordinary purchase; that
+# day already has the new-payee limit and the post-call follow-up rule.
+ESCALATION_RULE: Final = "YOUNG_PAYEE_ESCALATION"
+ESCALATION_MIN_KZT: Final = 100_000
+ESCALATION_MIN_AGE_S: Final = 86_400
 
 # Established recipients and recurring patterns (payroll, repeated collections to one
 # shared account, a payee with a history of settled transfers). Without any call,
@@ -218,10 +228,30 @@ def find_probe(pair: Sequence[SettledPayment], amount: float, now: float) -> Pro
 
 @dataclass(frozen=True, slots=True)
 class PayeeHistory:
-    """Settled transfers from the sender to this payee: count and earliest settlement."""
+    """Settled transfers from the sender to this payee: count, earliest settlement and
+    the largest settled amount (0 when unknown)."""
 
     count: int
     first_at: float
+    largest: float = 0.0
+
+
+@dataclass(frozen=True, slots=True)
+class Escalation:
+    previous: float
+    days: int
+
+
+def find_escalation(history: PayeeHistory | None, amount: float, now: float) -> Escalation | None:
+    """A much larger payment to a payee first paid only days ago, after a real payment."""
+    if history is None or history.count < 1 or amount < ESCALATION_MIN_KZT:
+        return None
+    if not ESCALATION_MIN_AGE_S <= now - history.first_at < ESTABLISHED_PAIR_MIN_AGE_S:
+        return None
+    # Tiny "does the card work" payments are the probe rule's case.
+    if history.largest <= PROBE_MAX_KZT or amount < AMOUNT_SPIKE_RATIO * history.largest:
+        return None
+    return Escalation(history.largest, int((now - history.first_at) // 86_400))
 
 
 @dataclass(frozen=True, slots=True)
@@ -685,6 +715,29 @@ class AntifraudEngine:
                 score += reason.score_delta
             if limits:
                 reasons.sort(key=lambda r: (-r.score_delta, r.code))
+        history = ctx.payee_history
+        if history is None and not is_new_recipient:
+            known = self.graph.pair_history(ctx.sender_id, ctx.recipient_id)
+            history = PayeeHistory(*known) if known is not None else None
+        # A pair known from an aggregate predates the ledger: its age and amounts are unknown.
+        aggregate = self.graph.pair_has_aggregate_history(ctx.sender_id, ctx.recipient_id)
+        escalation = None if aggregate else find_escalation(history, ctx.amount, now_ts)
+        if escalation is not None:
+            deficit = max(0, COOLING_OFF_THRESHOLD - score)
+            reasons.append(
+                _reason(
+                    ESCALATION_RULE,
+                    LAYER_VELOCITY,
+                    deficit,
+                    previous_kzt=escalation.previous,
+                    days=escalation.days,
+                    window_days=ESTABLISHED_PAIR_MIN_AGE_S // 86_400,
+                    previous=explain.fmt_tenge(escalation.previous, with_tiyn=True),
+                    amount=explain.fmt_tenge(ctx.amount, with_tiyn=True),
+                )
+            )
+            score += deficit
+            reasons.sort(key=lambda r: (-r.score_delta, r.code))
         if is_new_recipient and night_spike:
             deficit = max(0, COOLING_OFF_THRESHOLD - score)
             reasons.append(

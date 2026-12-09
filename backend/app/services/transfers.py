@@ -1241,9 +1241,9 @@ class TransferService:
         """
         settled_at = func.coalesce(Transaction.resolved_at, Transaction.created_at)
         approved = and_(Transaction.status == TransactionStatus.APPROVED, settled_at <= now)
-        count, first = (
+        count, first, largest = (
             await self.session.execute(
-                select(func.count(), func.min(settled_at)).where(
+                select(func.count(), func.min(settled_at), func.max(Transaction.amount)).where(
                     Transaction.sender_id == sender_id,
                     Transaction.recipient_id == recipient_id,
                     approved,
@@ -1271,7 +1271,9 @@ class TransferService:
             "recipient_reports": await stoplist.reporters(self.session, recipient_id),
             "payee_history": (
                 PayeeHistory(
-                    int(count), (first if first.tzinfo else first.replace(tzinfo=UTC)).timestamp()
+                    int(count),
+                    (first if first.tzinfo else first.replace(tzinfo=UTC)).timestamp(),
+                    float(largest or 0),
                 )
                 if count
                 else None
