@@ -108,7 +108,7 @@ code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-si
 
 /* ---------- Segmented controls ---------- */
 .language, .segmented { display: inline-flex; gap: 2px; padding: 3px; background: var(--surface-3); border-radius: 999px; }
-.language button, .segmented button { min-height: 34px; padding: 6px 13px; border-radius: 999px; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--muted); white-space: nowrap; }
+.language button, .segmented button { min-height: 34px; padding: 6px 13px; border-radius: 999px; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--ink-3); white-space: nowrap; }
 .language button:hover, .segmented button:hover { color: var(--ink); }
 .language button[aria-pressed=true], .segmented button[aria-pressed=true] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(16, 24, 40, .1); }
 
@@ -551,7 +551,10 @@ tbody tr.selected { background: var(--emerald-soft); box-shadow: inset 3px 0 0 v
   .stat strong { font-size: 30px; }
   .soc-actions { width: 100%; }
   .soc-actions > button:not(.icon-button) { flex: 1 1 auto; justify-content: center; }
-  .traffic-strip { flex-wrap: wrap; }
+  .traffic-strip { flex-wrap: wrap; row-gap: 4px; }
+  /* p had min-width: 0, so wrap never triggered and the hint shrank to a ~130px column beside the counter. */
+  .traffic-strip p { flex: 1 1 220px; }
+  .traffic-strip > span:last-child { margin-left: 18px; }
   .panel-heading { padding: 16px; flex-wrap: wrap; }
   .feed-toolbar { padding: 12px 16px; }
   .soc-search { flex-basis: 100%; max-width: none; }
@@ -582,7 +585,8 @@ tbody tr.selected { background: var(--emerald-soft); box-shadow: inset 3px 0 0 v
 .mobile-qr-missing { color: var(--amber-deep); }
 .soc-dashboard.is-stage .mobile-qr-code { width: 280px; }
 .soc-dashboard.is-stage .mobile-qr-card { width: min(340px, calc(100vw - 32px)); }
-@media (max-width: 600px) { .mobile-qr-card { right: -52px; } }
+/* Phones: the QR button can sit anywhere in a row, so a right-anchored popover ran off the left edge. Show it as a bottom sheet. */
+@media (max-width: 600px) { .mobile-qr-card, .soc-dashboard.is-stage .mobile-qr-card { position: fixed; top: auto; left: 12px; right: 12px; bottom: 12px; z-index: 60; width: auto; max-height: calc(100svh - 24px); overflow-y: auto; } }
 .mobile-qr-card strong { font-size: 15px; color: var(--ink); }
 .mobile-qr-card .segmented button { min-height: 44px; white-space: normal; }
 
@@ -640,6 +644,8 @@ tbody tr.selected { background: var(--emerald-soft); box-shadow: inset 3px 0 0 v
 .scenario-results { margin-top: 1rem; padding: 1rem 1.25rem; color: var(--ink); }
 .scenario-results summary { cursor: pointer; font-weight: 650; }
 .scenario-results p { margin: .75rem 0; }
+.scenario-results { min-width: 0; }
+.scenario-table-scroll { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .scenario-results table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .scenario-results th, .scenario-results td { padding: .45rem .3rem; text-align: right; }
 .scenario-results th:first-child { text-align: left; }
