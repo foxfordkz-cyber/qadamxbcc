@@ -297,7 +297,7 @@ export function Landing({ tourEnabled }: { tourEnabled: boolean }) {
       <div className="footer-brand"><span><BrandMark size={30} /><strong>Saq Bol</strong></span><p>{L("footLegal")}</p></div>
       <nav aria-label={L("footProduct")}><b>{L("footProduct")}</b>{sections.slice(0, 4).map(({ key, href }) => <a key={key} href={href}>{L(key)}</a>)}</nav>
       <nav aria-label={L("footResources")}><b>{L("footResources")}</b>
-        <Link href="/download/android">{L("heroDownload")}</Link><Link href="/pitch">{lang === "kk" ? "5 минуттық питч" : "Питч за 5 минут"}</Link><a href={walletEntry("wallet")}>{L("footWallet")}</a><a href={walletEntry("soc")}>{L("footSoc")}</a><a href={GITHUB} target="_blank" rel="noopener noreferrer">{L("footCode")}</a>
+        <Link href="/download/android">{L("heroDownload")}</Link><Link href="/pitch">{lang === "kk" ? "5 минуттық питч" : "Питч за 5 минут"}</Link><Link href="/trainer">{lang === "kk" ? "Алаяқты таны" : "Распознай мошенника"}</Link><a href={walletEntry("wallet")}>{L("footWallet")}</a><a href={walletEntry("soc")}>{L("footSoc")}</a><a href={GITHUB} target="_blank" rel="noopener noreferrer">{L("footCode")}</a>
       </nav>
     </footer>
     <AssistantDock />
