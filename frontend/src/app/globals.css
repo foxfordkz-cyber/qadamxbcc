@@ -84,6 +84,9 @@ input:not([type=radio]):user-invalid { border-color: var(--red); }
 input::placeholder { color: var(--subtle); }
 input[type=radio] { accent-color: var(--emerald-dark); width: 18px; height: 18px; }
 h1, h2, h3, p { margin: 0; }
+/* No one-word last lines in headings or orphans in body copy (make-interfaces-feel-better). */
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
 h1 { font-family: var(--font-display); font-size: clamp(28px, 2.6vw, 38px); font-weight: 700; letter-spacing: -.02em; line-height: 1.1; }
 h2 { font-family: var(--font-display); font-size: 18px; font-weight: 700; letter-spacing: -.01em; line-height: 1.25; }
 h3 { font-size: 14px; font-weight: 650; line-height: 1.4; }
@@ -108,7 +111,9 @@ code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-si
 
 /* ---------- Segmented controls ---------- */
 .language, .segmented { display: inline-flex; gap: 2px; padding: 3px; background: var(--surface-3); border-radius: 999px; }
-.language button, .segmented button { min-height: 34px; padding: 6px 13px; border-radius: 999px; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--muted); white-space: nowrap; }
+.language button, .segmented button { min-height: 34px; padding: 6px 13px; border-radius: 999px; font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--ink-3); position: relative; white-space: nowrap; }
+/* Touch screens: grow the hit area to 44 px without changing the look (vertical only, so neighbours never overlap). */
+@media (pointer: coarse) { .language button::after, .segmented button::after { content: ""; position: absolute; inset: -5px 0; } }
 .language button:hover, .segmented button:hover { color: var(--ink); }
 .language button[aria-pressed=true], .segmented button[aria-pressed=true] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(16, 24, 40, .1); }
 

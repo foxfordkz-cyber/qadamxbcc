@@ -66,7 +66,7 @@ button.appbar-back:hover:not(:disabled) { background: var(--surface-3); }
 .amount-input:has(input:user-invalid) { border-color: var(--red); }
 .amount-input input:not([type=radio]) { flex: 1; min-height: 60px; padding: 0; border: 0; background: transparent; box-shadow: none; font-size: 30px; font-weight: 700; letter-spacing: -.02em; }
 .amount-input input:not([type=radio]):focus { box-shadow: none; }
-.amount-input span { font-size: 26px; font-weight: 600; color: var(--subtle); }
+.amount-input span { font-size: 26px; font-weight: 600; color: var(--muted); }
 .amount-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .amount-pills button { min-height: 34px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .amount-pills button:hover:not(:disabled) { border-color: var(--emerald); }
@@ -238,9 +238,10 @@ button.appbar-back:hover:not(:disabled) { background: var(--surface-3); }
 .mobile-topbar .topbar-inner { padding: max(8px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left)); }
 .mobile-topbar .brand-mark { width: 32px; height: 32px; }
 .mobile-shell { display: grid; gap: 12px; width: 100%; max-width: 560px; margin: 0 auto; }
-.mobile-shell > :not(.phone-stage) { margin: 12px 12px 0; }
+.mobile-device { display: grid; gap: 12px; min-width: 0; }
+.mobile-device > :not(.phone-stage) { margin: 12px 12px 0; }
 .phone-stage.is-bare { max-width: none; }
-.phone-stage.is-bare .phone-frame { min-height: calc(100dvh - 56px); border: 0; border-radius: 0; box-shadow: none; }
+.phone-stage.is-bare .phone-frame { min-height: calc(100dvh - 96px); border: 0; border-radius: 0; box-shadow: none; }
 .phone-stage.is-bare .phone-body { padding-bottom: 24px; }
 .phone-stage.is-bare .phone-tabbar { position: sticky; bottom: 0; z-index: 2; padding-bottom: max(6px, env(safe-area-inset-bottom)); }
 /* Keep the focused field and the primary button above the on-screen keyboard. */
@@ -369,3 +370,75 @@ button.appbar-back:hover:not(:disabled) { background: var(--surface-3); }
 .wallet-home-services .secondary:hover:not(:disabled) { background: var(--emerald-soft); }
 .wallet-home-services .secondary svg:first-child { background: var(--emerald-soft); color: var(--emerald-dark); }
 .wallet-links a { border-radius: var(--r-md); }
+
+/* ---- /mobile page chrome, 9 December 2026 ----
+   One thin demo strip (mode, jury room, APK) and one header row (brand, Aa, language,
+   one "Sign in"), so the card and the balance sit on the first screen of a 390 px phone.
+   "Перевести деньги" stays the only bright green button. */
+.appbar-spacer { width: 40px; }
+.demo-strip { display: flex; align-items: center; gap: 4px 16px; min-height: 32px; padding: max(4px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 4px max(16px, env(safe-area-inset-left)); background: #0B2A1F; color: rgb(255 255 255 / 72%); font-size: 12px; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow-x: auto; scrollbar-width: none; }
+.demo-strip::-webkit-scrollbar { display: none; }
+.demo-strip-mode { display: inline-flex; align-items: center; gap: 6px; margin-inline-end: auto; }
+.demo-strip .live-dot { width: 6px; height: 6px; background: #2FD39B; box-shadow: none; }
+.demo-strip .demo-strip-link, .demo-strip .jury-entry { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; margin: 0; padding: 0; border-radius: 6px; background: none; color: #fff; font-size: 12px; font-weight: 650; text-decoration: underline; text-decoration-color: rgb(255 255 255 / 35%); text-underline-offset: 3px; transform: none; }
+.demo-strip .demo-strip-link:hover, .demo-strip .jury-entry:hover { background: none; color: #2FD39B; transform: none; }
+.demo-strip a:focus-visible { outline: 2px solid #2FD39B; outline-offset: 2px; box-shadow: none; }
+.mobile-page .mobile-topbar .topbar-inner { margin-top: 0; padding: 8px max(12px, env(safe-area-inset-right)) 8px max(16px, env(safe-area-inset-left)); border-radius: 0 0 var(--r-lg) var(--r-lg); }
+.mobile-topbar-tools { display: flex; align-items: center; gap: 6px; margin-inline-start: auto; }
+.mobile-topbar-tools .phone-text-size { min-height: 36px; min-width: 36px; border-radius: 999px; }
+.mobile-sign-in { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 14px; border-radius: 999px; background: var(--emerald-soft); color: var(--emerald-dark); font-size: 14px; font-weight: 650; white-space: nowrap; transition: background-color var(--t-fast); }
+.mobile-sign-in:hover { background: #D4EFE3; }
+.mobile-sign-in:focus-visible { outline: none; box-shadow: var(--focus); }
+.mobile-explainer { display: none; }
+@media (max-width: 380px) {
+  .mobile-page .brand strong { display: none; }
+  .mobile-sign-in { padding: 0 12px; }
+}
+
+/* From 960 px: the wallet inside a phone, a short explanation beside it. */
+@media (min-width: 960px) {
+  .demo-strip { justify-content: center; }
+  .demo-strip-mode { margin-inline-end: 8px; }
+  .mobile-page .mobile-topbar { position: static; }
+  .mobile-page .mobile-topbar .topbar-inner { max-width: 1040px; margin-top: 12px; padding: 10px 16px; border-radius: var(--r-lg); }
+  .mobile-shell { max-width: 1040px; grid-template-columns: 410px minmax(0, 1fr); align-items: center; gap: 72px; padding: 24px 32px 40px; }
+  .mobile-device { width: 410px; }
+  .mobile-device > :not(.phone-stage) { margin: 0; }
+  .phone-stage.is-bare .phone-frame { height: min(844px, calc(100dvh - 150px)); min-height: 620px; border: 10px solid #121815; border-radius: 54px; box-shadow: 0 0 0 1px #2E3833, 0 0 0 2px #0A0E0C, var(--shadow-lg); }
+  .phone-stage.is-bare .phone-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  .phone-stage.is-bare .phone-tabbar { position: static; padding-bottom: 10px; }
+  .mobile-explainer { display: grid; gap: 16px; max-width: 460px; }
+  .mobile-explainer-eyebrow { color: var(--emerald-dark); font-size: 13px; font-weight: 700; letter-spacing: .02em; }
+  .mobile-explainer h1 { font-family: var(--font-display); font-size: 40px; font-weight: 700; line-height: 1.08; letter-spacing: -.03em; color: var(--ink); }
+  .mobile-explainer h2 { margin-top: 8px; color: var(--muted); font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+  .mobile-explainer ol { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+  .mobile-explainer li { display: grid; grid-template-columns: 32px minmax(0, 1fr); align-items: start; gap: 12px; color: var(--ink-2); font-size: 16px; line-height: 1.5; counter-increment: step; }
+  .mobile-explainer li::before { content: counter(step); display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--emerald-soft); color: var(--emerald-dark); font-size: 14px; font-weight: 700; }
+  .mobile-explainer-note { padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; line-height: 1.5; }
+}
+/* Tab labels stay on one line (the long names live on the home list and the screen title). */
+.phone-tabbar button { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 960px) { .phone-stage.is-bare .phone-body { padding-top: 20px; } }
+
+/* Ready-made scenarios on the transfer screen: one tap fills the form and opens the confirmation. */
+.phone-scenarios { display: grid; gap: 8px; min-width: 0; }
+.scenario-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.scenario-chip { display: inline-flex; flex: none; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--surface); color: var(--ink); font-size: 13px; font-weight: 650; white-space: nowrap; }
+.scenario-chip:hover:not(:disabled) { border-color: var(--emerald); background: var(--emerald-soft); }
+.scenario-chip:focus-visible { outline: none; box-shadow: var(--focus); }
+.scenario-chip:disabled { opacity: .5; cursor: default; }
+.scenario-chip svg { color: var(--emerald-dark); }
+.scenario-chip.scenario-scam svg { color: var(--amber-ink); }
+.scenario-chip.scenario-hub svg { color: var(--red-ink); }
+
+/* Web Interface Guidelines / make-interfaces-feel-better audit, 9 Dec 2026: 44 px touch targets on /mobile. */
+@media (pointer: coarse) {
+  .mobile-topbar-tools .phone-text-size, .mobile-sign-in { position: relative; }
+  .mobile-topbar-tools .phone-text-size::after { content: ""; position: absolute; inset: -4px; }
+  .mobile-sign-in::after { content: ""; position: absolute; inset: -3px 0; }
+  .demo-strip .demo-strip-link, .demo-strip .jury-entry { position: relative; }
+  .demo-strip .demo-strip-link::after, .demo-strip .jury-entry::after { content: ""; position: absolute; inset: -2px -6px; }
+}
+.phone-stage.is-bare .amount-pills button { min-height: 40px; }
+.phone-stage.is-bare .field-heading .segmented button { min-height: 36px; }
+.mobile-explainer-shield { margin: 0 0 2px -8px; }

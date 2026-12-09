@@ -159,3 +159,24 @@
   .deck-live{flex:none;grid-template-rows:auto}
   .deck-table-wrap{flex:none}
 }
+
+/* Phone: tabs as an even 2×2 segmented control, slide header and footer on
+   one line each (brand and counter never break, the eyebrow truncates). */
+@media (max-width: 520px) {
+  .pitch-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; margin-bottom: 18px; border-radius: 14px; background: #ebecf2; }
+  .pitch-nav button { min-height: 40px; padding: 8px 6px; border-radius: 10px; font-size: 13px; line-height: 1.2; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pitch-nav button.active { box-shadow: 0 1px 2px rgb(16 24 40 / .08); }
+  .deck-mark { gap: 8px; min-width: 0; letter-spacing: .08em; }
+  .deck-mark > span { white-space: nowrap; }
+  .deck-mark .deck-eyebrow { min-width: 0; overflow: hidden; text-overflow: ellipsis; letter-spacing: .04em; }
+  .deck-mark .deck-eyebrow:before { margin-right: 8px; }
+  .deck-count { flex-shrink: 0; }
+  .deck-foot > span:last-child { display: none; }
+  /* The comparison table scrolls sideways: the feature column stays put and
+     a shadow marks the edge, so the hidden Saq Bol column reads as "swipe". */
+  .deck-table-wrap { overscroll-behavior-x: contain; scroll-snap-type: x proximity; background: linear-gradient(to left, #fff 40%, rgb(255 255 255 / 0)) right / 36px 100% no-repeat local, linear-gradient(to left, rgb(16 24 40 / .14), rgb(16 24 40 / 0)) right / 16px 100% no-repeat scroll; }
+  .deck-table { font-size: 12px; }
+  .deck-table th, .deck-table td { padding: 9px 8px; white-space: nowrap; scroll-snap-align: end; }
+  .deck-table th[scope=row] { position: sticky; left: 0; z-index: 1; min-width: 128px; max-width: 128px; white-space: normal; background: #fff; box-shadow: 6px 0 8px -8px rgb(16 24 40 / .35); }
+  .deck-table thead th:first-child { position: sticky; left: 0; z-index: 1; background: #fff; }
+}

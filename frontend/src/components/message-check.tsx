@@ -61,7 +61,8 @@ export function MessageCheck() {
         <ul>{guide.questions.filter(q => q.caution_answer === answers[q.field]).map(q => <li key={q.field}>{q[lang]}</li>)}</ul>
         <p>{guide[lang === "kk" ? "advice_kk" : "advice_ru"]}</p></div>}
     </details>}
-    {!guide && <p role="status">{m("questions")} · {m(failed ? "trustedErrorUnavailable" : "loading")}
-      {failed && <button type="button" className="secondary" onClick={() => setReload(n => n + 1)}>{m("refresh")}</button>}</p>}
+    {!guide && failed && <div className="tool-note" role="status"><span>{m("questionsUnavailable")}</span>
+      <button type="button" className="tool-text-button" onClick={() => setReload(n => n + 1)}>{m("refresh")}</button></div>}
+    {!guide && !failed && <p className="muted" role="status">{m("questions")} · {m("loading")}</p>}
   </section>;
 }
