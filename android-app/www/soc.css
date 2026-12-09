@@ -738,3 +738,53 @@ html[data-theme="dark"] #app .sx-shell :is(#case-close > button, .sx-callback .p
 #app .sx-shell .sx-dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 10px 0 0; }
 #app .sx-shell .sx-dl dt { color: var(--sx-ink-2); }
 #app .sx-shell .sx-dl dd { margin: 0; }
+
+/* Threshold simulator ("what if we change the rules") */
+#app .sx-shell .sx-sim { display: flex; flex-direction: column; gap: 14px; }
+#app .sx-shell .sx-sim[aria-busy="true"] .sx-sim-table, #app .sx-shell .sx-sim[aria-busy="true"] .sx-sim-kpis { opacity: .55; }
+#app .sx-shell .sx-sim-controls { display: grid; grid-template-columns: 1fr; gap: 12px; }
+#app .sx-shell .sx-sim-slider { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: 16px; background: var(--sx-field); color: var(--sx-ink-2); font-weight: 550; }
+#app .sx-shell .sx-sim-slider output { color: var(--sx-ink); font-weight: 700; font-size: 1.15rem; margin-left: 4px; }
+#app .sx-shell .sx-sim-slider input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--sx-green); }
+#app .sx-shell .sx-sim-bands { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0; font-size: .9rem; }
+#app .sx-shell .sx-sim-bands b { min-width: 120px; color: var(--sx-ink); }
+#app .sx-shell .sx-sim-bands span { padding: 4px 10px; border-radius: 999px; background: var(--sx-chip); color: var(--sx-ink-2); }
+#app .sx-shell .sx-sim-bands span.good { background: var(--sx-green-soft); color: var(--sx-green-ink); }
+#app .sx-shell .sx-sim-bands span.warn { background: var(--sx-amber-soft); color: var(--sx-amber); }
+#app .sx-shell .sx-sim-bands span.bad { background: var(--sx-red-soft); color: var(--sx-red); }
+#app .sx-shell .sx-sim-bands.muted { opacity: .75; }
+#app .sx-shell .sx-sim-pending { margin: 0; min-height: 1px; color: var(--sx-muted); font-size: .86rem; }
+#app .sx-shell .sx-sim-kpis .sx-kpi { min-height: 120px; background: var(--sx-field); box-shadow: none; }
+#app .sx-shell .sx-sim-kpis .sx-kpi strong { font-size: 1.35rem; white-space: normal; }
+#app .sx-shell .sx-sim-table td, #app .sx-shell .sx-sim-table tbody th { border-bottom: 1px solid var(--sx-line); }
+#app .sx-shell .sx-sim-table tbody th { white-space: normal; min-width: 180px; }
+#app .sx-shell .sx-sim-delta { font-weight: 650; color: var(--sx-muted); }
+#app .sx-shell .sx-sim-delta.good { color: var(--sx-green-ink); }
+#app .sx-shell .sx-sim-delta.bad { color: var(--sx-red); }
+#app .sx-shell .sx-sim-actions { display: grid; grid-template-columns: 1fr; gap: 8px; }
+#app .sx-shell .sx-sim-actions .sx-soft { margin-top: 0; text-decoration: none; }
+#app .sx-shell .sx-sim-actions .si { width: 18px; height: 18px; }
+.sim-report { display: none; }
+#sim-print { display: none; }
+@media print { #sim-print { display: block; } }
+@media (min-width: 720px) {
+  #app .sx-shell .sx-sim-controls { grid-template-columns: 1fr 1fr; }
+  #app .sx-shell .sx-sim-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #app .sx-shell .sx-sim-actions { grid-template-columns: repeat(3, max-content); }
+  #app .sx-shell .sx-sim-actions .sx-soft { padding: 0 20px; }
+}
+@media print {
+  body.print-sim { background: #fff !important; }
+  body.print-sim > :not(#sim-print) { display: none !important; }
+  body.print-sim #sim-print .sim-report { display: block; color: #111; font: 10.5pt/1.45 "Onest", system-ui, sans-serif; }
+  body.print-sim .sim-report header { border-bottom: 2px solid #0e6b54; padding-bottom: 8pt; margin-bottom: 10pt; }
+  body.print-sim .sim-report header small { color: #0e6b54; font-weight: 600; }
+  body.print-sim .sim-report h1 { font-size: 17pt; margin: 4pt 0; }
+  body.print-sim .sim-report h2 { font-size: 12pt; margin: 12pt 0 4pt; }
+  body.print-sim .sim-report table { width: 100%; border-collapse: collapse; }
+  body.print-sim .sim-report th, body.print-sim .sim-report td { border: 1px solid #c7d1cc; padding: 5pt 7pt; text-align: left; white-space: normal; background: none; color: #111; }
+  body.print-sim .sim-report thead th { background: #eef3f0; }
+  body.print-sim .sim-report .sx-sim-delta.good { color: #087a51; }
+  body.print-sim .sim-report .sx-sim-delta.bad { color: #b0353b; }
+  body.print-sim .sim-report footer { display: flex; justify-content: space-between; margin-top: 28pt; }
+}

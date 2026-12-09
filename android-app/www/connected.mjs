@@ -42,6 +42,7 @@ let ledgerFilter=defaultLedger(),summary=null,circle=null,reportHistory=[],reque
 let callbackView=null, queueSnapshot=null, callbackAttempt=null;
 let awaitingReplyCount=0, nextCallbackCheck=0;
 let homeNotices=[], homeInboxUnavailable=false, nextHomeInboxRead=0;
+let simHold=CURRENT_HOLD,simBlock=CURRENT_BLOCK;
 let walletDays=7,socDays=7,selectedDay=null,caseFilter="",caseOffset=0,backStack=[];
 let awaitingFirstAction = false;
 
@@ -146,7 +147,7 @@ function clearVisible() {
   participantView = null; interviewHref = "";
   dispute = certificate = certificateCheck = disputeQueue = null;
   account = reportDraft = invitation = evaluation = data = draft = selectedId = scanResult = null;
-  summary=circle=caseEvidence=null;ledgerFilter=defaultLedger();reportHistory=[];requests=[];walletDays=socDays=7;caseFilter="";caseOffset=0;selectedDay=null;backStack=[];
+  summary=circle=caseEvidence=null;ledgerFilter=defaultLedger();reportHistory=[];requests=[];walletDays=socDays=7;simHold=CURRENT_HOLD;simBlock=CURRENT_BLOCK;caseFilter="";caseOffset=0;selectedDay=null;backStack=[];
   awaitingFirstAction = false;
   callbackView=queueSnapshot=callbackAttempt=null;
   awaitingReplyCount=nextCallbackCheck=0;
@@ -159,6 +160,7 @@ import { Gateway, gatewayOrigin, remainingSeconds } from "./gateway.mjs";
 import { installBackHandler } from "./native.mjs";
 import { currentTheme, toggleTheme } from "./theme-mode.mjs";
 import { socUI } from "./soc-ui.mjs";
+import { CURRENT_BLOCK, CURRENT_HOLD, clampThresholds, simPath, simRows } from "./threshold-sim.mjs";
 import { PollBackoff, pollInterval } from "./poll-backoff.mjs";
 
 const root = document.querySelector("#app");
@@ -374,6 +376,40 @@ async function readWorkspace(next) {
   render();
   await Promise.all(panels.map(load=>load()));
 }
+// SOC analytics plus the threshold replay; a missing simulator never hides the rest of the page.
+const socAnalyticsRead=g=>Promise.all([
+  g.request("/wallet/soc?days="+socDays+"&include_policy=true"),
+  g.request(simPath(socDays,simHold,simBlock)).catch(e=>{if(e.status===401)throw e;return null;}),
+]).then(([d,sim])=>({...d,threshold_simulation:sim}));
+async function rerunSimulation(focus){
+  const g=gateway,rev=viewRevision,card=root.querySelector(".sx-sim");
+  card?.setAttribute("aria-busy","true");
+  const status=root.querySelector("[data-sim-status]");
+  if(status)status.textContent=T("Пересчитываем…","Қайта есептеп жатырмыз…");
+  const want=[simHold,simBlock];
+  const sim=await g.request(simPath(socDays,simHold,simBlock)).catch(e=>{if(e.status===401)throw e;return null;});
+  // A newer slider move or another screen wins over this response.
+  if(g!==gateway||rev!==viewRevision||page!=="socAnalytics"||want[0]!==simHold||want[1]!==simBlock||!data)return;
+  data={...data,threshold_simulation:sim};
+  render();
+  if(focus)root.querySelector('[name="'+focus+'"]')?.focus({preventScroll:true});
+}
+function printSimulation(){
+  const sim=data?.threshold_simulation;
+  if(!sim)return;
+  const rows=simRows(T).map(r=>r.label+": "+(sim.current[r.key]??"—")+" → "+(sim.proposed[r.key]??"—"));
+  const lines=[T("Изменение порогов антифрода","Антифрод шектерін өзгерту"),
+    T("Пауза","Кідіріс")+" "+sim.current.hold_threshold+" → "+sim.proposed.hold_threshold+" · "+T("Блок","Бұғат")+" "+sim.current.block_threshold+" → "+sim.proposed.block_threshold,...rows];
+  // Print only the one-page management report: a detached copy sits directly under <body>.
+  const sheet=document.createElement("div");
+  sheet.id="sim-print";
+  sheet.innerHTML=root.querySelector(".sim-report")?.outerHTML||"";
+  document.body.append(sheet);
+  document.body.classList.add("print-sim");
+  const done=()=>{document.body.classList.remove("print-sim");sheet.remove();};
+  window.addEventListener("afterprint",done,{once:true});
+  return Promise.resolve(identity.printPacket(lines)).finally(()=>setTimeout(done,1000));
+}
 async function open(next, id, remember=true) {
   if (loading) return;
   if (!gateway?.token && next !== "login") return;
@@ -457,7 +493,7 @@ async function open(next, id, remember=true) {
         if (product && next === "home") account = await gateway.request("/account");
       }
     } else if(next==="analytics") data=await gateway.request("/wallet/analytics?days="+walletDays);
-    else if(next==="socAnalytics")data=await gateway.request("/wallet/soc?days="+socDays+"&include_policy=true");
+    else if(next==="socAnalytics")data=await socAnalyticsRead(gateway);
     else if(next==="incoming"){
       data=await gateway.request("/wallet/incoming/"+id);
       participantView=await gateway.request("/wallet/participant-statements/"+id).catch(e=>{if(e.status!==404)throw e;return null;});
@@ -2026,6 +2062,8 @@ root.addEventListener("click", async (event) => {
   if(act==="retry-home"){await open("home",null,false);return;}
   if(act==="mask-balance"){const key="qadam.mask."+ownerScope;putLocal(key,getLocal(key,"0")==="1"?"0":"1");render();return;}
   if(act==="projector" && gateway.role==="admin"){projector=!projector;render();return;}
+  if(act==="sim-reset" && page==="socAnalytics"){simHold=CURRENT_HOLD;simBlock=CURRENT_BLOCK;await rerunSimulation();return;}
+  if(act==="sim-print" && page==="socAnalytics"){await perform(()=>printSimulation());return;}
   if(act==="open-guardian"){if(account?.guardian_username)await perform(()=>identity.openGuardian(account.guardian_username));else await open("safety");return;}
   if(act==="clear-period"){ledgerFilter=defaultLedger();offset=0;await open("history");return;}
   if(act==="analytics"||act==="history"||act==="socAnalytics"){offset=0;if(act==="history")ledgerFilter=defaultLedger();await open(act);return;}
@@ -2672,6 +2710,12 @@ function receiveShared(item) {
 onShared(receiveShared);
 void takeShared().then(receiveShared);
 root.addEventListener("change", event => {
+  if (page === "socAnalytics" && event.target.matches("[data-sim-range]")) {
+    const next=clampThresholds(root.querySelector('[name="sim-hold"]')?.value,root.querySelector('[name="sim-block"]')?.value,event.target.name==="sim-block"?"block":"hold");
+    simHold=next.hold;simBlock=next.block;
+    void rerunSimulation(event.target.name).catch(()=>{});
+    return;
+  }
   if (page === "mule" && event.target.closest("#mule-form") && event.target.type === "radio") {
     mule={...mule,answers:{...mule.answers,[event.target.name]:event.target.value==="yes"}};
     const name=event.target.name, value=event.target.value;
@@ -2712,6 +2756,14 @@ root.addEventListener("change", event => {
   }
 });
 root.addEventListener("input", event => {
+  if (page === "socAnalytics" && event.target.matches("[data-sim-range]")) {
+    const holdInput=root.querySelector('[name="sim-hold"]'),blockInput=root.querySelector('[name="sim-block"]');
+    const next=clampThresholds(holdInput.value,blockInput.value,event.target.name==="sim-block"?"block":"hold");
+    holdInput.value=String(next.hold);blockInput.value=String(next.block);
+    for(const [name,value] of [["sim-hold",next.hold],["sim-block",next.block]]){const out=root.querySelector('[data-sim-out="'+name+'"]');if(out)out.textContent=String(value);}
+    const line=root.querySelector("[data-sim-bands]");if(line)line.innerHTML=soc.simBands(next.hold,next.block);
+    return;
+  }
   if (event.target.matches('#personal-login [name="login"]')) loginName=event.target.value;
   if (event.target.matches("#scan-form textarea")) { scanText=event.target.value; scanResult=null; }
   const form = event.target.closest("#report-form");
@@ -2788,7 +2840,7 @@ async function refreshVisible() {
     notifications:()=>g.api("trusted-contacts/transactions/"+id+"/notifications"),
     timeline:()=>g.api("integrations/soc/transactions/"+id+"/timeline?limit=50"),
     analytics:()=>g.request("/wallet/analytics?days="+walletDays),
-    socAnalytics:()=>g.request("/wallet/soc?days="+socDays+"&include_policy=true")
+    socAnalytics:()=>socAnalyticsRead(g)
   };
   if(hasOwn(reads,screen))read=async()=>{
     const rows=await reads[screen]();
