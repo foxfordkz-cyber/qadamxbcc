@@ -132,6 +132,7 @@ export const feedQuerySchema = z.object({
   offset: z.coerce.number().int().min(0).max(100_000).default(0),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   since: z.iso.datetime({ offset: true }).optional(),
+  order: z.enum(["recent", "risk"]).default("recent"),
 });
 export type FeedQuery = z.infer<typeof feedQuerySchema>;
 // Null means an unknown browser override, not false. UI consumers already use

@@ -4,6 +4,7 @@ import math
 import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
+from typing import Any, Literal
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -36,6 +37,23 @@ def _party(account: Account) -> FeedParty:
     return FeedParty(id=account.id, full_name=account.full_name, iban=account.iban)
 
 
+FeedOrder = Literal["recent", "risk"]
+
+
+def _feed_order(order: FeedOrder) -> tuple[Any, ...]:
+    """Newest first, or the model's probability first: the alert queue a SOC works through.
+
+    The decision score caps the model at the pause floor, so equal scores hide how sure
+    the model is. Ranking by its probability is what reaches the false-alarm budget in
+    docs/MODEL_EVALUATION.md. Rows without a model score go last.
+    """
+    recent = (Transaction.updated_at.desc(), Transaction.created_at.desc(), Transaction.id.desc())
+    if order == "recent":
+        return recent
+    probability = Transaction.evaluation_snapshot["ml_score"].as_float()
+    return (probability.desc().nulls_last(), Transaction.risk_score.desc(), *recent)
+
+
 async def feed(
     session: AsyncSession,
     *,
@@ -46,6 +64,7 @@ async def feed(
     status: TransactionStatus | None = None,
     min_score: int = 0,
     alerts_only: bool = False,
+    order: FeedOrder = "recent",
 ) -> FeedResponse:
     watermark = datetime.now(UTC)
     stmt = select(Transaction).where(Transaction.updated_at <= watermark)
@@ -91,9 +110,7 @@ async def feed(
             selectinload(Transaction.recipient),
             selectinload(Transaction.risk_events),
         )
-        .order_by(
-            Transaction.updated_at.desc(), Transaction.created_at.desc(), Transaction.id.desc()
-        )
+        .order_by(*_feed_order(order))
         .offset(offset)
         .limit(limit)
     )

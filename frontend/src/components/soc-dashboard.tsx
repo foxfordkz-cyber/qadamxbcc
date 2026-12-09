@@ -40,6 +40,7 @@ export function SocDashboard({ tourEnabled, liveLedger, initialSelection, revisi
   const [traceFocus, setTraceFocus] = useState<{ id: string; revision: number } | null>(null);
   const [filter, setFilter] = useState<Status | "all">("all");
   const [alertsOnly, setAlertsOnly] = useState(false);
+  const [riskOrder, setRiskOrder] = useState(false);
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [offset, setOffset] = useState(0);
@@ -54,6 +55,7 @@ export function SocDashboard({ tourEnabled, liveLedger, initialSelection, revisi
       const saved = readSocDashboardSession(sessionStorage.getItem(SOC_SESSION_KEY));
       setMode(readOnly ? "transfers" : saved.mode); setGraphDepth(saved.graphDepth);
       setAlertsOnly(saved.alertsOnly ?? false);
+      setRiskOrder(saved.riskOrder ?? false);
       if (!initialSelection) { setSelection(saved.selectedId); setFilter(saved.filter); }
     } catch { /* Unavailable storage keeps a functional in-memory workspace. */ }
     setRestored(true);
@@ -65,13 +67,13 @@ export function SocDashboard({ tourEnabled, liveLedger, initialSelection, revisi
   }, [focusTransfer, onFocusConsumed]);
   useEffect(() => {
     if (!restored) return;
-    try { sessionStorage.setItem(SOC_SESSION_KEY, writeSocDashboardSession({ mode, selectedId: selection, filter, graphDepth, alertsOnly })); } catch { /* Storage is optional. */ }
-  }, [mode, selection, filter, graphDepth, alertsOnly, restored]);
+    try { sessionStorage.setItem(SOC_SESSION_KEY, writeSocDashboardSession({ mode, selectedId: selection, filter, graphDepth, alertsOnly, riskOrder })); } catch { /* Storage is optional. */ }
+  }, [mode, selection, filter, graphDepth, alertsOnly, riskOrder, restored]);
   const dashboard = useRef<HTMLDivElement>(null);
   const stageToggle = useRef<HTMLButtonElement>(null);
   const searchPending = search.trim() !== query;
   const streaming = stream.active;
-  const feed = useSocPoll<Feed>(restored && mode === "transfers" ? socFeedPath(filter, query, offset, alertsOnly) : null, revision + refresh, 3000);
+  const feed = useSocPoll<Feed>(restored && mode === "transfers" ? socFeedPath(filter, query, offset, alertsOnly, riskOrder ? "risk" : "recent") : null, revision + refresh, 3000);
   useEffect(() => {
     if (!stage) return;
     const onEscape = (event: KeyboardEvent) => {
@@ -155,7 +157,7 @@ export function SocDashboard({ tourEnabled, liveLedger, initialSelection, revisi
       {feed.error && <p role="alert" className="error panel-error">{t(feed.error)}</p>}
       <div className="feed-toolbar">
         <div className="soc-search"><label htmlFor="soc-search" className="sr-only">{t("socSearch")}</label><div className="soc-search-input"><Search size={16} aria-hidden="true" /><input id="soc-search" type="search" value={search} maxLength={128} autoComplete="off" aria-describedby="soc-search-hint" placeholder={t("socSearch")} onChange={event => setSearch(event.target.value)} />{search && <button type="button" aria-label={t("clearSearch")} onClick={() => setSearch("")}><X size={16} /></button>}</div><p id="soc-search-hint" className="sr-only">{t("socSearchHint")}</p></div>
-        <div className="filter-row" role="group" aria-label={t("feedToolbar")}><button type="button" data-testid="soc-alerts-only" className={alertsOnly ? "active" : ""} aria-pressed={alertsOnly} onClick={() => { setAlertsOnly(value => !value); setFilter("all"); setOffset(0); }}>{t("alertsOnly")}</button>{(["all", "approved", "cooling_off", "blocked", "cancelled"] as const).map(key => <button key={key} className={filter === key && !alertsOnly ? "active" : ""} aria-pressed={filter === key && !alertsOnly} onClick={() => { setFilter(key); setAlertsOnly(false); setOffset(0); }}>{t(key)}</button>)}</div>
+        <div className="filter-row" role="group" aria-label={t("feedToolbar")}><button type="button" data-testid="soc-alerts-only" className={alertsOnly ? "active" : ""} aria-pressed={alertsOnly} onClick={() => { setAlertsOnly(value => !value); setFilter("all"); setOffset(0); }}>{t("alertsOnly")}</button>{(["all", "approved", "cooling_off", "blocked", "cancelled"] as const).map(key => <button key={key} className={filter === key && !alertsOnly ? "active" : ""} aria-pressed={filter === key && !alertsOnly} onClick={() => { setFilter(key); setAlertsOnly(false); setOffset(0); }}>{t(key)}</button>)}<button type="button" data-testid="soc-risk-order" className={riskOrder ? "active" : ""} aria-pressed={riskOrder} onClick={() => { setRiskOrder(value => !value); setOffset(0); }}>{t("riskOrder")}</button></div>
       </div>
       {searchPending && <p className="panel-note" role="status">{t("pageUpdating")}</p>}
       <div className="soc-table-scroll"><table><thead><tr><th scope="col">{t("updatedTime")}</th><th scope="col">{t("route")}</th><th scope="col" className="num">{t("amount")}</th><th scope="col">{t("risk")}</th><th scope="col">{t("status")}</th><th scope="col" className="num">{t("latency")}</th></tr></thead><tbody>

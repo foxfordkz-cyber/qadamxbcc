@@ -25,7 +25,8 @@ import hashlib
 import json
 import random
 from collections import Counter, defaultdict
-from dataclasses import asdict, dataclass, field
+from collections.abc import Callable
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -372,6 +373,19 @@ class Recorder:
         return self.inner.score(features)
 
 
+@dataclass(slots=True)
+class WithoutPaste:
+    """Scores as if no transfer had pasted details: checks the model does not rest on one flag."""
+
+    inner: RiskScorer
+
+    def score(self, features: Features) -> Prediction:
+        return self.inner.score(replace(features, paste_detected=False))
+
+
+PASTE = FEATURE_NAMES.index("paste_detected")
+
+
 def train(rows: list[tuple[tuple[float, ...], int]]) -> CallAwareFraudModel:
     """Two forests like production: one for payments during a call, one for the rest."""
     x = np.asarray([r for r, _ in rows], dtype=np.float32)
@@ -399,6 +413,7 @@ def train(rows: list[tuple[tuple[float, ...], int]]) -> CallAwareFraudModel:
 class Replay:
     scores: list[tuple[Event, int]] = field(default_factory=list)
     features: list[tuple[Event, tuple[float, ...]]] = field(default_factory=list)
+    ml: dict[int, float] = field(default_factory=dict)  # model probability by transfer
 
 
 async def replay(stream: Stream, model: RiskScorer) -> Replay:
@@ -441,6 +456,7 @@ async def replay(stream: Stream, model: RiskScorer) -> Replay:
                 continue  # The warned victim stopped the scheme.
             result = await engine.evaluate(ctx)
             out.scores.append((e, result.score))
+            out.ml[e.seq] = result.ml_score
             if recorder.last is not None:
                 out.features.append((e, recorder.last.vector()))
             settles = result.decision is TransactionStatus.APPROVED or (
@@ -469,9 +485,13 @@ def measure(stream: Stream, run: Replay) -> dict[str, Any]:
     for e, s in run.scores:
         if e.case in planned:
             scored[e.case][e.seq] = s
-    test_scores = [s for e, s in run.scores if e.day >= test]
+    test_rows = [(e, s) for e, s in run.scores if e.day >= test]
 
-    def caught(threshold: int) -> dict[str, Any]:
+    def at(threshold: int) -> Callable[[int, int], bool]:
+        return lambda _seq, s: s >= threshold
+
+    def caught(hit: Callable[[int, int], bool]) -> dict[str, Any]:
+        """``hit`` decides from (transfer seq, decision score) whether a transfer is flagged."""
         money: defaultdict[str, float] = defaultdict(float)
         stopped_money: defaultdict[str, float] = defaultdict(float)
         transfers = Counter[str]()
@@ -482,7 +502,12 @@ def measure(stream: Stream, run: Replay) -> dict[str, Any]:
             k = scheme[case]
             cases[k] += 1
             first = next(
-                (i for i, e in enumerate(rows) if scored[case].get(e.seq, -1) >= threshold), None
+                (
+                    i
+                    for i, e in enumerate(rows)
+                    if e.seq in scored[case] and hit(e.seq, scored[case][e.seq])
+                ),
+                None,
             )
             hits[k] += first is not None
             for i, e in enumerate(rows):
@@ -500,11 +525,19 @@ def measure(stream: Stream, run: Replay) -> dict[str, Any]:
             "money_stopped_by_scheme": {
                 k: round(stopped_money[k] / money[k], 4) for k in sorted(money)
             },
-            "soc_cases_per_day": round(sum(s >= threshold for s in test_scores) / (DAYS - test), 1),
+            "soc_cases_per_day": round(sum(hit(e.seq, s) for e, s in test_rows) / (DAYS - test), 1),
         }
 
     def false_pause(threshold: int) -> float:
         return sum(s >= threshold for _, s in honest) / len(honest)
+
+    def above(cut: float) -> Callable[[int, int], bool]:
+        return lambda seq, _s: run.ml[seq] > cut
+
+    def ml_cut(rows: list[float], target: float) -> float:
+        """The lowest cut with at most ``target`` of ``rows`` strictly above it."""
+        ordered = sorted(rows, reverse=True)
+        return ordered[min(int(target * len(ordered)), len(ordered) - 1)]
 
     by_kind: dict[str, list[int]] = defaultdict(list)
     for e, s in honest:
@@ -524,9 +557,32 @@ def measure(stream: Stream, run: Replay) -> dict[str, Any]:
                 "target_false_pause": target,
                 "score_threshold": t,
                 "false_pause_rate": round(false_pause(t), 5),
-                **caught(t),
+                **caught(at(t)),
             }
         )
+    # An alert queue ranked by the model's probability instead of the capped decision
+    # score. "oracle" picks the cut on the test days' honest transfers, like the table
+    # above; "calibrated" fixes it on days 1-30 and reports what it gives on days 31-45.
+    ranked = []
+    if any(run.ml.values()):
+        test_honest = [run.ml[e.seq] for e, _ in honest]
+        train_honest = [run.ml[e.seq] for e, s in run.scores if e.case is None and e.day < test]
+        for target in FALSE_PAUSE_TARGETS:
+            for how, cut in (
+                ("oracle", ml_cut(test_honest, target)),
+                ("calibrated_on_days_1_30", ml_cut(train_honest, target)),
+            ):
+                ranked.append(
+                    {
+                        "target_false_pause": target,
+                        "cut": how,
+                        "ml_cut": round(cut, 4),
+                        "false_pause_rate": round(
+                            sum(m > cut for m in test_honest) / len(test_honest), 5
+                        ),
+                        **caught(above(cut)),
+                    }
+                )
     return {
         "production": {
             "pause_threshold": pause,
@@ -534,12 +590,13 @@ def measure(stream: Stream, run: Replay) -> dict[str, Any]:
             "false_block_rate": round(false_pause(antifraud.BLOCK_THRESHOLD), 5),
             "honest_pauses": sum(pauses_by_kind.values()),
             "honest_pauses_by_kind": dict(sorted(pauses_by_kind.items())),
-            **caught(pause),
+            **caught(at(pause)),
             "honest_pause_rate_by_kind": {
                 k: round(sum(s >= pause for s in v) / len(v), 4) for k, v in sorted(by_kind.items())
             },
         },
         "fixed_false_pause": fixed,
+        "ml_ranked_queue": ranked,
     }
 
 
@@ -581,10 +638,13 @@ def restore(saved: dict[str, Any]) -> None:
 
 
 def training_rows(
-    run: Replay, *, without: str | None = None
+    run: Replay, *, without: str | None = None, paste: bool = True
 ) -> list[tuple[tuple[float, ...], int]]:
     return [
-        (vector, int(e.case is not None))
+        (
+            vector if paste else tuple(0.0 if i == PASTE else x for i, x in enumerate(vector)),
+            int(e.case is not None),
+        )
         for e, vector in run.features
         if e.day < TRAIN_DAYS and not (without and e.kind == without)
     ]
@@ -606,6 +666,10 @@ async def run(
     variants["rules_plus_shipped_model"] = measure(stream, shipped)
     trained = await replay(stream, train(training_rows(rules)))
     variants["rules_plus_time_split_model"] = measure(stream, trained)
+    no_paste = WithoutPaste(train(training_rows(rules, paste=False)))
+    variants["rules_plus_time_split_model_without_paste"] = measure(
+        stream, await replay(stream, no_paste)
+    )
     held_out: dict[str, Any] = {}
     if loso:
         for name in SCHEMES:

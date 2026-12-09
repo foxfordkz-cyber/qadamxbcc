@@ -1516,6 +1516,22 @@
             }
           },
           {
+            "name": "order",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "recent",
+                "risk"
+              ],
+              "type": "string",
+              "description": "recent: newest first; risk: highest model probability first",
+              "default": "recent",
+              "title": "Order"
+            },
+            "description": "recent: newest first; risk: highest model probability first"
+          },
+          {
             "name": "X-BCC-SOC-Key",
             "in": "header",
             "required": false,

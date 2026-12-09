@@ -72,3 +72,18 @@ test("a pinned case survives filtering and fresh rows, and nullable browser over
   assert.throws(() => validateApiResponse(`transfers/${ids.friend}`, detail));
   assert.throws(() => validateApiResponse(`soc/graph/${ids.friend}`, graphDemo(ids.hub)));
 });
+
+test("SOC risk order ranks the queue by model probability, like the backend", () => {
+  assert.equal(socFeedPath("all", "", 0, false, "risk"), "soc/feed?limit=25&offset=0&order=risk");
+  assert.equal(socFeedPath("all", "", 0), "soc/feed?limit=25&offset=0");
+  assert.equal(feedQuerySchema.parse({}).order, "recent");
+  assert.throws(() => feedQuerySchema.parse({ order: "score" }));
+  const ranked = feedDemo({ order: "risk", limit: 200 }).items;
+  assert.ok(ranked.length > 1);
+  const probability = (row: (typeof ranked)[number]) => row.ml_score ?? -1;
+  for (let i = 1; i < ranked.length; i += 1) {
+    assert.ok(probability(ranked[i - 1]) >= probability(ranked[i]));
+    if (probability(ranked[i - 1]) === probability(ranked[i])) assert.ok(ranked[i - 1].risk_score >= ranked[i].risk_score);
+  }
+  assert.equal(feedDemo({ order: "risk", limit: 200 }).pagination.total_filtered, feedDemo({ limit: 200 }).pagination.total_filtered);
+});
