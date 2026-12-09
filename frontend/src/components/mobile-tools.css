@@ -64,3 +64,20 @@
 .market-check [role="status"] { border-inline-start: 3px solid #64748b; margin-top: 12px; padding-inline-start: 10px; }
 .market-check [data-order-result="mismatch"], .market-check [data-order-result="close"] { border-color: #b45309; }
 .circle-list .pending-change { display: block; margin-top: .25rem; color: #9a5b00; }
+/* Trusted circle and message check: an intro that says what the tool is for, calm states. */
+.tool-intro { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: start; padding: 14px; border-radius: 16px; background: var(--emerald-soft); color: var(--emerald-ink); }
+.tool-intro b { display: block; color: var(--ink); font-size: 16px; }
+.tool-intro p { margin: 4px 0 0; color: var(--ink-3, var(--muted)); font-size: 14px; line-height: 1.45; }
+.tool-intro-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--surface); color: var(--emerald); }
+.tool-heading strong { font-size: 16px; }
+.tool-heading .tabular { font-variant-numeric: tabular-nums; }
+.tool-icon-button { display: grid; place-items: center; width: 44px; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--ink); cursor: pointer; }
+.tool-icon-button:disabled { opacity: .5; }
+.tool-state { display: grid; gap: 8px; justify-items: start; padding: 14px; border: 1px solid var(--amber-line); border-radius: 14px; background: var(--amber-soft); color: var(--amber-deep); }
+.tool-state p { margin: 0; font-size: 14px; }
+.tool-state-info { border-color: var(--line); background: var(--surface); color: var(--ink); }
+.tool-state-info p { color: var(--muted); }
+.tool-bot { display: grid; gap: 6px; margin: 0; color: var(--muted); font-size: 13px; }
+.tool-chip { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 36px; padding: 0 12px; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
+.tool-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); font-size: 14px; }
+.tool-text-button { flex: none; min-height: 36px !important; padding: 0 4px; border: 0; background: none; color: var(--emerald); font-weight: 600; cursor: pointer; }

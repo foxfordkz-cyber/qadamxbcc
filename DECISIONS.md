@@ -239,6 +239,84 @@ Result on days 31–45 with the model trained on days 1–30, 1 % budget: 0.62 %
 
 Disclosure: the days 1–30 model learns our own generator, so 95.2 % is an upper bound; v3's 61.8–79.8 % is the more transferable figure. Numbers from other teams use their own data and metrics and are not directly comparable. This changes the order of the SOC queue, not who gets paused.
 
+## /mobile: card and balance on the first screen (9 Dec 2026)
+
+Problem: on a 390 px phone `/mobile` showed four rows of service controls before the balance (header, a full-width green "Jury room", "Team wallet / Android" links, "Home · Aa · Reading mode"), about 200–300 of 844 px. Two equally bright green buttons ("Jury room" and "Send money") competed, and there were three entry points. On desktop the wallet stretched to a ~500 px card.
+
+Decision: one thin dark strip on top carries the mode label, "Jury room" and the APK link. One header row carries the brand, "Aa", ҚАЗ/РУС and a single soft "Sign in" (team wallet). On the phone the home screen has no title row: the tab bar already says "Home", and the screen title stays as an `sr-only` heading. Inner screens keep the back button and title. "Send money" is now the only bright green button. From 960 px the same wallet sits in a phone frame (its body scrolls inside) with a three-step explanation beside it. The tab labels are short ("Тексеру"/"Проверка", ru "Близкие") and never wrap; the home list keeps the full names. The jury link keeps the `.jury-entry` class that the jury-tour QA script reads.
+
+Result: the chrome above the balance went from about 300 px (ru) to about 96 px; the card, balance, "Send money", the protection list and the tab bar all fit in 390×844. Screenshots: `docs/screenshots/mobile-first-screen/{before,after}/`.
+
+## /mobile scenarios, no UUID field, real SOC fixes (9 Dec 2026)
+
+- **Scenarios.** The jury could reach the pause only through three hidden toggles. The transfer screen now offers three "Дайын сценарий / Готовый сценарий" chips that reuse the full layout's presets (`config.presets`). A tap fills the form, then opens the confirmation instead of submitting at once, so the jury still sees the recipient check and presses "Transfer" themselves. Shown only in demo or test-account mode, never in pilot.
+- **Sender UUID.** It is a stand detail, so on `/mobile` it is hidden unless `?debug=1` is set or the configuration left it empty. The value stays in the form state.
+- **SOC scope.** In production `/soc` redirects to the Railway wallet SOC (`android-app/www`), so the Next.js officer page is not what the jury sees. The fixes went into `android-app/www/soc.css`:
+  - The "Участники в ленте" illustration no longer covers the number at ≥1080 px.
+  - At 1080–1279 px the feed table uses narrower minimum columns, so the page no longer scrolls sideways; checked at 1100, 1180, 1279 and 1280 px.
+
+## Landing: three items borrowed from Kaspi and Halyk (9 Dec 2026)
+
+From `docs/BANK_DESIGN_COMPARISON.md`, items 1–3.
+
+- **Numbers first (Kaspi).** Every feature card, and the pause block, now opens with one large number, then the title and one sentence. Only numbers the product backs:
+  - 15 минут: the cooling-off pause.
+  - 505: the call check sends the client to the bank's own number.
+  - 1 нажатие: the trusted contact stops the transfer from Telegram.
+  - 0 байт: the SMS check runs on the phone.
+  - 2 имени: bank directory name against the contact name.
+  - 2 стороны: sender and recipient both explain a disputed return.
+  - 0 переводов: a seller the client has never paid.
+  - 0 страниц: the link check does not open the page.
+  - Ст. 190: the police report cites the fraud article.
+  - Three sentences were rewritten so each explains its number. Cards in one row share subgrid tracks, so the numbers line up.
+- **The product in the hero (Kaspi).** The FxCard in a grey box is replaced with the existing `HeroDemo` phone held on the pause screen, with the live 15:00 countdown. The floating "the bank isn't calling" badge was removed: at 1440 px it covered the phone's second button and had no free spot. The call check keeps its own card. The two unused toast strings were removed.
+- **Main button opens the scenarios (Halyk).** With the jury tour on:
+  - The hero primary is "Сценарийді байқау / Попробовать сценарий" → `/mobile?screen=transfer`.
+  - `TransferPhone` honours `?screen=` (transfer, circle, scam, returns) in its bare `/mobile` layout, so the visitor lands on the three "Готовый сценарий" chips.
+  - "Демоны көру / Смотреть демо" (`/mobile?tour=1`) stays as the second button, because `docs/STAGE_STORY.md` starts from it.
+  - The Android download leaves the hero but stays in the nav, the closing block and the footer.
+  - Without the tour (pilot) the hero keeps the download button.
+- Screenshots at 390 and 1440 px in kk and ru: `docs/screenshots/bank-borrow/`. No horizontal overflow; three chips on `/mobile?screen=transfer` in every case.
+
+## One 3D shield shared by the site and the SOC (9 Dec 2026)
+
+Item 4 of `docs/BANK_DESIGN_COMPARISON.md`. Kaspi, Halyk and BCC each carry one 3D object or photo. We used the drawn card as decoration on the landing hero and the `/pitch` cover.
+
+- **The object.** The wallet SOC shows `img3d/shield.webp` on every approved transfer, and the same file was already in `frontend/public/media/3d/shield.webp`, unused. A new `ShieldArt` component (`shield-art.tsx`/`.css`) shows it with a slow float, a floor shadow and an optional green glow; reduced motion stops the float. No new image was added.
+- **Where it goes:**
+  - The `/pitch` cover, instead of the card. The glow and the "paused · 15:00" / "money on the account" chips arrive two seconds in.
+  - The landing's "For the bank" section, above the eyebrow, next to the SOC preview.
+  - The `/mobile` desktop explainer (≥960 px), above the eyebrow.
+- **Where the card stays:**
+  - The `/pitch` freeze slide and the `/pitch/web` hold section, where a freezing account is the story.
+  - Inside the app itself: the wallet card, the receipt and the cooling sheet.
+  - The `/download/android` phone mock-up, which is an app screen.
+- `docs/STAGE_STORY.md` does not mention the card, so the stage script is unchanged.
+- Screenshots: `docs/screenshots/shield-3d/`. The landing at 390 and 1440 px, `/mobile` at 1440 px and the `/pitch` cover at 1920 px, kk and ru. No horizontal overflow; the image loads (384 px) in every case.
+- **Sharper shield (same day).** The only shield file is 384 px (exported from the team's Figma PDF; no larger original is in the repo or its history), so the 440 px `/pitch` cover was soft on 2× screens.
+  - `public/media/3d/shield-1024.webp` (72 KB) is a 4× Real-ESRGAN upscale of that same picture, using the official RealESRGAN_x4plus weights, run on CPU, reduced to 1024 px with Lanczos.
+  - The colour and the transparency were upscaled separately, so the edges stay clean on the landing's dark green.
+  - A close-up shows the same shape and colours, with no new detail invented: `docs/screenshots/shield-3d/sharpness-before-after.png` (left: the old file stretched by the browser; right: the upscale).
+  - `ShieldArt` serves both files through `srcset`/`sizes`. At 2× the `/pitch` cover loads the 1024 px file; the 72 px and 128 px placements keep the 384 px one.
+  - The SOC keeps its 384 px file, which is enough for its small feed rows.
+
+## Every page checked; the worst ones fixed (9 Dec 2026)
+
+Everyone agreed the landing was fine and the other pages were not. Every route of the site and of the Railway wallet was opened at 390 and 1440 px in kk and ru: a production build, with the backend on SQLite and seeded demo data. Full list and screenshots: `docs/PAGE_PASS.md`.
+
+- **`/connect` and 404 share one centred status card** (`status-page.css`): brand, kk/ru switch, one main button and one secondary. `/connect` adds the 3D shield and an indeterminate progress bar, because a minute of waiting must read as work.
+- **`/mobile` circle and check tabs explain themselves.** Errors became calm amber cards or a one-line note, the bot handle became a chip, and "Guardian" became "Вопросы для самопроверки". `?screen=returns` follows the home screen's rule, so demo mode never opens an error.
+- **`/pitch/web` hides the presenter bar** until `?present=1` or the keyboard drives the slides. `/pitch` itself, the stage deck, is unchanged except for a portrait-phone note.
+- **Test count updated** to the current run: 1 144 backend, 239 frontend, 81 Android.
+- **Railway root (`release.html`) rewritten** in the brand style with a ҚАЗ/РУС switcher; only the `<!-- android-download -->` placeholder is relied on by `backend/tests/test_mobile_readiness.py`.
+- **`counterparty.html`** gets a page-scoped class, so `.paper` elsewhere in the wallet is untouched.
+
+## The three page-pass leftovers (9 Dec 2026)
+
+- **Wallet sign-in on a wide screen is three blocks, not two columns of unequal height.** The title and a short "what the wallet does" panel (3D shield and three points) sit left, the form sits right, and the other ways to enter run along the bottom in one row. The panel is decorative (`aria-hidden`) and hidden below 880 px, so the phone sign-in is unchanged.
+- **`/pitch/console` on a phone keeps every label on one line.** The four tabs become a 2×2 segmented control; the slide's eyebrow truncates instead of pushing the brand and the counter into two lines. The comparison table still scrolls sideways (a card layout would change the slide for the projector too); a pinned feature column and an edge shadow show there is more to see.
+- **"Circle not connected" is a state, not an error.** The members API answers 404 `unavailable` when this deployment has no circle integration; a retry cannot change that, so the tab explains it calmly without a retry button or an empty count. Only 503 and network failures keep the "temporarily unavailable" card with "Обновить". The deployment variables are listed in `docs/PAGE_PASS.md`.
 ## Model v4: a second opinion on a first payment to a new payee (9 Dec 2026)
 
 Question: should a model trained on days 1–30 of the final generator replace v3, so that the SOC-queue figure (95.2 % of fraud money at 0.62 % honest alerts) becomes the shipped model's figure? No. On checks that never touch days 31–45, that model loses what v3 knows. ROC AUC on v3's own holdout drops 0.988 → 0.813, false positives at raw cutoff 50 rise 3.7 % → 20.8 %, and it finds 0 of 256 dictated transfers during a call (v3: 168). Its 95.2 % stays an in-generator upper bound.
@@ -275,3 +353,8 @@ Result on the frozen days 31–45 (hash `c1df7e4c…`, one run after the thresho
 Disclosure: the forest learns the same generator as the test days, and the segment was chosen knowing which schemes were weak on earlier runs of those days, so 74.4 % and 65.6 % are upper bounds. In our generator no honest payer pastes details. In a real bank pasting a card number is common, so the threshold must be re-chosen on the bank's labelled transfers, starting in observation mode. The SOC queue barely improved. Leave-one-scheme-out does not apply to v4.
 
 Qaqpan's public repository has no licence file, so their message test sets were not downloaded or run.
+
+## Merge of main into the page-pass branch (9 Dec 2026)
+
+- **`test_start_persistent.py` fixture: the SOC seed is a quick step.** Since `825f3b3`, `start-persistent.sh all` runs `python -m scripts.seed_soc_demo` in the foreground before both processes. The test's fake `python` ran forever, so the seed never returned and two tests timed out (red on main as well). The fake now exits 0 for the seed and does not log it; the script and the tests' assertions are unchanged.
+- **Test count on the site:** 1 482 (1 162 backend, 239 frontend, 81 Android) after model v4's tests.

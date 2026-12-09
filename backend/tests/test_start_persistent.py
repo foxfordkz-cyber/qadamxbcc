@@ -15,7 +15,10 @@ pytestmark = pytest.mark.skipif(os.name == "nt", reason="POSIX signals are requi
 def start(tmp_path: Path, worker: str, api: str, mode: str = "fake") -> subprocess.Popen[str]:
     for name, body in (("python", worker), ("uvicorn", api)):
         fake = tmp_path / name
-        fake.write_text(f'#!/bin/sh\necho "{name} $*" >> "{tmp_path}/calls"\n{body}\n')
+        # The SOC demo seed runs in the foreground before both processes start;
+        # here it is a quick step that succeeds and is not counted as a call.
+        seed = 'case "$*" in *scripts.seed_soc_demo*) exit 0;; esac\n' if name == "python" else ""
+        fake.write_text(f'#!/bin/sh\n{seed}echo "{name} $*" >> "{tmp_path}/calls"\n{body}\n')
         fake.chmod(0o755)
     env = {
         "PATH": f"{tmp_path}:{os.environ['PATH']}",

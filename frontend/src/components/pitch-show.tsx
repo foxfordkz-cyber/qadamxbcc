@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   ArrowRight, Banknote, BarChart3, Check, ChevronLeft, ChevronRight, Expand, FileText, Fingerprint, Globe2, KeyRound,
@@ -14,6 +15,7 @@ import { CountUp } from "./count-up";
 import { DropNetwork } from "./drop-network";
 import type { DropStage } from "./drop-scene";
 import { FxCard } from "./fx-card";
+import { ShieldArt } from "./shield-art";
 import { HeroDemo } from "./hero-demo";
 import { useReducedMotion } from "./use-fx-tier";
 import "./landing.css";
@@ -153,10 +155,12 @@ export function PitchShow() {
   return <div ref={root} className={`sh-root${idle ? " is-idle" : ""}`} data-tone={slide.tone}
     onTouchStart={event => { touch.current = event.touches[0]?.clientX ?? null; }}
     onTouchEnd={event => { const start = touch.current; const end = event.changedTouches[0]?.clientX; if (start !== null && end !== undefined && Math.abs(end - start) > 50) go(index + (end < start ? 1 : -1)); touch.current = null; }}>
+    {/* The deck is 16:9 for the projector; held upright, a phone gets a pointer to the scrolling version. */}
+    <p className="sh-portrait-hint" role="note">{p(["Слайдтар көлденең экранға арналған. Телефонды бұрыңыз немесе", "Слайды рассчитаны на горизонтальный экран. Поверните телефон или откройте"])} <Link href="/pitch/web" prefetch={false}>{p(["веб-нұсқасын ашыңыз", "веб-версию"])}</Link></p>
     <div className="sh-stage" style={{ width: W, height: H, transform: `translate(-50%, -50%) scale(${scale})` }}>
       {SLIDES.map((item, i) => <section key={item.id} className={`sh-slide sh-s-${item.id} sh-${item.tone}`} data-on={i === index || undefined} aria-hidden={i !== index} aria-label={`${i + 1} / ${SLIDES.length}`}>
         <header className="sh-mark"><BrandMark size={36} /><span>Saq Bol</span><small>{String(i + 1).padStart(2, "0")} / {SLIDES.length}</small></header>
-        {item.id === "cover" && <Cover on={on("cover")} near={near("cover")} p={p} LT={LT} />}
+        {item.id === "cover" && <Cover on={on("cover")} p={p} />}
         {item.id === "scam" && <Scam on={on("scam")} p={p} />}
         {item.id === "blind" && <Blind p={p} />}
         {item.id === "layers" && <Layers p={p} />}
@@ -202,8 +206,8 @@ function Title({ kicker, children, light = false }: { kicker: string; children: 
 }
 
 /* 01 · Cover: the card freezes every few seconds */
-function Cover({ on, near, p, LT }: { on: boolean; near: boolean; p: Tr; LT: LTr }) {
-  // The card freezes once, two seconds in, and stays frozen: that is the product.
+function Cover({ on, p }: { on: boolean; p: Tr }) {
+  // Two seconds in the shield lights up and the "paused" chips arrive, then it stays: that is the product.
   const [phase, setPhase] = useState(0);
   useEffect(() => {
     if (!on) { setPhase(0); return; }
@@ -220,7 +224,8 @@ function Cover({ on, near, p, LT }: { on: boolean; near: boolean; p: Tr; LT: LTr
       </ul>
     </div>
     <div className="sh-cover-card sh-in" style={d(2)}>
-      {near && <FxCard size="hero" state={phase ? "frozen" : "idle"} ring={phase ? 1 : 0} label={LT("heroCardLabel")} />}
+      {/* The cover carries the SOC's 3D shield; the card stays for the freeze slide, where it is the story. */}
+      <ShieldArt size="lg" on={!!phase} />
       <span className={`sh-chip sh-chip-hold${phase ? " is-on" : ""}`}><i />{p(["Аударым кідіртілді · 15:00", "Перевод на паузе · 15:00"])}</span>
       <span className={`sh-chip sh-chip-safe${phase ? " is-on" : ""}`}><Check size={18} />{p(["Ақша шотта", "Деньги на счёте"])}</span>
     </div>
@@ -426,7 +431,7 @@ function MetricArt({ i, p }: { i: number; p: Tr }) {
   </div>;
   if (i === 3) return <div className="sh-dots sh-dots-wide" aria-hidden="true">{Array.from({ length: 114 }, (_, k) => <i key={k} className={k < 91 ? "on" : undefined} style={{ "--k": k * 0.6 } as CSSProperties} />)}</div>;
   if (i === 4) return <div className="sh-stackbar" aria-hidden="true">
-    {([["Backend", 829], ["Frontend", 214], ["Android", 55]] as const).map(([name, n], k) => <span key={name} style={{ flexGrow: n, "--k": k } as CSSProperties}><b>{n}</b>{name}</span>)}
+    {([["Backend", 1162], ["Frontend", 239], ["Android", 81]] as const).map(([name, n], k) => <span key={name} style={{ flexGrow: n, "--k": k } as CSSProperties}><b>{n}</b>{name}</span>)}
   </div>;
   return <div className="sh-chain" aria-hidden="true">{["Honor X6", "Telegram", "SOC", p(["Ақша орнында", "Деньги на месте"])].map((step, k) => <span key={step} style={{ "--k": k } as CSSProperties}>{step}</span>)}</div>;
 }

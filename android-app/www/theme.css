@@ -3464,3 +3464,59 @@ html[data-theme="dark"] #app .detail-hero .receipt-status .wb.cooling_off {
   color: var(--muted);
   font-size: 0.9rem;
 }
+
+/* Sign-in on a wide screen: heading and what the wallet does on the left,
+   the form on the right, other ways to enter in one row underneath. On a
+   phone the points stay hidden and the card is one column. */
+#app .sign-points { display: none; }
+@media (min-width: 880px) {
+  #app[data-screen=login] .entry.sign-in {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    gap: 20px 44px;
+    max-width: 58rem;
+    padding: 36px 40px 28px;
+  }
+  #app[data-screen=login] .entry.sign-in .sign-heading { grid-column: 1; grid-row: 1; }
+  #app[data-screen=login] .entry.sign-in > :is(#personal-login, .secondary, .install-link) { grid-column: 2; }
+  #app[data-screen=login] .entry.sign-in #personal-login { grid-row: 1 / 3; align-self: start; }
+  #app[data-screen=login] .sign-points {
+    grid-column: 1;
+    grid-row: 2;
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    align-items: center;
+    gap: 20px;
+    padding: 18px 20px;
+    border-radius: var(--r-card);
+    background: var(--brand-soft, #e6f3eb);
+  }
+  #app[data-screen=login] .sign-points img { width: 112px; height: 112px; object-fit: contain; }
+  #app[data-screen=login] .sign-points ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+  #app[data-screen=login] .sign-points li {
+    position: relative;
+    padding-inline-start: 22px;
+    color: var(--ink);
+    font-size: 0.95rem;
+    font-weight: 550;
+    line-height: 1.35;
+  }
+  #app[data-screen=login] .sign-points li::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0.4em;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--brand, #00875a);
+  }
+  #app[data-screen=login] .entry.sign-in .sign-footer {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    grid-template-columns: auto repeat(3, minmax(0, 1fr));
+    align-items: center;
+    gap: 12px;
+  }
+  #app[data-screen=login] .sign-footer .sign-or { margin: 0 8px 0 0; text-align: start; }
+}

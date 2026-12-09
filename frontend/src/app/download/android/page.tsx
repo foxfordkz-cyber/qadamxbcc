@@ -1,7 +1,7 @@
 "use client";
 
 import { walletEntry } from "@/lib/wallet-warmup";
-import { ArrowLeft, ArrowUpRight, Download } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, ArrowUpRight, Clock3, Download, ScanText, ShieldCheck } from "lucide-react";
 import { BrandMark } from "@/components/brand-mark";
 import { LanguageSwitch } from "@/components/language-switch";
 import { LocaleProvider, useLocale } from "@/lib/i18n";
@@ -47,7 +47,8 @@ function Installer() {
               <b>850 000 ₸</b>
               <div className="installer-minicard"><span>Saq Bol</span><i /><em>•••• 4821</em></div>
             </div>
-            <div className="installer-actions"><i className="on" /><i /><i /><i /></div>
+            <div className="installer-actions">{([[ArrowLeftRight, kk ? "Аудару" : "Перевод"], [Clock3, kk ? "Тарих" : "История"], [ShieldCheck, kk ? "Қорғаныс" : "Защита"], [ScanText, kk ? "Тексеру" : "Проверка"]] as const).map(([Icon, label], k) =>
+              <span key={label}><i className={k === 0 ? "on" : undefined}><Icon size={15} /></i>{label}</span>)}</div>
             <div className="installer-ops">
               <p><span>Айгерім С.</span><b>−15 000 ₸</b></p>
               <p><span>{kk ? "Жалақы" : "Зарплата"}</span><b className="in">+420 000 ₸</b></p>

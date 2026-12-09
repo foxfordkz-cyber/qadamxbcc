@@ -15,7 +15,8 @@ import { reconcileTraffic, type TrafficRecord } from "@/lib/traffic";
 import type { FeedItem } from "@/lib/contracts";
 import { useBiometrics } from "./use-biometrics";
 import { errorKey, LocaleProvider, useLocale, type MessageKey } from "@/lib/i18n";
-import { TransferPhone } from "./transfer-phone";
+import { PhoneTextSize, TransferPhone } from "./transfer-phone";
+import { mobileText } from "@/lib/mobile-copy";
 import { Telemetry } from "./telemetry";
 import { CoolingModal } from "./cooling-modal";
 import { SocDashboard } from "./soc-dashboard";
@@ -33,6 +34,7 @@ import { resetStaticDemo } from "@/lib/static-api";
 import type { RecoveryRecord } from "@/lib/recovery";
 import { readAppTab, saveAppTab, type AppTab } from "@/lib/app-tab-session";
 import { CollectionComparison, CollectionReplayInspector } from "./collection-comparison";
+import { ShieldArt } from "./shield-art";
 
 const STATIC_DEMO = process.env.NEXT_PUBLIC_BCC_STATIC === "1";
 const JuryTour = dynamic(() => import("./jury-tour"));
@@ -354,7 +356,8 @@ function App({ config, layout = "full" }: { config: AppConfig; layout?: AppLayou
   const androidDownload = config.demoActionsEnabled !== false && config.accountMode !== "pilot" && (
     <AndroidDownload kk={lang === "kk"} />
   );
-  const juryEntry = config.demoActionsEnabled !== false && config.accountMode !== "pilot" && (
+  const juryOn = config.demoActionsEnabled !== false && config.accountMode !== "pilot";
+  const juryEntry = juryOn && (
     <a className="jury-entry" href={walletEntry("jury")}><LogIn size={17} aria-hidden="true" />{t("juryLogin")}</a>
   );
   if (layout === "officer") return <div className="officer-root">
@@ -370,19 +373,44 @@ function App({ config, layout = "full" }: { config: AppConfig; layout?: AppLayou
     </main>
   </div>;
   // /mobile: the same client logic on a real smartphone — no bezel, decision panel or SOC tab.
-  if (layout === "phone") return <>
+  // One thin demo strip (mode, jury room, APK), one header (brand, Aa, language, one sign-in),
+  // so the card and the balance land on the first screen. From 960 px the phone sits in a
+  // frame with a short explanation beside it.
+  if (layout === "phone") return <div className="mobile-page">
+    <div className="demo-strip" role="note">
+      <span className="demo-strip-mode"><span className="live-dot" aria-hidden="true" />{config.accountMode === "test" ? t("testAccounts") : config.mode === "demo" ? mobileText(lang, "demoBadge") : t("pilotMode")}</span>
+      {juryOn && <a className="demo-strip-link jury-entry" href={walletEntry("jury")}>{t("juryLogin")}<ArrowRight size={14} aria-hidden="true" /></a>}
+      {juryOn && <AndroidDownload kk={lang === "kk"} compact />}
+    </div>
     <header className="topbar mobile-topbar"><div className="topbar-inner">
       <div className="brand"><BrandMark /><div><strong>Saq Bol</strong></div></div>
-      {juryEntry}{languageSwitch}
+      <div className="mobile-topbar-tools">
+        <PhoneTextSize label={mobileText(lang, "largeText")} />
+        {languageSwitch}
+        {showWallet && <a className="mobile-sign-in" href={walletEntry("wallet")} title={t("connectedWallet")}><LogIn size={16} aria-hidden="true" />{mobileText(lang, "signIn")}</a>}
+      </div>
     </div></header>
     <main className="mobile-shell">
-      <div className="wallet-links">{walletLink}{androidDownload}</div>
-      <RecoveryPanel records={recovery.records} persisted={recovery.persisted} busy={busy} refreshing={checkingRecovery} onReview={id => void review(id)} onAbandon={id => void abandon(id)} onRefresh={() => void reconcilePending()} />
-      {hasUnknown && <div className="pending-panel"><p role="status">{t("recoveryRequired")}</p>{unknown && attempt.current && <button className="secondary" disabled={busy} onClick={() => { if (attempt.current && !lock.current) void execute(attempt.current); }}>{t("retryTransfer")}</button>}</div>}
-      <TransferPhone bare config={config} form={form} setForm={setForm} recipientType={recipientType} setRecipientType={setRecipientType} busy={busy} blocked={hasUnknown} submissionPaused={!!submissionRetryAt} completed={completedIdentity === identity} error={error} sensor={sensor} onSubmit={duress => void evaluate(form, undefined, undefined, duress)} result={result} amount={resultAmount} onReview={() => result && void review(result.transaction_id)} onReviewReturn={id => void review(id)} onNewTransfer={freshTransfer} />
+      <div className="mobile-device">
+        <RecoveryPanel records={recovery.records} persisted={recovery.persisted} busy={busy} refreshing={checkingRecovery} onReview={id => void review(id)} onAbandon={id => void abandon(id)} onRefresh={() => void reconcilePending()} />
+        {hasUnknown && <div className="pending-panel"><p role="status">{t("recoveryRequired")}</p>{unknown && attempt.current && <button className="secondary" disabled={busy} onClick={() => { if (attempt.current && !lock.current) void execute(attempt.current); }}>{t("retryTransfer")}</button>}</div>}
+        <TransferPhone bare config={config} form={form} setForm={setForm} recipientType={recipientType} setRecipientType={setRecipientType} busy={busy} blocked={hasUnknown} submissionPaused={!!submissionRetryAt} completed={completedIdentity === identity} error={error} sensor={sensor} onSubmit={duress => void evaluate(form, undefined, undefined, duress)} result={result} amount={resultAmount} onReview={() => result && void review(result.transaction_id)} onReviewReturn={id => void review(id)} onNewTransfer={freshTransfer} />
+      </div>
+      <aside className="mobile-explainer" aria-labelledby="mobile-explainer-title">
+        <ShieldArt size="sm" className="mobile-explainer-shield" />
+        <p className="mobile-explainer-eyebrow">{mobileText(lang, "explainEyebrow")}</p>
+        <h1 id="mobile-explainer-title">{mobileText(lang, "explainTitle")}</h1>
+        <h2>{mobileText(lang, "explainTry")}</h2>
+        <ol>
+          <li>{mobileText(lang, "explainStep1")}</li>
+          <li>{mobileText(lang, "explainStep2")}</li>
+          <li>{mobileText(lang, "explainStep3")}</li>
+        </ol>
+        <p className="mobile-explainer-note">{mobileText(lang, "explainNote")}</p>
+      </aside>
     </main>
     {cooling}
-  </>;
+  </div>;
   return <>
     <header className="topbar"><div className="topbar-inner">
       <div className="brand"><BrandMark /><div><strong>Saq Bol</strong><small>{t("prototypeIdentity")}</small></div></div>

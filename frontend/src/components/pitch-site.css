@@ -219,6 +219,7 @@
 
 /* Presenter bar */
 .ps-hud { position: fixed; right: 16px; bottom: 16px; z-index: 40; display: grid; justify-items: end; gap: 8px; opacity: .55; transition: opacity .2s; }
+.ps-hud[hidden] { display: none; }
 .ps-hud:hover, .ps-hud:focus-within, .ps-hud:has(.ps-notes), .ps-hud:has(.ps-hud-clock[data-running]) { opacity: 1; }
 .ps-hud-bar { display: flex; align-items: center; gap: 2px; padding: 6px; border-radius: 16px; background: rgb(29 29 30 / 92%); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); color: #fff; box-shadow: 0 20px 40px -20px rgb(0 0 0 / 50%); }
 .ps-hud-bar button { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 10px; background: transparent; color: #fff; cursor: pointer; }

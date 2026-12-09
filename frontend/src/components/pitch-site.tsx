@@ -76,6 +76,9 @@ export function PitchSite() {
   const reduced = useReducedMotion();
   const { index, go, running, setRunning, left, reset } = usePresenter();
   const [notes, setNotes] = useState(false);
+  // Visitors only scroll; the presenter bar appears with ?present=1 or once the keyboard drives the slides.
+  const [present, setPresent] = useState(false);
+  useEffect(() => { try { if (new URLSearchParams(window.location.search).get("present") === "1") setPresent(true); } catch { /* Stay hidden. */ } }, []);
   const [howStep, setHowStep] = useState(0);
   const [dropStage, setDropStage] = useState<DropStage>(0);
   const [dropsHold, setDropsHold] = useState(false);
@@ -122,6 +125,7 @@ export function PitchSite() {
       if (event.altKey || event.ctrlKey || event.metaKey) return;
       const target = event.target as HTMLElement | null;
       if (target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
+      if (["ArrowRight", "ArrowLeft", "PageDown", "PageUp", " ", "t", "T", "n", "N"].includes(event.key)) setPresent(true);
       if (["ArrowRight", "PageDown"].includes(event.key) || (event.key === " " && !event.shiftKey)) { event.preventDefault(); go(index + 1); }
       else if (["ArrowLeft", "PageUp"].includes(event.key) || (event.key === " " && event.shiftKey)) { event.preventDefault(); go(index - 1); }
       else if (event.key.toLowerCase() === "t") setRunning(value => !value);
@@ -337,7 +341,7 @@ export function PitchSite() {
 
     <footer className="ps-footer"><span><BrandMark size={24} />Saq Bol</span><span>{T("footer")}</span></footer>
 
-    <aside className="ps-hud" aria-label={T("keys")}>
+    <aside className="ps-hud" aria-label={T("keys")} hidden={!present}>
       {notes && <div className="ps-notes" role="note"><b>{String(index + 1).padStart(2, "0")} · ~{slide.seconds} {p(["сек", "сек"])}</b><p>{p(slide.note)}</p></div>}
       <div className="ps-hud-bar">
         <button type="button" onClick={() => go(index - 1)} disabled={index === 0} aria-label={T("prev")}><ChevronLeft size={18} /></button>

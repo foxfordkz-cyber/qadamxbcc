@@ -639,6 +639,7 @@ function loginView() {
   }
   if (product) return `<section class="sign-hero"><p class="sign-brand"><img src="mark.svg" alt="">Saq Bol × BCC</p></section>
     <section class="entry sign-in"><div class="sign-heading"><div><h1>${T("Вход в Saq Bol","Saq Bol-ға кіру")}</h1><small>${T("Введите логин и пароль учебного аккаунта.","Оқу аккаунтының логині мен құпиясөзін енгізіңіз.")}</small></div></div>
+    <div class="sign-points" aria-hidden="true"><img src="img3d/shield.webp" width="384" height="384" alt="" loading="lazy" decoding="async"><ul><li>${T("Пауза перед рискованным переводом","Тәуекелді аударым алдында үзіліс")}</li><li>${T("Возврат ошибочного перевода","Қате аударымды қайтару")}</li><li>${T("Проверка звонков и сообщений","Қоңырау мен хабарламаны тексеру")}</li></ul></div>
     ${restoreFailed ? button("restore-access",T("Восстановить сессию","Сессияны қалпына келтіру"),"secondary") : ""}
     <form id="personal-login" class="form-stack">
     ${feedbackView()}
