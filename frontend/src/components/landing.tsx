@@ -107,8 +107,13 @@ export function Landing({ tourEnabled }: { tourEnabled: boolean }) {
         <h1 id="land-title" className="land-title"><span>{L("heroTitleA")}</span><span className="land-title-b">{L("heroTitleB")}</span></h1>
         <p className="land-lead">{L("heroLead")}</p>
         <ul className="land-checks">{(["heroCheck1", "heroCheck2", "heroCheck3"] as const).map(key => <li key={key}><Check size={18} aria-hidden="true" />{L(key)}</li>)}</ul>
+        {tourEnabled && <div className="land-onetap">
+          <a className="land-btn" href={walletEntry("jury-officer")} data-testid="jury-one-tap">{L("juryOneTap")}<ArrowRight size={18} aria-hidden="true" /></a>
+          <a className="land-btn land-btn-ghost" href={walletEntry("jury-client")} data-testid="client-one-tap">{L("clientOneTap")}</a>
+          <p className="land-note">{L("oneTapNote")}</p>
+        </div>}
         <div className="land-cta">
-          {tourEnabled && <Link className="land-btn" href="/mobile?tour=1" prefetch={false}>{t("tourEntry")}<ArrowRight size={18} aria-hidden="true" /></Link>}
+          {tourEnabled && <Link className="land-btn land-btn-ghost" href="/mobile?tour=1" prefetch={false}>{t("tourEntry")}<ArrowRight size={18} aria-hidden="true" /></Link>}
           <Link className={tourEnabled ? "land-btn land-btn-ghost" : "land-btn"} href="/download/android"><Download size={18} aria-hidden="true" />{L("heroDownload")}</Link>
         </div>
       </div>

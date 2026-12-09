@@ -51,6 +51,9 @@ body:has(.public-home) { background: #F5F5FA; }
 .land-title-b { color: #00996A !important; }
 .land-lead { max-width: 34em; margin: 24px 0 0; color: var(--ink-3); font-size: clamp(17px, 1.3vw, 19px); line-height: 1.55; }
 .land-cta { display: flex; flex-wrap: wrap; gap: 10px 12px; margin-top: 32px; }
+.land-onetap { display: flex; flex-wrap: wrap; gap: 10px 12px; margin-top: 32px; }
+.land-onetap + .land-cta { margin-top: 12px; }
+.land-onetap .land-note { flex-basis: 100%; margin: 0; }
 .land-note { margin: 22px 0 0; color: var(--muted); font-size: 14px; }
 
 /* Hero phone: one transfer in five screens */
@@ -418,7 +421,8 @@ body:has(.public-home) { background: #F5F5FA; }
   .land-title { font-size: 34px; }
   .land-lead { margin-top: 14px; font-size: 16px; }
   .land-cta { margin-top: 20px; }
-  .land-cta .land-btn { flex: 1 1 100%; }
+  .land-cta .land-btn, .land-onetap .land-btn { flex: 1 1 100%; }
+  .land-onetap { margin-top: 20px; }
   .land-checks li { font-size: 15px; }
   .land-stage { min-height: 300px; border-radius: 20px; }
   .land-toast { max-width: 220px; padding: 10px 12px; }
