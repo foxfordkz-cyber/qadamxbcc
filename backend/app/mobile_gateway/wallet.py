@@ -16,6 +16,12 @@ from app.integrations.cases.hold_metrics import hold_metrics
 from app.integrations.cases.models import CaseEvent, FraudCase
 from app.integrations.cases.policy_review import compare_policies
 from app.integrations.cases.schemas import CaseOut, State
+from app.integrations.cases.threshold_simulation import (
+    DEFAULT_SAMPLE,
+    MAX_SAMPLE,
+    ThresholdSimulation,
+    simulate_thresholds,
+)
 from app.integrations.models import GuardianReport
 from app.mobile_gateway.app import IdentityDep
 from app.mobile_gateway.protection import client
@@ -309,6 +315,24 @@ def install_wallet(app: FastAPI) -> None:
             ],
             "has_more": len(rows) > 20,
         }
+
+    @app.get(base + "/soc/threshold-simulation")
+    async def threshold_simulation(
+        principal: IdentityDep,
+        session: SessionDep,
+        days: int = 30,
+        hold: Annotated[int, Query(ge=1, le=100)] = 40,
+        block: Annotated[int, Query(ge=1, le=100)] = 75,
+        limit: Annotated[int, Query(ge=10, le=MAX_SAMPLE)] = DEFAULT_SAMPLE,
+    ) -> ThresholdSimulation:
+        if principal.role != "admin":
+            raise HTTPException(403, "soc_required")
+        if hold > block:
+            raise HTTPException(422, "hold_above_block")
+        _, start, end = window(days)
+        return await simulate_thresholds(
+            session, end, start=start, days=days, hold=hold, block=block, limit=limit
+        )
 
     @app.get(base + "/soc")
     async def soc(

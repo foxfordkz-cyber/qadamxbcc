@@ -358,3 +358,11 @@ Qaqpan's public repository has no licence file, so their message test sets were 
 
 - **`test_start_persistent.py` fixture: the SOC seed is a quick step.** Since `825f3b3`, `start-persistent.sh all` runs `python -m scripts.seed_soc_demo` in the foreground before both processes. The test's fake `python` ran forever, so the seed never returned and two tests timed out (red on main as well). The fake now exits 0 for the seed and does not log it; the script and the tests' assertions are unchanged.
 - **Test count on the site:** 1 482 (1 162 backend, 239 frontend, 81 Android) after model v4's tests.
+## Threshold simulator in SOC analytics (9 Dec 2026)
+
+`GET /mobile/v1/wallet/soc/threshold-simulation?days=&hold=&block=&limit=` replays the last N (default 500, max 2,000) transfers of the 7/30/90-day window under the current 40/75 and a proposed pair of cut-offs. Each transfer keeps its frozen initial `risk_score`; only the thresholds move, so the replay is deterministic and has no model or randomness in it.
+
+- Fraud = a live closed case labelled `confirmed_fraud` (same labels as the policy comparison). Everything else counts as honest, so "honest paused per 1,000" is an upper bound while labels are sparse.
+- "Stopped" means paused or blocked. Money sums are KZT only.
+- SOC cases per day = (pauses + blocks) / window days, or / the sample's own time span when the sample hit `limit`.
+- The wallet never recomputes: sliders re-query the endpoint on release, and the CSV and printed one-page report reuse that response.

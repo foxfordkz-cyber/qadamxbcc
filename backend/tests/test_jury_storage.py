@@ -369,6 +369,17 @@ async def test_active_rooms_and_reused_slot_isolate_sessions_sql_and_risk_state(
             assert [row["threshold"] for row in review["policies"]] == [None, 25, 30, 35, 40]
             overview = (await http.get(BASE + "/wallet/soc?days=7", headers=officer)).json()
             assert "policy_comparison" not in overview
+            simulator = BASE + "/wallet/soc/threshold-simulation?days=30&hold=35&block=80"
+            for role in (customer, platform):
+                assert (await http.get(simulator, headers=role)).status_code == 403
+            inverted = BASE + "/wallet/soc/threshold-simulation?days=30&hold=80&block=35"
+            assert (await http.get(inverted, headers=officer)).status_code == 422
+            replay = (await http.get(simulator, headers=officer)).json()
+            assert replay["current"]["hold_threshold"] == 40
+            assert replay["current"]["block_threshold"] == 75
+            assert replay["proposed"]["hold_threshold"] == 35
+            assert replay["proposed"]["block_threshold"] == 80
+            assert replay == (await http.get(simulator, headers=officer)).json()
             staff = (await http.get(BASE + "/admin/staff", headers=platform)).json()["items"][0]
             change = await http.patch(
                 BASE + "/admin/staff/" + staff["subject"],
