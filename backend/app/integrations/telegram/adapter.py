@@ -52,6 +52,11 @@ class AiogramTelegramAdapter:
     def __init__(self, bot: Bot, allowed_chat_ids: list[int]) -> None:
         self.bot = bot
         self.allowed = frozenset(allowed_chat_ids)
+        # Chats that opted in through a presenter's jury link; refreshed by the worker.
+        self.jury_chats: frozenset[int] = frozenset()
+
+    def _permitted(self, chat_id: int) -> bool:
+        return chat_id in self.allowed or chat_id in self.jury_chats
 
     async def send_choice(
         self,
@@ -60,7 +65,7 @@ class AiogramTelegramAdapter:
         notification_id: uuid.UUID,
         buttons: list[tuple[str, str]],
     ) -> str:
-        if chat_id not in self.allowed:
+        if not self._permitted(chat_id):
             raise DeliveryNotAttemptedError("recipient_not_allowlisted")
         keyboard = InlineKeyboardMarkup(
             inline_keyboard=[
@@ -91,7 +96,7 @@ class AiogramTelegramAdapter:
         *,
         approval: bool = False,
     ) -> str:
-        if chat_id not in self.allowed:
+        if not self._permitted(chat_id):
             raise DeliveryNotAttemptedError("recipient_not_allowlisted")
         ack, suspect = BUTTONS[language]
         keyboard = InlineKeyboardMarkup(

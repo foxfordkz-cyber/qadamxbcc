@@ -199,7 +199,7 @@ export function Landing({ tourEnabled }: { tourEnabled: boolean }) {
       <figure className="soc-mock" aria-label={L("socTitle")}>
         <div className="soc-mock-bar"><strong><BrandMark size={22} />{L("socTitle")}</strong><span>{L("socPeriod")}</span></div>
         <div className="soc-kpis">
-          <div><small>{L("socK1")}</small><b>57 / 60</b></div>
+          <div><small>{L("socK1")}</small><b>58 / 60</b></div>
           <div><small>{L("socK2")}</small><b>4 / 60</b></div>
           <div><small>{L("socK3")}</small><b>5 мс</b></div>
           <div><small>{L("socK4")}</small><b>3</b></div>

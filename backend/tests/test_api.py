@@ -197,7 +197,7 @@ async def test_familiar_call_observation_only_in_soc_and_stable_on_retry(world: 
     }
     original = await world.evaluate("alice", "bob", 95000, **args)
     tx_id = original["transaction_id"]
-    assert original["ml_model_version"] == "bcc-synthetic-rf-v3"
+    assert original["ml_model_version"] == "bcc-synthetic-rf-v4"
     assert "shadow_call" not in original
     assert "shadow_call" not in (await world.client.get(f"{API}/transfers/{tx_id}")).json()
     feed = f"{API}/soc/feed?q={tx_id}"

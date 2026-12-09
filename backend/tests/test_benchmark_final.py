@@ -26,6 +26,8 @@ async def test_a_small_benchmark_is_reproducible_and_leaves_the_rules_on() -> No
     assert set(report["variants"]) == {
         "rules_only",
         "rules_plus_shipped_model",
+        "rules_plus_shipped_model_without_step_up",
+        "rules_plus_v3",
         "rules_plus_time_split_model",
         "rules_plus_time_split_model_without_paste",
         "rules_only_without_new_payee_rules",
@@ -48,3 +50,6 @@ async def test_a_small_benchmark_is_reproducible_and_leaves_the_rules_on() -> No
     assert report["variants"]["rules_only"]["ml_ranked_queue"] == []
     assert len(report["variants"]["rules_plus_time_split_model"]["ml_ranked_queue"]) == 6
     assert report["test_honest_transfers"] < report["test_transfers"] < report["transfers"]
+    # A small bank is not the stream the shipped model learned from.
+    assert report["shipped_model"]["training_rows_match_this_stream"] is False
+    assert report["shipped_model"]["step_up_threshold"] is not None

@@ -28,7 +28,7 @@ function groupFor(code: string): EvidenceGroup {
   // must not turn an unknown backend signal into claimed network evidence.
   if (code.startsWith("RECHECK_") && recheckCodes.has(code.slice(8))) return "network";
   if (checkCodes.has(code)) return "checks";
-  if (code === "ML_RISK_UPLIFT") return "ml";
+  if (code === "ML_RISK_UPLIFT" || code === "ML_STEP_UP") return "ml";
   return "unknown";
 }
 

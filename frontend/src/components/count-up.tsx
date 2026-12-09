@@ -6,7 +6,7 @@ import { useReducedMotion } from "./use-fx-tier";
 const FIGURE = /^(\d[\d\s]*)(?:,(\d+))?(\D.*)?$/;
 
 /**
- * Counts a figure such as "1 464", "57 / 60" or "1,17 %" up from zero.
+ * Counts a figure such as "1 464", "58 / 60" or "1,17 %" up from zero.
  * Without `run` it starts the first time it is seen; with `run` (slides) it
  * replays every time `run` turns true.
  */

@@ -32,6 +32,7 @@ from app.integrations.config import IntegrationSettings, get_integration_setting
 from app.integrations.errors import IntegrationError
 from app.integrations.link_check import REGISTRY_KEY
 from app.integrations.models import FamilyCodeWord, TrustedContact
+from app.integrations.telegram import jury
 from app.integrations.telegram.assistant_ui import configure_commands
 from app.integrations.telegram.assistant_ui import language as preferred_language
 from app.integrations.telegram.guardian import TEXT, build_router, keyboard, menu
@@ -52,6 +53,24 @@ PHONE_MISMATCH = (
     "Номер не совпал, приглашение отменено. Попросите близкого пригласить вас заново."
     "\nНөмір сәйкес келмеді, шақыру жойылды. Жақыныңыздан қайта шақыруды сұраңыз."
 )
+JURY_CONSENT = (
+    "Saq Bol · Демо для жюри\n"
+    "Вы открыли ссылку ведущего. Если согласны, на 24 часа станете временным «близким» "
+    "демо-клиента Сәуле: при подозрительном переводе вам придёт уведомление и две кнопки. "
+    "Хранятся только ваш Telegram chat id и имя; через 24 часа они удаляются. "
+    "Отказаться можно в любой момент."
+    "\n\n"
+    "Saq Bol · Қазылар алқасына демо\n"
+    "Сіз жүргізушінің сілтемесін ашып отырсыз. Келіссеңіз, 24 сағатқа демо-клиент "
+    "Сәуленің уақытша «жақыны» боласыз: күмәнді аударым кезінде сізге хабарлама мен екі "
+    "түйме келеді. Тек Telegram chat id және атыңыз сақталады; 24 сағаттан кейін жойылады. "
+    "Кез келген уақытта бас тарта аласыз."
+)
+JURY_INVALID = (
+    "Ссылка недействительна, истекла или лимит гостей исчерпан."
+    "\nСілтеме жарамсыз, мерзімі өтті немесе қонақтар лимиті таусылды."
+)
+JURY_ACTIONS = {"consent", "revoke", "ack", "suspect"}
 FAMILY_WAIT = (
     "Ждём одобрения доверенного человека",
     "Сенімді адамның мақұлдауын күтеміз",
@@ -77,8 +96,10 @@ def build_ingress_router(
         )
         return True
 
-    async def admitted(chat_id: int) -> bool:
-        if chat_id not in cfg.telegram_allowed_chat_ids:
+    async def admitted(chat_id: int, *, jury_ok: bool = False) -> bool:
+        if chat_id not in cfg.telegram_allowed_chat_ids and not (
+            jury_ok and await jury.is_jury_chat(factory, chat_id)
+        ):
             return False
         async with asyncio.timeout(2), redis.pipeline(transaction=True) as pipe:
             pipe.incr(f"bcc:integrations:bot-rate:{chat_id}")
@@ -121,6 +142,49 @@ def build_ingress_router(
             "Кодты құпия сақтаңыз.",
             parse_mode="HTML",
             protect_content=True,
+        )
+
+    @router.message(
+        Command("start"), F.text.regexp(r"^/start(?:@\w+)?\s+" + jury.PAYLOAD_PATTERN + r"$")
+    )
+    async def jury_start(message: Message) -> None:
+        user = message.from_user
+        if message.chat.type != "private" or user is None or user.id != message.chat.id:
+            return
+        async with asyncio.timeout(2), redis.pipeline(transaction=True) as pipe:
+            pipe.incr(f"bcc:integrations:bot-rate:{message.chat.id}")
+            pipe.expire(f"bcc:integrations:bot-rate:{message.chat.id}", 60, nx=True)
+            count, _ = await pipe.execute()
+        if int(count) > cfg.rate_limit_per_minute:
+            return
+        payload = (message.text or "").split(maxsplit=1)[1]
+        async with factory() as session:
+            try:
+                contact = await jury.join(
+                    session,
+                    redis,
+                    payload,
+                    message.chat.id,
+                    user.first_name or "",
+                    user.language_code or "ru",
+                )
+            except IntegrationError:
+                await message.answer(JURY_INVALID)
+                return
+        await message.answer(
+            JURY_CONSENT,
+            reply_markup=InlineKeyboardMarkup(
+                inline_keyboard=[
+                    [
+                        InlineKeyboardButton(
+                            text="Согласен / Келісемін", callback_data=f"consent:{contact.id}"
+                        ),
+                        InlineKeyboardButton(
+                            text="Отказ / Бас тарту", callback_data=f"revoke:{contact.id}"
+                        ),
+                    ]
+                ]
+            ),
         )
 
     @router.message(Command("start", "revoke"), F.text.regexp(r"^/\S+\s+\S"))
@@ -266,10 +330,16 @@ def build_ingress_router(
             not isinstance(message, Message)
             or message.chat.type != "private"
             or query.from_user.id != message.chat.id
-            or not await admitted(message.chat.id)
+            or not await admitted(message.chat.id, jury_ok=True)
         ):
             return
         parts = (query.data or "").split(":", 1)
+        if (
+            len(parts) == 2
+            and message.chat.id not in cfg.telegram_allowed_chat_ids
+            and parts[0] not in JURY_ACTIONS
+        ):
+            return  # a jury guardian may only consent, leave, or answer an alert
         if len(parts) != 2 or parts[0] not in {
             "consent",
             "revoke",

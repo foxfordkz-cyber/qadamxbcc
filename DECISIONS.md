@@ -317,3 +317,39 @@ Everyone agreed the landing was fine and the other pages were not. Every route o
 - **Wallet sign-in on a wide screen is three blocks, not two columns of unequal height.** The title and a short "what the wallet does" panel (3D shield and three points) sit left, the form sits right, and the other ways to enter run along the bottom in one row. The panel is decorative (`aria-hidden`) and hidden below 880 px, so the phone sign-in is unchanged.
 - **`/pitch/console` on a phone keeps every label on one line.** The four tabs become a 2×2 segmented control; the slide's eyebrow truncates instead of pushing the brand and the counter into two lines. The comparison table still scrolls sideways (a card layout would change the slide for the projector too); a pinned feature column and an edge shadow show there is more to see.
 - **"Circle not connected" is a state, not an error.** The members API answers 404 `unavailable` when this deployment has no circle integration; a retry cannot change that, so the tab explains it calmly without a retry button or an empty count. Only 503 and network failures keep the "temporarily unavailable" card with "Обновить". The deployment variables are listed in `docs/PAGE_PASS.md`.
+## Model v4: a second opinion on a first payment to a new payee (9 Dec 2026)
+
+Question: should a model trained on days 1–30 of the final generator replace v3, so that the SOC-queue figure (95.2 % of fraud money at 0.62 % honest alerts) becomes the shipped model's figure? No. On checks that never touch days 31–45, that model loses what v3 knows. ROC AUC on v3's own holdout drops 0.988 → 0.813, false positives at raw cutoff 50 rise 3.7 % → 20.8 %, and it finds 0 of 256 dictated transfers during a call (v3: 168). Its 95.2 % stays an in-generator upper bound.
+
+Shipped instead, `bcc-synthetic-rf-v4`: both v3 forests unchanged, plus a third forest for one segment, a first payment to a new payee without a call. It learns v2's routine rows of that segment and days 1–30 of the final bank. Those rows are committed as `backend/app/ml/final_bank_days_1_30.npz` with a manifest hash, because production images install without dev dependencies and cannot replay the generator with fakeredis. The forest has three roles:
+
+- `ML_STEP_UP`: probability ≥ 50 asks the questionnaire. It is a floor at 40, never a block, with kk/ru reasons.
+- The capped uplift (≤ 15) stays on v3's forest, so known payees and calls score exactly as in v3.
+- `ml_score`, shown to SOC and used for `order=risk`, is the higher of the two forests.
+
+Threshold: out-of-fold probabilities on three ten-day blocks of days 1–30 (`scripts/select_ml_step_up.py`, `docs/evidence/ml-step-up-selection.json`). The rule may add no honest pause. Candidates ran from 50 to 97.5, and 50 (the old raw-model cutoff) was the floor declared beforehand. Every candidate down to 50 added none.
+
+Rejected on off-test evidence, none ever run on days 31–45:
+
+- both forests on days 1–30 plus v3 rows: +28 honest pauses during calls, holdout FPR 6.8 %;
+- a balanced no-call forest: holdout FPR 7.0 %;
+- an unweighted no-call forest for all payments: +5 honest holds on known payees in the 120-case scenario stand;
+- the new forest replacing v3 on new payees: the drop-hub control fell 79.6 → 46.8;
+- the maximum of both in the uplift: days 1–30 honest pauses over budget.
+
+Result on the frozen days 31–45 (hash `c1df7e4c…`, one run after the threshold was fixed). v3 in the same run reproduces the earlier evidence exactly:
+
+| Metric | v3 | v4 |
+|---|---|---|
+| Fraud money stopped | 87.0 % | 89.5 % |
+| Fraud transfers stopped | 69.7 % | 75.3 % |
+| "Relative in trouble" cases / money | 41.0 % / 59.6 % | 74.4 % / 81.1 % |
+| Marketplace prepayment cases / money | 25.0 % / 37.9 % | 65.6 % / 77.8 % |
+| Honest pauses | 480 (2.76 %) | 480, identical by honest kind |
+| False blocks | 0.086 % | 0.086 % |
+| SOC queue, 1 % budget, days 1–30 cut | 61.8 % | 63.3 % |
+| Scenario stand | 57/60, 4 honest holds | 58/60, 4 honest holds |
+
+Disclosure: the forest learns the same generator as the test days, and the segment was chosen knowing which schemes were weak on earlier runs of those days, so 74.4 % and 65.6 % are upper bounds. In our generator no honest payer pastes details. In a real bank pasting a card number is common, so the threshold must be re-chosen on the bank's labelled transfers, starting in observation mode. The SOC queue barely improved. Leave-one-scheme-out does not apply to v4.
+
+Qaqpan's public repository has no licence file, so their message test sets were not downloaded or run.
