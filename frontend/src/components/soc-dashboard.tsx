@@ -22,7 +22,7 @@ import { MobileQr } from "./mobile-qr";
 import { SocCasesWorkspace } from "./soc-cases-workspace";
 import { HoldOutcomesPanel, SocIntegrationInsights } from "./soc-integration-insights";
 import { integrationText } from "@/lib/soc-integration-copy";
-import { readSocDashboardSession, writeSocDashboardSession, SOC_SESSION_KEY } from "@/lib/soc-dashboard-session";
+import { readSocDashboardSession, writeSocDashboardSession, SOC_SESSION_KEY, SOC_AUTOSTART_KEY, shouldAutoStartFeed } from "@/lib/soc-dashboard-session";
 import { kzDateTime } from "@/lib/kz-datetime";
 
 const NetworkGraph = dynamic(() => import("./network-graph"), { ssr: false });
@@ -92,6 +92,14 @@ export function SocDashboard({ tourEnabled, liveLedger, initialSelection, revisi
     return () => clearTimeout(timer);
   }, [search, query]);
   useEffect(() => { if (feed.data) onTrafficSync(feed.data.items); }, [feed.data, onTrafficSync]);
+  const ledgerTotal = feed.data?.stats.total;
+  useEffect(() => {
+    let alreadyStarted = false;
+    try { alreadyStarted = sessionStorage.getItem(SOC_AUTOSTART_KEY) === "1"; } catch { /* Storage is optional. */ }
+    if (!shouldAutoStartFeed({ readOnly: !!readOnly, mode, canStart: stream.canStart, active: stream.active, inFlight: stream.inFlight, ledgerTotal, alreadyStarted })) return;
+    try { sessionStorage.setItem(SOC_AUTOSTART_KEY, "1"); } catch { /* Storage is optional. */ }
+    stream.toggle();
+  }, [ledgerTotal, mode, readOnly, stream]);
   useEffect(() => {
     if (initialSelection) { setSelection(initialSelection); setFilter("all"); setAlertsOnly(false); setSearch(""); setQuery(""); setOffset(0); }
   }, [initialSelection]);

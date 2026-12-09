@@ -355,6 +355,8 @@ th.num, td.num { text-align: right; }
 tbody tr { transition: background-color .12s; }
 tbody tr:hover { background: var(--surface-2); }
 tbody tr.selected { background: var(--emerald-soft); box-shadow: inset 3px 0 0 var(--emerald); }
+/* On the green selected row --muted drops to 4.48:1. */
+tbody tr.selected :is(.muted, small, .tabular-nums) { color: var(--ink-3); }
 .row-select { display: block; width: 100%; text-align: left; border-radius: 6px; padding: 2px 0; }
 .row-select strong { font-size: 13px; font-weight: 600; color: var(--ink); }
 .row-select strong span { color: var(--subtle); margin: 0 4px; }
@@ -421,7 +423,8 @@ tbody tr.selected { background: var(--emerald-soft); box-shadow: inset 3px 0 0 v
 .node-detail strong { font-size: 13px; color: var(--ink); }
 .react-flow__handle { background: var(--surface) !important; border-color: var(--line-strong) !important; }
 .react-flow__attribution { background: transparent !important; }
-.react-flow__attribution a { color: var(--subtle) !important; }
+.react-flow__attribution a { color: var(--muted) !important; }
+.investigation-timeline h3 small { color: var(--muted); }
 
 /* Investigation card */
 .case-panel { padding: 20px 24px 24px; display: grid; gap: 16px; }
@@ -554,8 +557,10 @@ tbody tr.selected { background: var(--emerald-soft); box-shadow: inset 3px 0 0 v
   .soc-kpis { grid-template-columns: minmax(0, 1fr); }
   .soc-kpis > .stat, .soc-kpis > .stat.money { grid-column: 1 / -1; }
   .stat strong { font-size: 30px; }
-  .soc-actions { width: 100%; }
+  /* One row on phones: live feed + QR + refresh. The projector-only stage mode has no use on a phone. */
+  .soc-actions { width: 100%; flex-wrap: nowrap; }
   .soc-actions > button:not(.icon-button) { flex: 1 1 auto; justify-content: center; }
+  .soc-actions > .soc-stage-toggle:not([aria-pressed=true]) { display: none; }
   .traffic-strip { flex-wrap: wrap; row-gap: 4px; }
   /* p had min-width: 0, so wrap never triggered and the hint shrank to a ~130px column beside the counter. */
   .traffic-strip p { flex: 1 1 220px; }
