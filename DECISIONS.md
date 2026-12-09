@@ -228,3 +228,13 @@ Disclosure:
 - The scheme's shape comes from our own generator, so 81.6 % is an upper bound. A scheme spread over more than a week, a top-up within the first day, or steps below 3× passes the rule. A bank would add a longer window and recipient-account data such as account age and inter-bank complaints.
 - The fixed false-pause points (0.2–1 %) barely move, because the rule is a pause floor at 40 and those thresholds sit above it.
 - "Relative in trouble" and marketplace prepayment remain the weak schemes. In this generator a single first payment to a new payee looks the same as an honest large purchase unless the details were pasted.
+
+## SOC queue ranked by the model's probability (9 Dec 2026)
+
+Problem: the fixed false-alarm points barely moved for any change, at about 50 % of fraud money for 1 % honest alerts, because they rank transfers by the decision score. That score caps the model at the pause floor: ML may add up to 15 points but never above 40. So above 40 the ranking was rules only, even when the model separated cases well. A validation inside the training window (model trained on days 1–20, measured on days 20–30, test days untouched) showed ranking by the model's probability reaching 96.5 % of fraud money at 1 % honest alerts, 92.9 % without the paste feature.
+
+Decision: keep the customer-facing decision exactly as it was and add an alert queue ordered by model probability. `GET /soc/feed?order=risk` orders by `evaluation_snapshot.ml_score` (rows without one last), then risk score, then recency. The order uses JSON extraction that works on SQLite and PostgreSQL, so it needs no migration. The SOC panel has a kk/ru toggle, and the static demo orders the same way. The benchmark reports `ml_ranked_queue` for every model variant. Its cut is fixed on days 1–30 honest transfers and then applied to days 31–45; the test-day "oracle" cut is reported next to it. It also has a variant trained and scored without the paste feature, because in our generator only scams paste.
+
+Result on days 31–45 with the model trained on days 1–30, 1 % budget: 0.62 % honest alerts, 95.2 % of fraud money and 86.2 % of fraud transfers, against 51.6 % by decision score. Without paste: 93.5 % at 0.79 %. The shipped v3 (trained on another generator) gives 61.8 % with the days 1–30 cut and 79.8 % with the test-day cut.
+
+Disclosure: the days 1–30 model learns our own generator, so 95.2 % is an upper bound; v3's 61.8–79.8 % is the more transferable figure. Numbers from other teams use their own data and metrics and are not directly comparable. This changes the order of the SOC queue, not who gets paused.

@@ -6,6 +6,7 @@ TOGGLED = (
     "NEW_PAYEE_DAILY_LIMIT_KZT",
     "SPLIT_PATTERN_MIN_PAYMENTS",
     "PROBE_MAX_KZT",
+    "ESCALATION_MIN_KZT",
     "ESTABLISHED_PAIR_MIN_SETTLED",
     "COLLECTION_SHARE_MAX_KZT",
 )
@@ -26,6 +27,7 @@ async def test_a_small_benchmark_is_reproducible_and_leaves_the_rules_on() -> No
         "rules_only",
         "rules_plus_shipped_model",
         "rules_plus_time_split_model",
+        "rules_plus_time_split_model_without_paste",
         "rules_only_without_new_payee_rules",
         "rules_only_without_established_rule",
         "rules_plus_shipped_model_without_established_rule",
@@ -38,4 +40,11 @@ async def test_a_small_benchmark_is_reproducible_and_leaves_the_rules_on() -> No
         assert production["honest_pauses"] == sum(production["honest_pauses_by_kind"].values())
         for fixed in variant["fixed_false_pause"]:
             assert fixed["false_pause_rate"] <= fixed["target_false_pause"]
+        for point in variant["ml_ranked_queue"]:
+            assert 0 <= point["fraud_money_stopped"] <= 1
+            if point["cut"] == "oracle":
+                assert point["false_pause_rate"] <= point["target_false_pause"]
+    # Rules alone have no model probability to rank by.
+    assert report["variants"]["rules_only"]["ml_ranked_queue"] == []
+    assert len(report["variants"]["rules_plus_time_split_model"]["ml_ranked_queue"]) == 6
     assert report["test_honest_transfers"] < report["test_transfers"] < report["transfers"]

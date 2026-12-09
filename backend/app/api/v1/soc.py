@@ -103,6 +103,10 @@ async def soc_feed(
     status_filter: Annotated[TransactionStatus | None, Query(alias="status")] = None,
     min_score: Annotated[int, Query(ge=0, le=100)] = 0,
     alerts_only: bool = False,
+    order: Annotated[
+        soc.FeedOrder,
+        Query(description="recent: newest first; risk: highest model probability first"),
+    ] = "recent",
 ) -> FeedResponse:
     """Searchable SOC window; offset pages are not a snapshot or lossless event cursor."""
     result = await soc.feed(
@@ -114,6 +118,7 @@ async def soc_feed(
         status=status_filter,
         min_score=min_score,
         alerts_only=alerts_only,
+        order=order,
     )
     if request.app.state.settings.api_key:
         result.stats.submission_limits = await submission_limits.summary(

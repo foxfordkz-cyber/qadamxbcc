@@ -376,8 +376,12 @@ export function cancelDemo(id: string, now = Date.now(), postCallScam = false): 
   details().set(id, result);
   return structuredClone(result);
 }
+// Same order as the backend: model probability first, rows without one last, then the score.
+function byProbability(a: { ml_score?: number | null; risk_score: number }, b: { ml_score?: number | null; risk_score: number }): number {
+  return (b.ml_score ?? -1) - (a.ml_score ?? -1) || b.risk_score - a.risk_score;
+}
 export function feedDemo(query: Partial<FeedQuery> = {}): Feed {
-  const { limit, offset, q, status, since, min_score, alerts_only } = feedQuerySchema.parse(query);
+  const { limit, offset, q, status, since, min_score, alerts_only, order } = feedQuerySchema.parse(query);
   const items = rows();
   const search = q.toLowerCase();
   const compactId = search.replace(/-/g, "");
@@ -387,7 +391,8 @@ export function feedDemo(query: Partial<FeedQuery> = {}): Feed {
     && (!since || Date.parse(row.updated_at ?? row.created_at) > Date.parse(since))
     && (!search || row.sender.full_name.toLowerCase().includes(search) || row.recipient.full_name.toLowerCase().includes(search)
       || (uuidSearch !== null && row.transaction_id.replace(/-/g, "") === uuidSearch)))
-    .sort((a, b) => Date.parse(b.updated_at ?? b.created_at) - Date.parse(a.updated_at ?? a.created_at)
+    .sort((a, b) => (order === "risk" ? byProbability(a, b) : 0)
+      || Date.parse(b.updated_at ?? b.created_at) - Date.parse(a.updated_at ?? a.created_at)
       || Date.parse(b.created_at) - Date.parse(a.created_at) || b.transaction_id.localeCompare(a.transaction_id));
   return { server_time: new Date().toISOString(), items: filtered.slice(offset, offset + limit), pagination: { total_filtered: filtered.length, offset, limit, has_more: offset + limit < filtered.length }, stats: {
     total: items.length, approved: items.filter(r => r.status === "approved").length,
