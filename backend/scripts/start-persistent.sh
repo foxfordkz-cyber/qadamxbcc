@@ -13,6 +13,7 @@ case "${1:-api}" in
     python -m scripts.bootstrap_demo
     ;;
   api)
+    python -m scripts.seed_soc_demo
     exec uvicorn app.mobile_gateway.app:factory --factory --host 0.0.0.0 --port "${PORT:-10000}"
     ;;
   staging-api)
@@ -29,6 +30,7 @@ case "${1:-api}" in
     ;;
   all)
     # One container for both, when the plan has no spare service. Run exactly one replica.
+    python -m scripts.seed_soc_demo
     if [ "${BCC_INTEGRATIONS_TELEGRAM_MODE:-fake}" = test ]; then
       python -m app.integrations.telegram.hosted &
     else
