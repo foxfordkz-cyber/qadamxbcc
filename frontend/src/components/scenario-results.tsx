@@ -62,7 +62,7 @@ export function ScenarioResults() {
         <small>{r.signals.map(code => signalNames[code as keyof typeof signalNames]?.[kk ? 0 : 1] ?? code).join(" · ") || (kk ? "Белгі анықталмады" : "Признаков не выявлено")}</small>
       </li>)}</ul>
     </details>)}
-    <table><thead><tr>
+    <div className="scenario-table-scroll"><table><thead><tr>
       <th scope="col">{kk ? "Сценарий" : "Сценарий"}</th>
       <th scope="col">{kk ? "Мақұлдау" : "Одобрено"}</th>
       <th scope="col">{kk ? "Кідіріс" : "Пауза"}</th>
@@ -71,11 +71,11 @@ export function ScenarioResults() {
     {groups.map((group, i) =>
       <tbody key={group[0]}><tr><th colSpan={4} scope="rowgroup">{i === 0 ? (kk ? "Алаяқтық" : "Мошеннические переводы") : (kk ? "Адал аударымдар" : "Честные переводы")}</th></tr>
         {group.map(key => <tr key={key}><th scope="row">{labels[key][kk ? 0 : 1]}</th><td>{results[key].approved}</td><td>{results[key].cooling_off}</td><td>{results[key].blocked}</td></tr>)}
-      </tbody>)}</table>
+      </tbody>)}</table></div>
     <h3>{kk ? "Қоңыраудан кейінгі төрт аударымды қайта тексеру" : "Повторная проверка четырёх переводов после звонка"}</h3>
     <p>{kk ? "«Сол деректер» бағанында бастапқы сұрау өзгеріссіз қалды. Соңғы бағанда клиент дәл осы аударымды телефон арқылы сұрағанын хабарлады."
       : "В колонке «Те же данные» повторён исходный запрос. В последней колонке клиент сообщил, что в завершившемся звонке его попросили сделать именно этот перевод."}</p>
-    <table className="post-call-replay"><thead><tr>
+    <div className="scenario-table-scroll"><table className="post-call-replay"><thead><tr>
       <th scope="col">{kk ? "Операция" : "Операция"}</th><th scope="col">{kk ? "Бұрын" : "Раньше"}</th>
       <th scope="col">{kk ? "Сол деректер" : "Те же данные"}</th><th scope="col">{kk ? "Клиент хабарлады" : "Клиент сообщил"}</th>
     </tr></thead><tbody>{postCallReplay.map(row => <tr key={row.id}>
@@ -83,6 +83,6 @@ export function ScenarioResults() {
       {[row.baseline, row.unchanged, row.reported].map((result, index) => <td key={index}>
         <b>{result.score}</b><small>{result.decision === "cooling_off" ? (kk ? "Кідіріс" : "Пауза") : (kk ? "Мақұл" : "Одобрено")}</small>
       </td>)}
-    </tr>)}</tbody></table>
+    </tr>)}</tbody></table></div>
   </details>;
 }
