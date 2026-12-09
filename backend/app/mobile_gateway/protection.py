@@ -203,7 +203,11 @@ def install_protection(app: FastAPI, settings: IntegrationSettings) -> None:
         policy = await session.get(FamilyApprovalPolicy, owner)
         contacts = await session.scalars(
             select(TrustedContact)
-            .where(TrustedContact.owner_id == owner, TrustedContact.state == "CONTACT_VERIFIED")
+            .where(
+                TrustedContact.owner_id == owner,
+                TrustedContact.state == "CONTACT_VERIFIED",
+                TrustedContact.is_jury.is_(False),
+            )
             .order_by(TrustedContact.created_at, TrustedContact.id)
         )
         active = family_approval.active(policy, utcnow())
@@ -345,6 +349,11 @@ def install_protection(app: FastAPI, settings: IntegrationSettings) -> None:
                 exists().where(
                     ContactNotification.transaction_id == tx.id,
                     ContactNotification.owner_id == owner,
+                    # Stage guardians are notified separately and never stand in for the
+                    # client's own guardian.
+                    ContactNotification.contact_id.in_(
+                        select(TrustedContact.id).where(TrustedContact.is_jury.is_(False))
+                    ),
                 )
             )
         )
@@ -356,6 +365,7 @@ def install_protection(app: FastAPI, settings: IntegrationSettings) -> None:
                     TrustedContact.state == "CONTACT_VERIFIED",
                     TrustedContact.contact_consented_at.is_not(None),
                     TrustedContact.notifications_enabled.is_(True),
+                    TrustedContact.is_jury.is_(False),
                 )
                 .order_by(TrustedContact.created_at, TrustedContact.id)
             )
