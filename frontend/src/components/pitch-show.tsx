@@ -483,6 +483,9 @@ function Close({ p }: { p: Tr }) {
       <p className="sh-kicker sh-in">Saq Bol — «сақ бол»</p>
       <blockquote className="sh-in" style={d(1)}>{p(pilot.final)}</blockquote>
       <strong className="sh-thanks sh-in" style={d(3)}>{p(pilot.thanks)}</strong>
+      <a className="sh-live sh-in" style={d(4)} href={`${BASE}/demo/live${p(["", "?lang=ru"])}`}>
+        <Play aria-hidden size={26} />{p(["Тікелей демо: клиент, жақын адам, SOC", "Живое демо: клиент, близкий, SOC"])}<ArrowRight aria-hidden size={26} />
+      </a>
     </div>
     <div className="sh-closing-qr sh-in" style={d(4)}>
       <Qr url={`${site}/mobile?tour=1`} label={p(["Демоны көру", "Смотреть демо"])} hint={p(["2 минут, кірусіз", "2 минуты, без входа"])} />
