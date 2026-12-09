@@ -353,8 +353,11 @@ Result on the frozen days 31–45 (hash `c1df7e4c…`, one run after the thresho
 Disclosure: the forest learns the same generator as the test days, and the segment was chosen knowing which schemes were weak on earlier runs of those days, so 74.4 % and 65.6 % are upper bounds. In our generator no honest payer pastes details. In a real bank pasting a card number is common, so the threshold must be re-chosen on the bank's labelled transfers, starting in observation mode. The SOC queue barely improved. Leave-one-scheme-out does not apply to v4.
 
 Qaqpan's public repository has no licence file, so their message test sets were not downloaded or run.
+<<<<<<< HEAD
 
 ## Merge of main into the page-pass branch (9 Dec 2026)
 
 - **`test_start_persistent.py` fixture: the SOC seed is a quick step.** Since `825f3b3`, `start-persistent.sh all` runs `python -m scripts.seed_soc_demo` in the foreground before both processes. The test's fake `python` ran forever, so the seed never returned and two tests timed out (red on main as well). The fake now exits 0 for the seed and does not log it; the script and the tests' assertions are unchanged.
 - **Test count on the site:** 1 482 (1 162 backend, 239 frontend, 81 Android) after model v4's tests.
+=======
+>>>>>>> 9f4581de7226fecca28b652a6d82b91a933cc9f6
