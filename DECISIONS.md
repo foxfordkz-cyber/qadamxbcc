@@ -294,3 +294,9 @@ Item 4 of `docs/BANK_DESIGN_COMPARISON.md`. Kaspi, Halyk and BCC each carry one 
   - The `/download/android` phone mock-up, which is an app screen.
 - `docs/STAGE_STORY.md` does not mention the card, so the stage script is unchanged.
 - Screenshots: `docs/screenshots/shield-3d/`. The landing at 390 and 1440 px, `/mobile` at 1440 px and the `/pitch` cover at 1920 px, kk and ru. No horizontal overflow; the image loads (384 px) in every case.
+- **Sharper shield (same day).** The only shield file is 384 px (exported from the team's Figma PDF; no larger original is in the repo or its history), so the 440 px `/pitch` cover was soft on 2× screens.
+  - `public/media/3d/shield-1024.webp` (72 KB) is a 4× Real-ESRGAN upscale of that same picture, using the official RealESRGAN_x4plus weights, run on CPU, reduced to 1024 px with Lanczos.
+  - The colour and the transparency were upscaled separately, so the edges stay clean on the landing's dark green.
+  - A close-up shows the same shape and colours, with no new detail invented: `docs/screenshots/shield-3d/sharpness-before-after.png` (left: the old file stretched by the browser; right: the upscale).
+  - `ShieldArt` serves both files through `srcset`/`sizes`. At 2× the `/pitch` cover loads the 1024 px file; the 72 px and 128 px placements keep the 384 px one.
+  - The SOC keeps its 384 px file, which is enough for its small feed rows.
