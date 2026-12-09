@@ -64,8 +64,16 @@ def test_missing_artifact_trains_and_reload_is_identical(tmp_path: Path) -> None
         for during_call in (False, True):
             sample = replace(serving_features(row), active_call=during_call)
             prediction = model.score(sample)
-            expert = artifact["call_estimator" if during_call else "estimator"]
-            expected = expert.predict_proba([sample.vector()])[0, 1] * 100
+            experts = (
+                ["call_estimator"]
+                if during_call
+                else ["estimator", "new_payee_estimator"]
+                if sample.new_recipient
+                else ["estimator"]
+            )
+            expected = max(
+                artifact[name].predict_proba([sample.vector()])[0, 1] * 100 for name in experts
+            )
             assert prediction.score == pytest.approx(expected)
             assert prediction.base_score + sum(c.contribution for c in prediction.contributors) == (
                 pytest.approx(prediction.score, abs=1e-6)

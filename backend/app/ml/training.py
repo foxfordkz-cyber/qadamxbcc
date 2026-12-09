@@ -9,7 +9,10 @@ Version 2 covers ordinary reciprocal spending and legitimate collection payouts:
 the serving transit ratio is cumulative, so a high ratio alone is not mule proof.
 """
 
-from typing import Any
+import hashlib
+import json
+from pathlib import Path
+from typing import Any, Final
 
 import numpy as np
 import sklearn
@@ -19,9 +22,25 @@ from sklearn.metrics import roc_auc_score
 from sklearn.model_selection import train_test_split
 
 from app.ml.features import FEATURE_NAMES
-from app.ml.model import GENERATOR_VERSION, MODEL_VERSION
+from app.ml.model import (
+    GENERATOR_VERSION,
+    MODEL_VERSION,
+    V3_GENERATOR_VERSION,
+    V3_MODEL_VERSION,
+)
 
 SEED = 20261113
+# Days 1-30 of the final benchmark bank (scripts/benchmark_final.py, seed 2026), as the
+# rules-only engine saw them. Exported once with --export-training-rows; checked by hash.
+FINAL_BANK_ROWS: Final = Path(__file__).with_name("final_bank_days_1_30.npz")
+FINAL_BANK_MANIFEST: Final = Path(__file__).with_name("final_bank_days_1_30.json")
+# A first payment to a new payee whose model probability reaches this level gets the
+# questionnaire. Chosen on out-of-fold probabilities for days 1-30 only: the lowest cut
+# that adds no honest pause over the v3 product on those days
+# (scripts/select_ml_step_up.py, docs/evidence/ml-step-up-selection.json).
+ML_STEP_UP_THRESHOLD: Final = 50.0
+FINAL_BANK_SEED: Final = 2026
+NEW_PAYEE_CLASS_WEIGHT: Final = None
 # Reserved evaluation population. Never pass this seed to an estimator fit or threshold search.
 FROZEN_EVALUATION_SEED = 78114239
 FROZEN_EVALUATION_ROWS = 20_000
@@ -131,7 +150,101 @@ def synthetic_data(
     return np.vstack((routine_x, x)), np.concatenate((routine_y, coerced.astype(np.int64)))
 
 
+def rows_digest(x: NDArray[np.float32], y: NDArray[np.int8]) -> str:
+    return hashlib.sha256(
+        np.ascontiguousarray(x, dtype="<f4").tobytes()
+        + np.ascontiguousarray(y, dtype="i1").tobytes()
+    ).hexdigest()
+
+
+def final_bank_rows() -> tuple[NDArray[np.float32], NDArray[np.int64]]:
+    """The committed days 1-30 rows; refuses a file whose hash or features differ."""
+    manifest = json.loads(FINAL_BANK_MANIFEST.read_text(encoding="utf-8"))
+    with np.load(FINAL_BANK_ROWS, allow_pickle=False) as data:
+        x, y = data["x"].astype(np.float32), data["y"].astype(np.int8)
+    if (
+        manifest["sha256"] != rows_digest(x, y)
+        or manifest["feature_names"] != list(FEATURE_NAMES)
+        or manifest["rows"] != len(y)
+        or x.shape != (len(y), len(FEATURE_NAMES))
+    ):
+        raise ValueError("Final bank training rows do not match their manifest")
+    return x, y.astype(np.int64)
+
+
+def new_payee_rows(
+    x: NDArray[np.float32], y: NDArray[np.int64]
+) -> tuple[NDArray[np.float32], NDArray[np.int64]]:
+    """Rows of the v4 specialist: a first payment to a new payee, without a call."""
+    keep = ~x[:, FEATURE_NAMES.index("active_call")].astype(bool) & x[
+        :, FEATURE_NAMES.index("new_recipient")
+    ].astype(bool)
+    return x[keep], y[keep]
+
+
+def routine_new_payee_rows() -> tuple[NDArray[np.float32], NDArray[np.int64]]:
+    """v2's routine training split, new payees without a call."""
+    x, y = routine_population(16_000, SEED)
+    x_train, _, y_train, _ = train_test_split(x, y, test_size=0.25, random_state=SEED, stratify=y)
+    return new_payee_rows(x_train, y_train)
+
+
+def new_payee_estimator(x: NDArray[np.float32], y: NDArray[np.int64]) -> RandomForestClassifier:
+    return RandomForestClassifier(
+        n_estimators=24,
+        max_depth=8,
+        min_samples_leaf=12,
+        max_features=0.8,
+        class_weight=NEW_PAYEE_CLASS_WEIGHT,
+        random_state=FINAL_BANK_SEED,
+        n_jobs=1,
+    ).fit(x, y)
+
+
 def train() -> dict[str, Any]:
+    """v4: v3 unchanged plus a second opinion on a first payment to a new payee without a call.
+
+    The new forest learns v2's routine rows and days 1-30 of the final benchmark bank in
+    that segment only, where the weak schemes (marketplace prepayment, "relative in
+    trouble") live. It can ask the questionnaire there and raise the SOC queue order; the
+    capped uplift and every known-payee or call payment stay exactly as in v3.
+    Days 31-45 are never read here.
+    """
+    v3 = train_v3()
+    routine_x, routine_y = routine_new_payee_rows()
+    bank_x, bank_y = new_payee_rows(*final_bank_rows())
+    specialist = new_payee_estimator(
+        np.vstack((routine_x, bank_x)), np.concatenate((routine_y, bank_y))
+    )
+    x_test, y_test = synthetic_data(6_000, seed=SEED + 1)
+    probabilities = v3["estimator"].predict_proba(x_test)[:, 1]
+    segment = ~x_test[:, FEATURE_NAMES.index("active_call")].astype(bool) & x_test[
+        :, FEATURE_NAMES.index("new_recipient")
+    ].astype(bool)
+    probabilities[segment] = np.maximum(
+        probabilities[segment], specialist.predict_proba(x_test[segment])[:, 1]
+    )
+    during_call = x_test[:, FEATURE_NAMES.index("active_call")].astype(bool)
+    probabilities[during_call] = v3["call_estimator"].predict_proba(x_test[during_call])[:, 1]
+    manifest = json.loads(FINAL_BANK_MANIFEST.read_text(encoding="utf-8"))
+    return {
+        **v3,
+        "model_version": MODEL_VERSION,
+        "generator_version": GENERATOR_VERSION,
+        "new_payee_estimator": specialist,
+        "new_payee_training_rows": len(routine_y) + len(bank_y),
+        "final_bank_training_rows": len(bank_y),
+        "final_bank_rows_sha256": manifest["sha256"],
+        "final_bank_stream_sha256": manifest["stream_sha256"],
+        "step_up_threshold": ML_STEP_UP_THRESHOLD,
+        "synthetic_holdout_auc": float(roc_auc_score(y_test, probabilities)),
+        "data_source": "synthetic Kazakhstan KZT scenarios and days 1-30 of the synthetic "
+        "final benchmark bank; no real customer data",
+    }
+
+
+def train_v3() -> dict[str, Any]:
+    """The previous release, kept for comparison: v3 call forest + the v2 forest."""
     x, y = synthetic_data()
     x_train, _, y_train, _ = train_test_split(
         x,
@@ -170,11 +283,11 @@ def train() -> dict[str, Any]:
     during_call = x_test[:, FEATURE_NAMES.index("active_call")].astype(bool)
     probabilities[during_call] = call_estimator.predict_proba(x_test[during_call])[:, 1]
     return {
-        "model_version": MODEL_VERSION,
+        "model_version": V3_MODEL_VERSION,
         "sklearn_version": sklearn.__version__,
         "feature_names": FEATURE_NAMES,
         "seed": SEED,
-        "generator_version": GENERATOR_VERSION,
+        "generator_version": V3_GENERATOR_VERSION,
         "estimator": estimator,
         "call_estimator": call_estimator,
         "training_rows": len(x_train),

@@ -1,13 +1,22 @@
 # Hybrid scoring model
 
 The backend combines behavioral rules, Redis velocity, the transaction graph and
-local scikit-learn random forests. Version `bcc-synthetic-rf-v3` evaluates one forest
-per transfer. During a phone call it uses 32 trees with a maximum depth of 9, fitted
-on 18,000 synthetic transfers including dictated payments, legitimate phone
-assistance, large payments and missing browser observations. Five pauses during a
-payment can occur in both classes. Amount, elapsed entry time and call context all
-contribute to the estimate. The rest of the traffic uses the original 24-tree
-forest reproduced from the v2 generator and its 12,000 training rows.
+local scikit-learn random forests. Version `bcc-synthetic-rf-v4` keeps both forests
+of `bcc-synthetic-rf-v3` unchanged and adds a third one for a single segment: a first
+payment to a new payee without a phone call.
+
+- During a phone call: 32 trees, maximum depth 9, fitted on 18,000 synthetic transfers
+  including dictated payments, legitimate phone assistance, large payments and missing
+  browser observations.
+- Other payments: the original 24-tree forest reproduced from the v2 generator and its
+  12,000 training rows. It alone drives the capped uplift below, as in v3.
+- New payee, no call (v4): 24 trees, depth 8, fitted on v2 routine rows of that segment
+  and days 1-30 of the final benchmark bank (`final_bank_days_1_30.npz`, checked against
+  its manifest hash before training; days 31-45 are never used). It is a second opinion:
+  at a probability of 50 or more it asks the questionnaire (`ML_STEP_UP`, a floor at the
+  pause threshold, never a block), and `ml_score` shown to SOC and used for the
+  `order=risk` queue is the higher of the two forests. The threshold was chosen on
+  out-of-fold probabilities for days 1-30 (`scripts/select_ml_step_up.py`).
 
 The combined release is evaluated on 6,000 new synthetic draws with a separate
 seed. A second, independently implemented challenge measures full-engine decisions
@@ -19,6 +28,8 @@ From `backend/`:
 
 ```sh
 uv run python -m scripts.train_fraud_model
+uv run python -m scripts.select_ml_step_up      # threshold evidence, days 1-30 only
+uv run python -m scripts.benchmark_final --export-training-rows   # rebuild the rows file
 uv run python -m scripts.benchmark_antifraud
 uv run python -m scripts.benchmark_antifraud --redis-url redis://localhost:6379/0
 uv run python -m scripts.evaluate_fraud_model --output ../.local-checks/model-evaluation.json

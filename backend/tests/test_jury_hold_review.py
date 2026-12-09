@@ -34,7 +34,7 @@ def test_jury_evidence() -> None:
     app.include_router(router)
     with TestClient(app) as http:
         page = http.get("/jury/results").text
-        for value in (57, 3, 4):
+        for value in (58, 2, 4):
             assert f"<b>{value}</b>" in page
         assert "seller-06" in page
         assert "120" in page

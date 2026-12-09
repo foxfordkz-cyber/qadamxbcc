@@ -668,10 +668,11 @@
     "id": "market-05",
     "story": "market",
     "fraud": true,
-    "decision": "approved",
-    "score": 20,
+    "decision": "cooling_off",
+    "score": 40,
     "amount_tiyn": 4410000,
     "signals": [
+      "ML_STEP_UP",
       "NEW_RECIPIENT",
       "NIGHT_HOURS"
     ]

@@ -1,0 +1,24 @@
+{
+  "generated_by": "backend/scripts/benchmark_final.py --export-training-rows",
+  "data": "synthetic; days 1-30 of the final benchmark bank, rules-only replay",
+  "seed": 2026,
+  "stream_sha256": "c1df7e4ce0ebef69e38d96eac1f2c2860922fbf34bdd6b7c276785706f9bd474",
+  "train_days": 30,
+  "rows": 35478,
+  "fraud_rows": 652,
+  "feature_names": [
+    "amount_ratio",
+    "night_hour",
+    "new_recipient",
+    "active_call",
+    "deposit_withdrawal",
+    "fan_in_velocity",
+    "transit_ratio",
+    "paste_detected",
+    "typing_speed_cps",
+    "hesitation_ms",
+    "hesitation_count",
+    "new_device"
+  ],
+  "sha256": "2f1e7d0475fd8fbef9da85acec451338c287df39b044ce986b5f6c9f8adef09c"
+}
