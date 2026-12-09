@@ -25,7 +25,7 @@ export const SOC_AUTOSTART_KEY = "bcc-shield.soc-autostart";
  * an officer who stops it is not overridden, and a ledger with history is shown as is.
  */
 export function shouldAutoStartFeed(state: {
-  readOnly: boolean; mode: "transfers" | "cases"; canStart: boolean; active: boolean; inFlight: boolean;
+  readOnly: boolean; mode: "transfers" | "cases" | "stoplist"; canStart: boolean; active: boolean; inFlight: boolean;
   ledgerTotal: number | undefined; alreadyStarted: boolean;
 }): boolean {
   return !state.readOnly && state.mode === "transfers" && state.canStart && !state.active && !state.inFlight
