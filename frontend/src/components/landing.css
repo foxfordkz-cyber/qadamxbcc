@@ -31,7 +31,7 @@ body:has(.public-home) { background: #F5F5FA; }
 .public-nav a:hover { color: var(--brand-text); background: var(--surface-2); }
 .public-tools { display: flex; align-items: center; gap: 10px; }
 .public-home .language { background: var(--surface-3); }
-.public-home .language button { min-height: 38px; color: var(--muted); }
+.public-home .language button { min-height: 38px; color: var(--ink-3); }
 .public-home .language button[aria-pressed=true] { color: var(--ink); box-shadow: none; }
 .public-signin { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: var(--r-btn); background: var(--brand-soft); color: var(--brand-text); font-weight: 600; transition: background-color .15s; }
 .public-signin:hover { background: #D5F0E4; }
@@ -77,7 +77,7 @@ body:has(.public-home) { background: #F5F5FA; }
 .hd-rows dt { color: var(--muted); font-size: 11px; }
 .hd-rows dd { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 600; }
 .hd-card { width: 30px; height: 20px; flex: none; border-radius: 4px; background: linear-gradient(135deg, #19C08B, #00AB75 50%, #008A60); }
-.hd-avatar { display: grid; place-items: center; width: 22px; height: 22px; flex: none; border-radius: 50%; background: var(--surface-3); color: var(--muted); font-size: 12px; }
+.hd-avatar { display: grid; place-items: center; width: 22px; height: 22px; flex: none; border-radius: 50%; background: var(--surface-3); color: var(--ink-3); font-size: 12px; }
 .hd-amount { display: grid; gap: 2px; padding: 12px; border-radius: 16px; background: var(--surface); }
 .hd-amount small { color: var(--muted); font-size: 11px; }
 .hd-amount b { font: 700 28px/1.1 var(--font-display); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }

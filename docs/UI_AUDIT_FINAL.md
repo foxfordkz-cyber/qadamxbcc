@@ -60,3 +60,33 @@ Checked on production builds at 390×844 and 1440×900 in kk and ru: `/`, `/mobi
 | Android/wallet | P0-5 sign-in (cherry-pick from `client-safety-suite`), decide `design/inner-pages` |
 | Copy owner | P1-7 one word per concept, P1-9 cut the disclaimers |
 | Lead | P1-8 the jury path map, branch clean-up |
+
+## Skills audit (make-interfaces-feel-better, Vercel Web Interface Guidelines), 9 Dec 2026
+
+Checked in code (`frontend/src`, `android-app/www`) and in the browser at 390 px with touch emulation on `/mobile` (home and transfer), `/`, `/download/android/` and the wallet sign-in.
+
+Already fine:
+- No `transition: all`.
+- Font smoothing is on.
+- `:focus-visible` rules exist (32).
+- Reduced-motion handling exists in 17 stylesheets.
+- Tabular numbers are used on amounts (115 places).
+- The viewport allows zoom.
+- No contrast failures on the wallet sign-in.
+
+Fixed in this branch:
+
+| Severity | Where | Before | After |
+|---|---|---|---|
+| HIGH | Every page, unselected ҚАЗ/РУС | `--muted` on `--surface-3`, 4.37:1 (fails AA) | `--ink-3`, about 6.4:1 (`globals.css`, `landing.css`) |
+| MEDIUM | `/mobile` header: Aa 36 px, language 34 px, "Кіру" 38 px | under the 44 px touch minimum | invisible hit-area extension on touch screens, same look |
+| MEDIUM | `/mobile` transfer: Phone/Card/IBAN 32 px, amount pills 34 px | small tap targets | 36 px and 40 px, plus the extension on touch screens |
+| MEDIUM | Amount field "₸" | 2.57:1 | `--muted` |
+| LOW | All headings and paragraphs | one-word last lines | `text-wrap: balance` on h1–h3, `pretty` on paragraphs |
+
+Still open:
+- The phone tab labels are 10 px; Halyk uses about 11 px. Going larger needs shorter kk labels.
+- The wallet sign-in checkbox is 21 px; its label is the tap target, so it is acceptable.
+- Two placeholders don't follow the "example…" pattern.
+
+Bank comparison: `docs/BANK_DESIGN_COMPARISON.md`.

@@ -66,7 +66,7 @@ button.appbar-back:hover:not(:disabled) { background: var(--surface-3); }
 .amount-input:has(input:user-invalid) { border-color: var(--red); }
 .amount-input input:not([type=radio]) { flex: 1; min-height: 60px; padding: 0; border: 0; background: transparent; box-shadow: none; font-size: 30px; font-weight: 700; letter-spacing: -.02em; }
 .amount-input input:not([type=radio]):focus { box-shadow: none; }
-.amount-input span { font-size: 26px; font-weight: 600; color: var(--subtle); }
+.amount-input span { font-size: 26px; font-weight: 600; color: var(--muted); }
 .amount-pills { display: flex; flex-wrap: wrap; gap: 6px; }
 .amount-pills button { min-height: 34px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--ink-2); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .amount-pills button:hover:not(:disabled) { border-color: var(--emerald); }
@@ -430,3 +430,14 @@ button.appbar-back:hover:not(:disabled) { background: var(--surface-3); }
 .scenario-chip svg { color: var(--emerald-dark); }
 .scenario-chip.scenario-scam svg { color: var(--amber-ink); }
 .scenario-chip.scenario-hub svg { color: var(--red-ink); }
+
+/* Web Interface Guidelines / make-interfaces-feel-better audit, 9 Dec 2026: 44 px touch targets on /mobile. */
+@media (pointer: coarse) {
+  .mobile-topbar-tools .phone-text-size, .mobile-sign-in { position: relative; }
+  .mobile-topbar-tools .phone-text-size::after { content: ""; position: absolute; inset: -4px; }
+  .mobile-sign-in::after { content: ""; position: absolute; inset: -3px 0; }
+  .demo-strip .demo-strip-link, .demo-strip .jury-entry { position: relative; }
+  .demo-strip .demo-strip-link::after, .demo-strip .jury-entry::after { content: ""; position: absolute; inset: -2px -6px; }
+}
+.phone-stage.is-bare .amount-pills button { min-height: 40px; }
+.phone-stage.is-bare .field-heading .segmented button { min-height: 36px; }
