@@ -28,34 +28,34 @@ function Installer() {
       <a href={base + "/"} className="installer-back"><ArrowLeft aria-hidden size={18} /><BrandMark size={30} /><strong>Saq Bol</strong></a>
       <LanguageSwitch />
     </header>
-    <section className="installer-card">
+    <section className="installer-hero">
       <div className="installer-main">
-        <p className="installer-eyebrow">Android {release.minSdk === 24 ? "7.0+" : "API " + release.minSdk + "+"}</p>
+        <p className="installer-eyebrow">Android {release.minSdk === 24 ? "7.0+" : "API " + release.minSdk + "+"} · {kk ? "Жинақ" : "Сборка"} {release.versionCode}</p>
         <h1>{kk ? <>Saq Bol <span>телефоныңызда</span></> : <>Saq Bol <span>в вашем телефоне</span></>}</h1>
-        <p>{kk ? "Android жүйесіне арналған оқу әмияны. Кіру үшін команда берген сынақ тіркелгісін пайдаланыңыз." : "Учебный кошелёк для Android. Для входа используйте тестовую учётную запись от команды."}</p>
-        <a className="installer-action" download href={base + release.url}><Download aria-hidden size={19} />
+        <p className="installer-lead">{kk ? "Android жүйесіне арналған оқу әмияны. Кіру үшін команда берген сынақ тіркелгісін пайдаланыңыз." : "Учебный кошелёк для Android. Для входа используйте тестовую учётную запись от команды."}</p>
+        <a className="installer-action" download href={base + release.url}><Download aria-hidden size={20} />
           {kk ? "APK жүктеу" : "Скачать APK"} {release.version}
         </a>
-        <small>Android {release.minSdk === 24 ? "7.0+" : "API " + release.minSdk + "+"} · {size} MiB · {kk ? "Жинақ" : "Сборка"} {release.versionCode}</small>
+        <p className="installer-meta">{size} MiB · SHA-256 {release.apk_sha256.slice(0, 12)}…</p>
       </div>
       <div className="installer-visual">
         <div className="installer-device" aria-hidden="true">
           <div className="installer-screen">
-            <div className="installer-hello"><span>СА</span><b>{kk ? "Қайырлы күн, Сәуле" : "Добрый день, Сәуле"}</b></div>
+            <div className="installer-hello"><span className="installer-avatar">СА</span><b>{kk ? "Қайырлы күн, Сәуле" : "Добрый день, Сәуле"}</b></div>
             <div className="installer-account">
               <small>{kk ? "Менің шоттарым" : "Мои счета"}</small>
               <b>850 000 ₸</b>
-              <div className="installer-card"><span>Saq Bol</span><i /><em>•••• 4821</em></div>
+              <div className="installer-minicard"><span>Saq Bol</span><i /><em>•••• 4821</em></div>
             </div>
             <div className="installer-actions"><i className="on" /><i /><i /><i /></div>
             <div className="installer-ops">
-              <span><span>Айгерім С.</span><b>−15 000 ₸</b></span>
-              <span><span>{kk ? "Жалақы" : "Зарплата"}</span><b className="in">+420 000 ₸</b></span>
+              <p><span>Айгерім С.</span><b>−15 000 ₸</b></p>
+              <p><span>{kk ? "Жалақы" : "Зарплата"}</span><b className="in">+420 000 ₸</b></p>
             </div>
           </div>
         </div>
         <figure className="installer-qr">
-          <img src={base + "/downloads/android-qr.svg"} alt={kk ? "Жүктеу бетінің QR-коды" : "QR-код страницы загрузки"} width="152" height="152" />
+          <img src={base + "/downloads/android-qr.svg"} alt={kk ? "Жүктеу бетінің QR-коды" : "QR-код страницы загрузки"} width="148" height="148" />
           <figcaption>{kk ? "Телефон камерасымен ашыңыз" : "Откройте камерой телефона"}</figcaption>
         </figure>
       </div>
