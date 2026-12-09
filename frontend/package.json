@@ -24,7 +24,8 @@
     "test:recovery-ui": "node scripts/check-recovery-ui.cjs",
     "test:soc-cases": "node scripts/qa-soc-cases.cjs",
     "test:jury-tour": "node scripts/qa-jury-tour.cjs",
-    "test:demo-live": "node scripts/qa-demo-live.cjs"
+    "test:demo-live": "node scripts/qa-demo-live.cjs",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@fontsource-variable/geologica": "^5.3.0",

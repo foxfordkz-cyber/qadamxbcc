@@ -442,3 +442,10 @@ button.appbar-back:hover:not(:disabled) { background: var(--surface-3); }
 .phone-stage.is-bare .amount-pills button { min-height: 40px; }
 .phone-stage.is-bare .field-heading .segmented button { min-height: 36px; }
 .mobile-explainer-shield { margin: 0 0 2px -8px; }
+
+/* Demo: the visible «call from the bank» scenario above the transfer form. */
+.bank-call-scenario { display: grid; gap: 6px; min-width: 0; }
+.bank-call-chip { justify-self: start; max-width: 100%; white-space: normal; text-align: left; border-style: dashed; }
+.bank-call-chip svg { color: var(--amber-ink); }
+.bank-call-chip.is-on { border-style: solid; border-color: var(--amber-ink); background: var(--amber-soft); color: var(--amber-ink); }
+.bank-call-chip.is-on:hover:not(:disabled) { border-color: var(--amber-ink); background: var(--amber-soft); }

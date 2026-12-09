@@ -224,6 +224,15 @@ export function TransferPhone({ config, form, setForm, recipientType, setRecipie
       : <small>{m("balanceUnavailable")}</small>}</div>
   </div>;
   const activeContext = contextKeys.filter(key => form.context[key]).length;
+  // Demo only: one visible chip switches on the «call from the bank» signals that a real bank app
+  // would detect by itself, so a hand-made transfer (e.g. to Daniyar) is held with «Why paused?».
+  // Off by default: without it nothing is invented and an ordinary transfer goes through.
+  const bankCallScenario = !!form.context.active_call && !!form.context.from_deposit;
+  function toggleBankCallScenario() {
+    const on = !bankCallScenario;
+    setForm(v => ({ ...v, context: { ...v.context, active_call: on, from_deposit: on } }));
+    if (on && contextDetails.current) contextDetails.current.open = true;
+  }
   const numericAmount = Number(form.amount);
   const title = screen === "returns" ? returnsTitle(lang) : screen === "home" ? m("tabHome") : screen === "circle" ? m("circle") : screen === "scam" ? m("scam")
     : receipt ? m("receiptTitle") : step === "family" ? m("familyCallbackTitle")
@@ -330,6 +339,13 @@ export function TransferPhone({ config, form, setForm, recipientType, setRecipie
           if (contextDetails.current && contextDetails.current.contains(target)) contextDetails.current.open = true;
         }}>
           <fieldset disabled={busy || blocked} className="phone-fields">
+            {config.mode === "demo" && <section className="bank-call-scenario">
+              <button type="button" className={`scenario-chip bank-call-chip${bankCallScenario ? " is-on" : ""}`} aria-pressed={bankCallScenario}
+                aria-describedby={bankCallScenario ? "bank-call-scenario-hint" : undefined} disabled={busy || blocked || submissionPaused} onClick={toggleBankCallScenario}>
+                <PhoneCall size={15} aria-hidden="true" />{m("bankCallScenario")}{bankCallScenario && <Check size={14} strokeWidth={3} aria-hidden="true" />}
+              </button>
+              {bankCallScenario && <p id="bank-call-scenario-hint" className="input-hint" role="status">{m("bankCallScenarioOn")}</p>}
+            </section>}
             {showScenarios && <section className="phone-scenarios" aria-labelledby="scenario-label">
               <p id="scenario-label" className="field-label">{m("scenarioTitle")}</p>
               <div className="scenario-chips">{(Object.keys(scenarioIcons) as (keyof typeof scenarioIcons)[]).map(key => { const Icon = scenarioIcons[key]; return <button key={key} type="button" className={`scenario-chip scenario-${key}`} disabled={busy || blocked || submissionPaused || !config.presets[key].recipient} onClick={() => pickScenario(key)}><Icon size={15} aria-hidden="true" />{t(key)}</button>; })}</div>
