@@ -20,6 +20,7 @@ case "${1:-api}" in
     ;;
   api)
     migrate_if_asked
+    python -m scripts.seed_soc_demo || echo 'SOC demo seed failed; starting without it' >&2
     exec uvicorn app.mobile_gateway.app:factory --factory --host 0.0.0.0 --port "${PORT:-10000}"
     ;;
   staging-api)
@@ -37,6 +38,7 @@ case "${1:-api}" in
   all)
     # One container for both, when the plan has no spare service. Run exactly one replica.
     migrate_if_asked
+    python -m scripts.seed_soc_demo || echo 'SOC demo seed failed; starting without it' >&2
     if [ "${BCC_INTEGRATIONS_TELEGRAM_MODE:-fake}" = test ]; then
       python -m app.integrations.telegram.hosted &
     else
