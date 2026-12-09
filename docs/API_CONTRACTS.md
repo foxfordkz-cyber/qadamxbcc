@@ -272,6 +272,7 @@ Core BFF возвращает `{"error": "notFound" | "conflict" | "invalid" |
 | Метод | Путь | Доступ | Тело | Ответ | Коды в схеме |
 |---|---|---|---|---|---|
 | `GET` | `/api/v1/soc/stoplist` | `X-BCC-SOC-Key` | — | список `EntryOut` | 200, 422 |
+| `GET` | `/api/v1/soc/stoplist/proposals` | `X-BCC-SOC-Key` | — | список `ProposalOut` | 200, 422 |
 | `POST` | `/api/v1/soc/stoplist/propose` | `X-BCC-SOC-Key` | `Proposal` | `ApprovalOut` | 202, 422 |
 | `POST` | `/api/v1/soc/stoplist/registry` | `X-BCC-SOC-Key` | `RegistryHit` | `object` | 200, 422 |
 | `POST` | `/api/v1/soc/stoplist/{recipient_id}/renew` | `X-BCC-SOC-Key` | — | `EntryOut` | 200, 422 |
