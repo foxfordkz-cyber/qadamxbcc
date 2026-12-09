@@ -6,6 +6,8 @@ import { traceRoute } from "@/lib/funds-trace";
 import { edgeQuery, edgeReceiptRoute } from "@/lib/edge-receipts";
 import { anchorsRoute } from "@/lib/trace-anchors";
 import { lookbackRoute, priorReceiptQuery } from "@/lib/recipient-lookback";
+import { outreachCloseInput, outreachCloseRoute, outreachPreviewRoute, outreachRunRoute, outreachSchema, outreachTasksQuery, outreachTasksRoute } from "@/lib/hub-outreach";
+import { outreachCloseDemo, outreachPreviewDemo, outreachRunDemo, outreachTasksDemo } from "@/lib/hub-outreach-demo";
 import { priorReceiptsDemo } from "@/lib/demo";
 import { answersSchema, cancelSchema, feedQuerySchema, postCallSchema, transferSchema, validateApiResponse } from "@/lib/contracts";
 import { approvalDecisionSchema, approvalRoute, officerHeaders, OFFICER_HEADER, recipientFlagInputSchema } from "@/lib/recipient-flag";
@@ -43,11 +45,19 @@ async function handle(request: NextRequest, context: RouteContext) {
   const recipientFlag = ["GET", "POST"].includes(request.method) && /^soc\/recipients\/[0-9a-f-]{36}\/flag$/i.test(route);
   // Four-eyes: a second officer approves a proposed lift of a recipient flag.
   const approval = request.method === "POST" && approvalRoute.test(route) && !request.nextUrl.search;
+  // Warn everyone who paid a flagged hub: dry run, the button, the callback queue and its outcomes.
+  const outreachPreview = request.method === "GET" && outreachPreviewRoute.test(route) && !request.nextUrl.search;
+  const outreachRun = request.method === "POST" && outreachRunRoute.test(route) && !request.nextUrl.search;
+  const outreachTasks = request.method === "GET" && outreachTasksRoute.test(route);
+  const outreachClose = request.method === "POST" && outreachCloseRoute.test(route) && !request.nextUrl.search;
+  const outreach = outreachPreview || outreachRun || outreachTasks || outreachClose;
   const callCheck = request.method === "POST" && route === "call-check";
   const payee = request.method === "POST" && route === "payee-check" && !request.nextUrl.search;
   const bankCall = request.method === "POST" && route === "call-check/demo/bank-call";
   const guide = request.method === "GET" && route === "scam-check/guide";
-  if (!linked && !evaluate && !resolve && !cancel && !postCall && !postpone && !abandon && !detail && !feed && !graph && !fundsTrace && !recipientFlag && !approval && !lookback && !callCheck && !bankCall && !guide && !payee) return json({ error: "notFound" }, 404);
+  if (!linked && !evaluate && !resolve && !cancel && !postCall && !postpone && !abandon && !detail && !feed && !graph && !fundsTrace && !recipientFlag && !approval && !lookback && !callCheck && !bankCall && !guide && !payee && !outreach) return json({ error: "notFound" }, 404);
+  if ((abandon || graph || fundsTrace || recipientFlag || approval || lookback || outreachPreview || outreachRun) && !z.uuid().safeParse(path[2]).success) return json({ error: "invalid" }, 422);
+  if (outreachClose && !z.uuid().safeParse(path[3]).success) return json({ error: "invalid" }, 422);
   if ((abandon || graph || fundsTrace || recipientFlag || approval || lookback) && !z.uuid().safeParse(path[2]).success) return json({ error: "invalid" }, 422);
   if ((resolve || cancel || postCall || postpone || detail) && !z.uuid().safeParse(path[1]).success) return json({ error: "invalid" }, 422);
   const admission = apiAdmission();
@@ -90,6 +100,17 @@ async function handle(request: NextRequest, context: RouteContext) {
         const input = returnActionInput.parse(await readBoundedJson(request));
         body = input;
         returnTransfer = input.action === "return_to_sender";
+      }
+    }
+    if (outreach) {
+      const query = outreachTasks ? outreachTasksQuery.parse(Object.fromEntries(request.nextUrl.searchParams)) : null;
+      if (outreachClose) body = outreachCloseInput.parse(await readBoundedJson(request));
+      if (outreachRun) body = undefined;
+      if (config.mode === "demo") {
+        if (outreachPreview) return json(outreachPreviewDemo(path[2]));
+        if (outreachRun) return json(outreachRunDemo(path[2]));
+        if (query) return json(outreachTasksDemo(query));
+        return json(outreachCloseDemo(path[3], outreachCloseInput.parse(body).outcome));
       }
     }
     if (approval) {
@@ -144,7 +165,7 @@ async function handle(request: NextRequest, context: RouteContext) {
     const base = (process.env.BCC_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
     const headers = backendHeaders(route);
     // Only the two four-eyes calls carry the acting officer, and only a well-formed identity.
-    if ((recipientFlag && request.method === "POST") || approval) Object.assign(headers, officerHeaders(request.headers.get(OFFICER_HEADER) ?? ""));
+    if ((recipientFlag && request.method === "POST") || approval || outreachClose) Object.assign(headers, officerHeaders(request.headers.get(OFFICER_HEADER) ?? ""));
     if ((evaluate || returnTransfer) && process.env.BCC_EDGE_SUBMISSION_LIMITS === "true") {
       const source = request.headers.get("x-bcc-submission-source") ?? "";
       if (!/^[a-f0-9]{64}$/.test(source)) return json({ error: "apiError" }, 503);
@@ -164,6 +185,11 @@ async function handle(request: NextRequest, context: RouteContext) {
         const value: unknown = await response.json().catch(() => null);
         const code = value && typeof value === "object" && "detail" in value ? String(value.detail) : "";
         if (["officer_identity_required", "self_approval_refused", "approval_not_found", "approval_not_pending", "flag_version_conflict"].includes(code)) return json({ error: code }, response.status);
+      }
+      if (outreach && [400, 404, 409].includes(response.status)) {
+        const value: unknown = await response.json().catch(() => null);
+        const code = value && typeof value === "object" && "detail" in value ? String(value.detail) : "";
+        if (["hub_not_flagged", "account_not_found", "task_not_found", "officer_identity_required"].includes(code)) return json({ error: code }, response.status);
       }
       if (recipientFlag && [400, 404, 409].includes(response.status)) {
         const value: unknown = await response.json().catch(() => null);
@@ -196,6 +222,11 @@ async function handle(request: NextRequest, context: RouteContext) {
     if (linked) {
       try { return json(validateApiResponse(route, value, request.method)); }
       catch { return json({error:"invalidResponse"}, 502); }
+    }
+    if (outreach) {
+      const schema = outreachSchema(route, request.method);
+      const parsed = schema?.safeParse(value);
+      return parsed?.success ? json(parsed.data) : json({ error: "invalidResponse" }, 502);
     }
     return json(recipientFlag || approval || fundsTrace || lookback ? validateApiResponse(route + request.nextUrl.search, value, request.method) : value);
   } catch (error) {

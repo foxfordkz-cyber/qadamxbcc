@@ -9,6 +9,7 @@ import { FLAG_PENDING_PREFIX, flagMarker, isFlagApproval, officerHeaders, office
 import { flagText, type FlagMessage } from "@/lib/recipient-flag-copy";
 import "./recipient-flag.css";
 import { RecipientLookback } from "./recipient-lookback";
+import { HubOutreach } from "./hub-outreach";
 
 export function RecipientFlagControls({ accountId, disabled, onChanged, onSelect }: { accountId: string; disabled: boolean; onChanged: () => void; onSelect?: (id: string) => void }) {
   const { lang } = useLocale(); const t = (key: FlagMessage) => flagText(lang, key);
@@ -122,6 +123,7 @@ export function RecipientFlagControls({ accountId, disabled, onChanged, onSelect
     {approval && <form className="recipient-flag-confirmation recipient-flag-approval" data-approval-id={approval.id} onSubmit={event => { event.preventDefault(); void approve(); }}><strong>{t("approve")}</strong><p role="status">{t("waiting")} <bdi>{approval.proposed_by.replace(/^officer:/, "")}</bdi></p><label htmlFor="recipient-flag-approver">{t("approver")}<input id="recipient-flag-approver" autoComplete="off" maxLength={56} required value={approver} onChange={event => setApprover(event.target.value)} disabled={busy} /></label><div><button className="primary recipient-flag-approve" disabled={busy || throttled || !officerSchema.safeParse(approver).success}>{busy ? t("saving") : t("approve")}</button></div></form>}
     {message && message !== "unknown" && <p role={message === "saved" || message === "proposed" ? "status" : "alert"} className={message === "saved" ? "recipient-flag-success" : message === "proposed" ? "recipient-flag-proposed" : "recipient-flag-error"}>{t(message)}</p>}
     {receipt && <small className="recipient-flag-audit">{t("audit")}: {receipt.audit_id} · {t("service")}: {receipt.actor}</small>}
+    {value?.flagged && !readFailed && !unknown && <HubOutreach key={`outreach-${accountId}`} accountId={accountId} />}
     {onSelect && value?.flagged && value.updated_at && !readFailed && !unknown && <RecipientLookback key={value.version} accountId={accountId} version={value.version} onSelect={onSelect} />}
   </section>;
 }
