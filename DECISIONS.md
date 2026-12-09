@@ -311,3 +311,9 @@ Everyone agreed the landing was fine and the other pages were not. Every route o
 - **Test count updated** to the current run: 1 144 backend, 239 frontend, 81 Android.
 - **Railway root (`release.html`) rewritten** in the brand style with a ҚАЗ/РУС switcher; only the `<!-- android-download -->` placeholder is relied on by `backend/tests/test_mobile_readiness.py`.
 - **`counterparty.html`** gets a page-scoped class, so `.paper` elsewhere in the wallet is untouched.
+
+## The three page-pass leftovers (9 Dec 2026)
+
+- **Wallet sign-in on a wide screen is three blocks, not two columns of unequal height.** The title and a short "what the wallet does" panel (3D shield and three points) sit left, the form sits right, and the other ways to enter run along the bottom in one row. The panel is decorative (`aria-hidden`) and hidden below 880 px, so the phone sign-in is unchanged.
+- **`/pitch/console` on a phone keeps every label on one line.** The four tabs become a 2×2 segmented control; the slide's eyebrow truncates instead of pushing the brand and the counter into two lines. The comparison table still scrolls sideways (a card layout would change the slide for the projector too); a pinned feature column and an edge shadow show there is more to see.
+- **"Circle not connected" is a state, not an error.** The members API answers 404 `unavailable` when this deployment has no circle integration; a retry cannot change that, so the tab explains it calmly without a retry button or an empty count. Only 503 and network failures keep the "temporarily unavailable" card with "Обновить". The deployment variables are listed in `docs/PAGE_PASS.md`.

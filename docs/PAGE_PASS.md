@@ -25,9 +25,18 @@ The landing was fine; most other pages were not. This pass opened every route of
 - The `/pitch` deck on a projector.
 - `/pitch/web` sections; earlier "54 / 60" readings were count-up animations caught mid-way, and the source says 57 / 60 everywhere.
 
-## Still open (not done in this pass)
+## Fixed in the follow-up (the three open items)
 
-- **Wallet sign-in at 1440 px:** the left column under the title is empty. It needs a picture or a short "what you can try" list.
-- **`/pitch/console` on a phone:** "Saq Bol" and "01 / 08" wrap. It's a presenter tool and is used on a laptop.
+| Page | What was wrong | Now |
+|---|---|---|
+| Wallet sign-in at 1440 px | The left column under the title was empty, with the "other ways" buttons stuck under a gap | Left: title, then a green panel with the 3D shield and three points (pause before a risky transfer, return a mistaken one, check calls and messages). Right: the form. Underneath, "Другие способы" and the three buttons in one row. The phone layout is unchanged |
+| `/pitch/console` on a phone | The tabs wrapped onto two ragged rows; "Saq / Bol" and "01 / 08" broke across lines; "ҚАЗ / РУС" wrapped in the slide footer; on slide 7 the Saq Bol column was hidden off-screen with nothing showing the table scrolls | Tabs are an even 2×2 segmented control; brand and counter stay on one line and the eyebrow is cut with "…"; the footer hint is hidden on a phone; the table keeps the feature column pinned, with a shadow at the scroll edge |
+| `/mobile` → Близкие when the site has no circle integration | "Тізім қазір жүктелмеді · Интеграция временно недоступна" with a retry button, which could never help | The site's answer (404 `unavailable`) now shows a calm card: "На этом сайте доверенный круг не подключён. Добавить близкого можно в приложении Saq Bol…", with no count row and no retry. A real outage (503, network) keeps the amber card with "Обновить" |
+
+The circle on the site needs, in the frontend's environment, either `BCC_CIRCLE_WEB_LOGIN=true` (sign-in by code) or `BCC_INTEGRATIONS_SIGNING_KEY` (at least 32 characters, same as the backend) with `BCC_INTEGRATIONS_TELEGRAM_MODE=fake`. Without them the new card is what visitors see.
+
+Screenshots: `after/wallet-signin-*`, `after/pitch-console-390-*`, `after/mobile-circle-not-connected-*` (before: `before/wallet-signin-*`, `before/pitch-console-390-*`).
+
+## Still open
+
 - **`/soc` on localhost:** this is the Next.js officer page. In production `/soc` redirects to the Railway SOC, which was fixed in an earlier pass.
-- **Circle and check error text:** "Интеграция временно недоступна" appears when the site has no integration key; on the deployed site the circle loads. The text is now inside a designed state, but the cause is in the deployment environment.

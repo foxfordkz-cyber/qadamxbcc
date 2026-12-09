@@ -75,6 +75,8 @@
 .tool-icon-button:disabled { opacity: .5; }
 .tool-state { display: grid; gap: 8px; justify-items: start; padding: 14px; border: 1px solid var(--amber-line); border-radius: 14px; background: var(--amber-soft); color: var(--amber-deep); }
 .tool-state p { margin: 0; font-size: 14px; }
+.tool-state-info { border-color: var(--line); background: var(--surface); color: var(--ink); }
+.tool-state-info p { color: var(--muted); }
 .tool-bot { display: grid; gap: 6px; margin: 0; color: var(--muted); font-size: 13px; }
 .tool-chip { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 36px; padding: 0 12px; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; overflow-wrap: anywhere; }
 .tool-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); font-size: 14px; }
