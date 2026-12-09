@@ -100,6 +100,11 @@ export function Landing({ tourEnabled }: { tourEnabled: boolean }) {
         <h1 id="land-title" className="land-title"><span>{L("heroTitleA")}</span><span className="land-title-b">{L("heroTitleB")}</span></h1>
         <p className="land-lead">{L("heroLead")}</p>
         <ul className="land-checks">{(["heroCheck1", "heroCheck2", "heroCheck3"] as const).map(key => <li key={key}><Check size={18} aria-hidden="true" />{L(key)}</li>)}</ul>
+        {tourEnabled && <div className="land-onetap">
+          <a className="land-btn" href={walletEntry("jury-officer")} data-testid="jury-one-tap">{L("juryOneTap")}<ArrowRight size={18} aria-hidden="true" /></a>
+          <a className="land-btn land-btn-ghost" href={walletEntry("jury-client")} data-testid="client-one-tap">{L("clientOneTap")}</a>
+          <p className="land-note">{L("oneTapNote")}</p>
+        </div>}
         <div className="land-cta">
           {/* The main button opens the ready-made scenarios on the transfer screen; the guided tour
               stays as the second button because the stage script starts from it. */}

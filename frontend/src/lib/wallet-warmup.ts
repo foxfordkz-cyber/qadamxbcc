@@ -1,6 +1,11 @@
 import wallets from "./connected-wallet.json";
 
-const destinations = { wallet: wallets.url, soc: wallets.socUrl, jury: wallets.juryUrl, trial: new URL("jury/trial", wallets.juryUrl).href };
+const destinations = {
+  wallet: wallets.url, soc: wallets.socUrl, jury: wallets.juryUrl, trial: new URL("jury/trial", wallets.juryUrl).href,
+  // One tap, no password: the jury stand signs this browser into a fresh synthetic room (jury_entry.py /jury/demo/{role}).
+  "jury-officer": new URL("jury/demo/officer", wallets.juryUrl).href,
+  "jury-client": new URL("jury/demo/client", wallets.juryUrl).href,
+};
 export type Stand = keyof typeof destinations;
 
 export function walletEntry(stand: Stand, staticExport = process.env.NEXT_PUBLIC_BCC_STATIC === "1"): string {
@@ -16,7 +21,7 @@ type WalletProbe = "ready" | "pending" | "open_in_browser";
 export async function probeWallet(stand: string, fetcher = fetch): Promise<WalletProbe> {
   const target = walletDestination(stand);
   if (!target) return "pending";
-  const jury = stand === "jury" || stand === "trial";
+  const jury = isJuryStand(stand);
   const probe = jury ? wallets.readiness.jury : wallets.readiness.team;
   try {
     const result = await fetcher(new URL(probe.url, target), {
@@ -34,6 +39,20 @@ export async function probeWallet(stand: string, fetcher = fetch): Promise<Walle
   } catch {
     return "pending";
   }
+}
+
+export function isJuryStand(stand: string): boolean {
+  return stand === "jury" || stand === "trial" || stand === "jury-officer" || stand === "jury-client";
+}
+
+/** The one-tap jury entries open the room in the visitor's current language. */
+export function entryUrl(stand: string, lang: "kk" | "ru"): string | null {
+  const target = walletDestination(stand);
+  if (!target) return null;
+  if (stand !== "jury-officer" && stand !== "jury-client") return target;
+  const url = new URL(target);
+  url.searchParams.set("lang", lang);
+  return url.href;
 }
 
 export async function shouldOpenWallet(response: Response): Promise<boolean> {
