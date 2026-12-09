@@ -11,10 +11,11 @@ ROOT = Path(__file__).resolve().parents[2]
 DOWNLOADS = ROOT / "frontend/public/downloads"
 API = "https://saq-bol-mobile.onrender.com"
 STAGING_API = "https://saq-bol-mobile-staging.onrender.com"
+RAILWAY_API = "https://saq-bol-wallet-production.up.railway.app"
 # Servers a published team APK may be bound to. Since 6 Dec the site serves build 26 for the
 # staging API (DECISIONS.md, "Site release manifest at build 26"); the canonical API keeps its own
 # pinned build in downloads/wallet-<host>.json.
-PUBLISHED_APIS = (API, STAGING_API)
+PUBLISHED_APIS = (API, STAGING_API, RAILWAY_API)
 CHANNELS = {
     "website": ("legacy-website-2.9.json", DOWNLOADS / "Saq-Bol-Android-2.7.json"),
     "team": ("current.json", ROOT / "deliverables/android/Saq-Bol-Android-2.7.json"),
