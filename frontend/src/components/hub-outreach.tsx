@@ -63,7 +63,8 @@ export function HubOutreach({ accountId }: { accountId: string }) {
   const loadQueue = useCallback(async () => {
     try {
       const [open, done] = await Promise.all(["open", "done"].map(state => api<{ items: OutreachTask[] }>(`soc/outreach/tasks?state=${state}&hub_id=${accountId}&limit=200`)));
-      if (mounted.current) setTasks([...open.items, ...done.items]);
+      // One stable list by priority: a row keeps its place when its call is recorded.
+      if (mounted.current) setTasks([...open.items, ...done.items].sort((a, b) => b.priority - a.priority));
     } catch (e) { if (mounted.current) fail(e); }
   }, [accountId]);
   useEffect(() => { mounted.current = true; void loadQueue(); return () => { mounted.current = false; }; }, [loadQueue]);
@@ -104,7 +105,7 @@ export function HubOutreach({ accountId }: { accountId: string }) {
     {preview && <div className="hub-outreach-preview">
       <p className="hub-outreach-summary"><strong>{c.found}: {preview.found}</strong> · {preview.with_trusted_contact} {c.contacts}{preview.not_processed > 0 && <> · +{preview.not_processed} {c.more}</>}</p>
       {preview.items.length === 0 ? <p>{c.empty}</p> : <ul className="hub-outreach-list">{preview.items.map(row => <li key={row.client_id}>
-        <span className="hub-outreach-who"><strong>{row.client}</strong><small>{row.via === "hub" ? c.viaHub : `${c.viaDrop} ${row.drop ?? ""}`}{row.trusted_contact && <> · <MessageCircle size={12} aria-label="Telegram" /></>}</small></span>
+        <span className="hub-outreach-who"><strong>{row.client}</strong><small>{row.via === "hub" ? c.viaHub : `${c.viaDrop} ${row.drop ?? ""}`}{row.trusted_contact && " · Telegram"}</small></span>
         <span className="hub-outreach-amount"><strong>{money(row.amount_kzt, lang)}</strong><small><time dateTime={utc(row.last_paid_at)}>{when(row.last_paid_at)}</time> · {row.payments} {c.payments}</small></span>
       </li>)}</ul>}
       <div className="hub-outreach-actions">

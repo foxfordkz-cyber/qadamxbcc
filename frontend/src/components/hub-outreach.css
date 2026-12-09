@@ -27,7 +27,7 @@
 .hub-outreach-status.is-reached, .hub-outreach-status.is-money_returned { color: var(--emerald-ink); background: var(--emerald-soft); border-color: var(--emerald-line); }
 .hub-outreach-status.is-no_answer { color: var(--red-ink); background: var(--red-soft); border-color: var(--red-line); }
 
-.hub-outreach-burst { width: 100%; max-width: 320px; height: auto; justify-self: center; overflow: visible; }
+.hub-outreach-burst { width: 100%; max-width: 260px; height: auto; justify-self: center; overflow: visible; }
 .hub-burst-edge { stroke: var(--line-strong); stroke-width: 1.2; }
 .hub-burst-sender { fill: var(--surface); stroke: var(--muted); stroke-width: 1.5; }
 .hub-burst-hub { fill: var(--red); stroke: var(--red-ink); stroke-width: 2; animation: hub-burst-pulse 1.6s var(--ease-out) 1; }
