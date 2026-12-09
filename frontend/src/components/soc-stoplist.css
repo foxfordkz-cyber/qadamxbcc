@@ -1,0 +1,50 @@
+.soc-stoplist { display: grid; gap: 14px; padding: 22px; margin: 0 0 24px; min-width: 0; }
+.soc-stoplist h2, .soc-stoplist h3 { display: flex; align-items: center; gap: 9px; margin: 0; }
+.soc-stoplist h2 { font-size: 18px; font-weight: 700; }
+.soc-stoplist h3 { font-size: 15px; font-weight: 700; margin-top: 8px; }
+.stoplist-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.stoplist-heading p, .stoplist-hint, .stoplist-empty { margin: 6px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; }
+.stoplist-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 14px; }
+.stoplist-field { display: grid; gap: 6px; font-size: 13px; font-weight: 600; min-width: 0; }
+.stoplist-field small { font-weight: 400; color: var(--muted); line-height: 1.5; }
+.stoplist-field input, .stoplist-field textarea { width: 100%; box-sizing: border-box; min-height: 42px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-sm, 10px); background: var(--surface); color: var(--ink); font: inherit; font-weight: 400; }
+.stoplist-field textarea { resize: vertical; }
+.stoplist-search { position: relative; display: flex; align-items: center; }
+.stoplist-search svg { position: absolute; left: 12px; color: var(--muted); }
+.stoplist-search input { padding-left: 36px; padding-right: 36px; }
+.stoplist-search button { position: absolute; right: 6px; border: 0; background: transparent; color: var(--muted); padding: 6px; cursor: pointer; }
+.stoplist-count { display: inline-flex; min-width: 22px; justify-content: center; padding: 1px 7px; border-radius: 999px; background: var(--surface-3); color: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.stoplist-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; }
+.stoplist-card { display: grid; gap: 10px; align-content: start; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-md, 14px); background: var(--surface-2); min-width: 0; font-size: 13px; }
+.stoplist-card.is-proposed { border-color: var(--amber-line); background: var(--amber-soft); }
+.stoplist-card.is-focus { outline: 2px solid var(--ink-2); outline-offset: 2px; }
+.stoplist-card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.stoplist-card-head strong { font-size: 15px; overflow-wrap: anywhere; }
+.stoplist-status { padding: 3px 9px; border-radius: 8px; font-size: 12px; font-weight: 650; white-space: nowrap; }
+.stoplist-status.proposed { background: var(--surface); color: var(--amber-ink); border: 1px solid var(--amber-line); }
+.stoplist-status.active { background: var(--red-soft); color: var(--red-ink); }
+.stoplist-status.expired, .stoplist-status.removed { background: var(--surface-3); color: var(--ink-2); }
+.stoplist-masks, .stoplist-facts { display: grid; gap: 4px; margin: 0; }
+.stoplist-masks > div, .stoplist-facts > div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.stoplist-masks dt, .stoplist-facts dt { color: var(--muted); }
+.stoplist-masks dd, .stoplist-facts dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; display: inline-flex; align-items: center; gap: 4px; }
+.stoplist-sources { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.stoplist-sources li { padding: 3px 9px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 12px; color: var(--ink-2); }
+.stoplist-meter { height: 6px; border-radius: 999px; background: var(--surface-3); overflow: hidden; }
+.stoplist-meter span { display: block; height: 100%; background: var(--ink-2); border-radius: inherit; }
+.stoplist-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.stoplist-actions button { flex: 1 1 auto; justify-content: center; white-space: normal; }
+.stoplist-remove { color: var(--red-ink); }
+.stoplist-block { margin: 0; color: var(--ink-2); font-size: 12px; line-height: 1.5; }
+.stoplist-note { margin: 0; color: var(--ink-2); line-height: 1.5; overflow-wrap: anywhere; }
+.stoplist-notice { margin: 0; padding: 10px 14px; border-radius: 12px; font-size: 13px; line-height: 1.5; }
+.stoplist-notice.ok { background: var(--emerald-soft); color: var(--emerald-ink); }
+.stoplist-notice.error { background: var(--red-soft); color: var(--red-ink); }
+.stoplist-form { display: grid; gap: 12px; }
+.stoplist-propose { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--line); max-width: 640px; }
+.stoplist-reported { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0; padding: 10px 14px; border-radius: 12px; background: var(--red-soft); color: var(--red-ink); font-size: 13px; font-weight: 600; }
+.stoplist-reported button { border: 0; background: transparent; color: inherit; text-decoration: underline; font: inherit; padding: 0; cursor: pointer; }
+@media (max-width: 720px) {
+  .soc-stoplist { padding: 16px; }
+  .stoplist-toolbar { grid-template-columns: minmax(0, 1fr); }
+}

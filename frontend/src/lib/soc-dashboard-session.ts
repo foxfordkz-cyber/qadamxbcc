@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const SOC_SESSION_KEY = "saq-bol.soc-workspace.v1";
 const schema = z.object({
-  mode: z.enum(["transfers", "cases"]).default("transfers"),
+  mode: z.enum(["transfers", "cases", "stoplist"]).default("transfers"),
   selectedId: z.uuid().nullable().default(null),
   filter: z.enum(["all", "approved", "cooling_off", "blocked", "cancelled"]).default("all"),
   graphDepth: z.union([z.literal(1), z.literal(2)]).default(1),
