@@ -104,7 +104,8 @@ export function Landing({ tourEnabled }: { tourEnabled: boolean }) {
           {/* The main button opens the ready-made scenarios on the transfer screen; the guided tour
               stays as the second button because the stage script starts from it. */}
           {tourEnabled ? <>
-            <Link className="land-btn" href="/mobile?screen=transfer" prefetch={false}>{L("heroTry")}<ArrowRight size={18} aria-hidden="true" /></Link>
+            <Link className="land-btn" href={walletEntry("jury")}>{L("ctaJury")}<ArrowRight size={18} aria-hidden="true" /></Link>
+            <Link className="land-btn" href="/mobile" prefetch={false}>{L("ctaClient")}<ArrowRight size={18} aria-hidden="true" /></Link>
             <Link className="land-btn land-btn-ghost" href="/mobile?tour=1" prefetch={false}>{t("tourEntry")}</Link>
           </> : <Link className="land-btn" href="/download/android"><Download size={18} aria-hidden="true" />{L("heroDownload")}</Link>}
         </div>
@@ -158,6 +159,32 @@ export function Landing({ tourEnabled }: { tourEnabled: boolean }) {
         <article className="feat-card">
           <div className="feat-mini mini-report"><FileText size={18} /><span>{L("miniReport")}</span><i /><i /><i /></div>
           <p className="feat-num">{L("fReportNum")}</p><h3>{L("fReportTitle")}</h3><p>{L("fReportText")}</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="protection" className="land-features" aria-labelledby="prot-title">
+      <header className="land-head"><p className="eyebrow">{L("protEyebrow")}</p><h2 id="prot-title">{L("protTitle")}</h2><p>{L("protLead")}</p></header>
+      <div className="feat-grid">
+        <article className="feat-card">
+          <div className="feat-mini"><span>{L("mDuress")}</span><small>{L("mDuressSub")}</small></div>
+          <p className="feat-num">{L("fDuressNum")}</p><h3>{L("fDuressTitle")}</h3><p>{L("fDuressText")}</p>
+        </article>
+        <article className="feat-card">
+          <div className="feat-mini"><span>{L("mStop")}</span><small>{L("mStopSub")}</small></div>
+          <p className="feat-num">{L("fStopNum")}</p><h3>{L("fStopTitle")}</h3><p>{L("fStopText")}</p>
+        </article>
+        <article className="feat-card">
+          <div className="feat-mini"><span>{L("mRules")}</span><small>{L("mRulesSub")}</small></div>
+          <p className="feat-num">{L("fRulesNum")}</p><h3>{L("fRulesTitle")}</h3><p>{L("fRulesText")}</p>
+        </article>
+        <article className="feat-card">
+          <div className="feat-mini"><span>{L("mHub")}</span><small>{L("mHubSub")}</small></div>
+          <p className="feat-num">{L("fHubNum")}</p><h3>{L("fHubTitle")}</h3><p>{L("fHubText")}</p>
+        </article>
+        <article className="feat-card">
+          <div className="feat-mini"><span>{L("mSim")}</span><small>{L("mSimSub")}</small></div>
+          <p className="feat-num">{L("fSimNum")}</p><h3>{L("fSimTitle")}</h3><p>{L("fSimText")}</p>
         </article>
       </div>
     </section>
