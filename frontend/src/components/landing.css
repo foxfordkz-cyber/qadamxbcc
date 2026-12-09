@@ -421,7 +421,7 @@ body:has(.public-home) { background: #F5F5FA; }
   .land-title { font-size: 34px; }
   .land-lead { margin-top: 14px; font-size: 16px; }
   .land-cta { margin-top: 20px; }
-  .land-cta .land-btn { flex: 1 1 100%; }
+  .land-cta .land-btn { flex: 1 1 100%; white-space: normal; text-align: center; }
   .land-checks li { font-size: 15px; }
   .land-stage { min-height: 0; padding: 20px 0 16px; gap: 0; border-radius: 20px; }
   .feat-hero { padding: 24px 16px; border-radius: 24px; }
