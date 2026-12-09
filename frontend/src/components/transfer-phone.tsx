@@ -122,7 +122,15 @@ export function TransferPhone({ config, form, setForm, recipientType, setRecipie
   // The sender UUID is a stand detail, not something a client types: on /mobile it shows only
   // with ?debug=1 or when the configuration left it empty.
   const [debug, setDebug] = useState(false);
-  useEffect(() => { try { setDebug(new URLSearchParams(window.location.search).get("debug") === "1"); } catch { /* Keep it hidden. */ } }, []);
+  useEffect(() => {
+    try {
+      const query = new URLSearchParams(window.location.search);
+      setDebug(query.get("debug") === "1");
+      // The landing's main button opens /mobile?screen=transfer, straight onto the ready-made scenarios.
+      const wanted = query.get("screen");
+      if (bare && (wanted === "transfer" || wanted === "circle" || wanted === "scam" || wanted === "returns")) setScreen(wanted);
+    } catch { /* Keep the defaults. */ }
+  }, [bare]);
   const showSender = !bare || debug || !form.sender;
   const showScenarios = !!config.demoActionsEnabled && config.accountMode !== "pilot" && (config.mode === "demo" || config.accountMode === "test");
   function pickScenario(key: keyof typeof scenarioIcons) {

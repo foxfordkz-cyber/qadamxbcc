@@ -254,3 +254,27 @@ Result: the chrome above the balance went from about 300 px (ru) to about 96 px;
 - **SOC scope.** In production `/soc` redirects to the Railway wallet SOC (`android-app/www`), so the Next.js officer page is not what the jury sees. The fixes went into `android-app/www/soc.css`:
   - The "Участники в ленте" illustration no longer covers the number at ≥1080 px.
   - At 1080–1279 px the feed table uses narrower minimum columns, so the page no longer scrolls sideways; checked at 1100, 1180, 1279 and 1280 px.
+
+## Landing: three items borrowed from Kaspi and Halyk (9 Dec 2026)
+
+From `docs/BANK_DESIGN_COMPARISON.md`, items 1–3.
+
+- **Numbers first (Kaspi).** Every feature card, and the pause block, now opens with one large number, then the title and one sentence. Only numbers the product backs:
+  - 15 минут: the cooling-off pause.
+  - 505: the call check sends the client to the bank's own number.
+  - 1 нажатие: the trusted contact stops the transfer from Telegram.
+  - 0 байт: the SMS check runs on the phone.
+  - 2 имени: bank directory name against the contact name.
+  - 2 стороны: sender and recipient both explain a disputed return.
+  - 0 переводов: a seller the client has never paid.
+  - 0 страниц: the link check does not open the page.
+  - Ст. 190: the police report cites the fraud article.
+  - Three sentences were rewritten so each explains its number. Cards in one row share subgrid tracks, so the numbers line up.
+- **The product in the hero (Kaspi).** The FxCard in a grey box is replaced with the existing `HeroDemo` phone held on the pause screen, with the live 15:00 countdown. The floating "the bank isn't calling" badge was removed: at 1440 px it covered the phone's second button and had no free spot. The call check keeps its own card. The two unused toast strings were removed.
+- **Main button opens the scenarios (Halyk).** With the jury tour on:
+  - The hero primary is "Сценарийді байқау / Попробовать сценарий" → `/mobile?screen=transfer`.
+  - `TransferPhone` honours `?screen=` (transfer, circle, scam, returns) in its bare `/mobile` layout, so the visitor lands on the three "Готовый сценарий" chips.
+  - "Демоны көру / Смотреть демо" (`/mobile?tour=1`) stays as the second button, because `docs/STAGE_STORY.md` starts from it.
+  - The Android download leaves the hero but stays in the nav, the closing block and the footer.
+  - Without the tour (pilot) the hero keeps the download button.
+- Screenshots at 390 and 1440 px in kk and ru: `docs/screenshots/bank-borrow/`. No horizontal overflow; three chips on `/mobile?screen=transfer` in every case.
