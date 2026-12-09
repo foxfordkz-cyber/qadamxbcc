@@ -323,6 +323,9 @@ def create_mobile_app(
 
     install_transfer_receipts(app, cfg.receipt_key.get_secret_value())
     install_client_rules(app)
+    from app.mobile_gateway.remote_decoy import install_remote_decoy
+
+    install_remote_decoy(app)
     install_outreach(app)
     install_code_word(app)
     install_callbacks(app, cfg, core.state.integration_settings.enabled)

@@ -24,7 +24,9 @@ from app.models import Transaction, TransactionStatus
 
 SYSTEM = uuid.uuid5(uuid.NAMESPACE_URL, "saqbol:guardian-deadline")
 
-Trigger = Literal["appeal", "deadline", "suspicion", "approval_unavailable", "duress", "postponed"]
+Trigger = Literal[
+    "appeal", "deadline", "suspicion", "approval_unavailable", "duress", "postponed", "remote_decoy"
+]
 
 DESCRIPTIONS: dict[str, str] = {
     "deadline": "Истёк срок ожидания доверенного контакта. Ответ не зарегистрирован.",
@@ -33,6 +35,11 @@ DESCRIPTIONS: dict[str, str] = {
     "duress": (
         "ТРЕВОГА: клиент подтвердил перевод тревожным PIN. Клиенту показан обычный успех. "
         "Деньги удержаны, возврат автоматически через 60 минут. Связывайтесь осторожно."
+    ),
+    "remote_decoy": (
+        "Телефоном клиента удалённо управляли (RustDesk/AnyDesk/показ экрана), перевод шёл "
+        "новому получателю. Наблюдателю показан обычный успех, деньги не списаны. Получатель "
+        "предложен в стоп-лист. Клиенту объяснят после окончания сессии."
     ),
     "postponed": "Отложенный перевод: повторная проверка всё ещё видит риск. Перевод удержан.",
     "approval_unavailable": (
@@ -47,7 +54,9 @@ AUDIT_EVENTS: dict[str, str] = {
     "approval_unavailable": "GUARDIAN_APPROVAL_UNAVAILABLE_ESCALATED",
     "duress": "DURESS_INCIDENT_OPENED",
     "postponed": "POSTPONED_TRANSFER_ESCALATED",
+    "remote_decoy": "REMOTE_DECOY_INCIDENT_OPENED",
 }
+CATEGORIES: dict[str, str] = {"duress": "duress", "remote_decoy": "remote_access"}
 LEGITIMATE = "legitimate_transfer"
 ALMATY = timezone(timedelta(hours=5))
 
@@ -91,7 +100,9 @@ async def open_hold_case(
             raise HTTPException(410, "case_expired")
         return prior.report_id
     if tx.status != (
-        TransactionStatus.BLOCKED if trigger == "duress" else TransactionStatus.COOLING_OFF
+        TransactionStatus.BLOCKED
+        if trigger in ("duress", "remote_decoy")
+        else TransactionStatus.COOLING_OFF
     ):
         raise HTTPException(409, "transfer_not_held")
     automated = trigger != "appeal"
@@ -102,7 +113,7 @@ async def open_hold_case(
         transaction_id=tx.id,
         idempotency_key=uuid.uuid5(key, trigger),
         content_hash=digest,
-        category="duress" if trigger == "duress" else "other",
+        category=CATEGORIES.get(trigger, "other"),
         state="SUBMITTED",
         description=f"{DESCRIPTIONS[trigger]} {note}".strip(),
         expires_at=now + timedelta(days=7),
@@ -111,7 +122,7 @@ async def open_hold_case(
         id=key,
         report_id=key,
         source=report.source,
-        category="duress" if trigger == "duress" else "other",
+        category=CATEGORIES.get(trigger, "other"),
         state="NEW",
         version=1,
         created_at=now,

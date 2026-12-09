@@ -91,7 +91,9 @@ STOPLIST_SOURCES = (
     "lookalike_registry",
     "soc_officer",
 )
-VERIFIED_SOURCES = frozenset({"soc_hub", "lookalike_registry", "soc_officer"})
+# A payee caught by the remote-control decoy is a machine-verified signal: it opens a
+# proposal at once, and a second officer still has to approve it.
+VERIFIED_SOURCES = frozenset({"soc_hub", "lookalike_registry", "soc_officer", "remote_decoy"})
 
 
 class StoplistReport(Base):
@@ -102,7 +104,7 @@ class StoplistReport(Base):
         UniqueConstraint("recipient_id", "source", "reporter_key", name="uq_stoplist_report"),
         CheckConstraint(
             "source IN ('victim_complaint', 'guardian_scam', 'soc_hub', "
-            "'lookalike_registry', 'soc_officer')",
+            "'lookalike_registry', 'soc_officer', 'remote_decoy')",
             name="source",
         ),
     )

@@ -12,6 +12,7 @@ import { participantStatements } from "./participant-statements.mjs";
 import { disputeView } from "./dispute.mjs";
 import { pinInput, pinSetup, pinView, validPin } from "./pin.mjs";
 import { deviceSignals } from "./device-signals.mjs";
+import { revealDecoys, revealView, watchRemoteSession } from "./remote-decoy.mjs";
 import { changes as ruleChanges, rulesView } from "./rules.mjs";
 import { emptyMule, muleView, requestBody as muleBody } from "./mule.mjs";
 import { walletUI, icon, cardThumbnail, formatTenge as amount } from "./wallet.mjs";
@@ -151,6 +152,7 @@ function clearVisible() {
   callbackView=queueSnapshot=callbackAttempt=null;
   awaitingReplyCount=nextCallbackCheck=0;
   homeNotices=[];homeInboxUnavailable=false;nextHomeInboxRead=0;
+  stopDecoyWatch?.(); stopDecoyWatch = null; decoyWatched = null; decoyReveal = null;
   gateway = null; step = offset = 0; pending = ownerScope = query = filter = "";
   answers = {}; caseNetwork = caseTransaction = null; caseEvents = []; casePageCursor = null; reportTx = null; expiryChecked = null; page = "login"; presetMode = false;
 }
@@ -187,6 +189,18 @@ const putLocal = (key, value) => {
 };
 let lang = getLocal("qadam.language", "kk") === "ru" ? "ru" : "kk";
 const T = (ru, kk) => (lang === "ru" ? ru : kk);
+// Remote-control decoy: the truth is shown once the remote session is over.
+let decoyReveal = null, decoyWatched = null, stopDecoyWatch = null;
+function watchDecoys(g) {
+  if (decoyWatched === g) return;
+  stopDecoyWatch?.();
+  decoyWatched = g;
+  stopDecoyWatch = watchRemoteSession(async () => {
+    if (gateway !== g) return;
+    const result = await revealDecoys(g).catch(() => null);
+    if (result && gateway === g) { decoyReveal = result; render(); }
+  });
+}
 let gateway = null,
   chosenRole = "client",
   page = "login",
@@ -1580,6 +1594,10 @@ function render() {
   } else
   root.innerHTML = `<div class="shell"><header class="topbar"><button class="back" data-action="back" aria-label="${T("Назад", "Артқа")}">←</button><div class="wordmark"><img src="mark.svg" alt=""><span>${product && page === "login" ? "Saq Bol × BCC" : "saq bol"}</span></div><span class="role-tag">${gateway?.role ? roleTitle() : "Android"}</span><button class="text-button" data-action="language">${lang === "ru" ? "ҚАЗ" : "РУС"}</button></header><div class="demo-strip ${gateway?.token ? "connected-strip" : ""}">${gateway?.token ? T("Учебный сервер · синтетические данные", "Оқу сервері · синтетикалық деректер") : T("Saq Bol × BCC · Клиент и SOC","Saq Bol × BCC · Клиент және SOC")}</div><main>${gateway?.ephemeralStore && page === "settings" ? `<p class="hint">${T("После перезапуска учебного сервера история и сеансы сбрасываются.", "Оқу сервері қайта іске қосылғанда тарих пен кіру сеанстары тазартылады.")}</p>` : ""}${product && page === "login" ? "" : feedbackView()}${(screens[page] ?? loginView)()}</main>${gateway?.token ? `<nav class="bottom-nav connected-nav" aria-label="${T("Навигация", "Навигация")}">${nav.map(([key, mark, label]) => `<button data-nav="${key}" aria-current="${(product?navPage:page) === key ? "page" : "false"}" ${loading ? "disabled" : ""}><b aria-hidden="true">${product ? icon(key==="socAnalytics"?"analytics":key==="history"&&gateway?.role==="client"?"transfer":key) : mark}</b><span>${label}</span></button>`).join("")}</nav>` : ""}</div>`;
   paintPauseRing();
+  if (product && gateway?.role === "client" && gateway.token) {
+    watchDecoys(gateway);
+    if (decoyReveal) root.insertAdjacentHTML("beforeend", revealView(decoyReveal, {T, E, lang}));
+  }
   if (page === "login" && sharedItem) root.querySelector("main")?.insertAdjacentHTML("afterbegin",
     '<p class="shared-note" role="status">'+T("Войдите, и мы проверим сообщение, которым вы поделились.","Кіріңіз — бөліскен хабарламаңызды тексереміз.")+'</p>');
   if (product) {
@@ -2233,6 +2251,12 @@ root.addEventListener("click", async (event) => {
       await verifyWithDevice(gateway, null);
       account = await gateway.request("/account");
     });
+    return;
+  }
+  if (act === "decoy-ok") {
+    decoyReveal = null;
+    account = await gateway.request("/account").catch(() => account);
+    await open(page === "detail" ? "history" : page);
     return;
   }
   if (act === "submit-transfer") {

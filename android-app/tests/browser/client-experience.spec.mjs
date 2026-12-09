@@ -170,3 +170,23 @@ test("shared screenshot is read on the phone and only its text is checked", asyn
   expect(typeof checks[0].body.text).toBe("string");
   expect(state.calls.some((c) => JSON.stringify(c.body || "").includes("data:image"))).toBe(false);
 });
+
+for (const [lang, said] of [["ru", "Деньги с вашего счёта не ушли"], ["kk", "ақша шыққан жоқ"]]) test(`after a remote session the client is told calmly, once, that no money left (${lang})`, async ({ page }) => {
+  const state = { reveal: 0 };
+  await mock(page, state);
+  await page.route("https://wallet.test/mobile/v1/protection/remote-session/ended", (route) => {
+    state.reveal++;
+    return route.fulfill({ json: { revealed: [{ transaction_id: "t", amount: "120000.00", created_at: new Date().toISOString() }],
+      message_ru: "Кто-то управлял вашим телефоном. Деньги с вашего счёта не ушли.",
+      message_kk: "Телефоныңызды басқа біреу басқарып тұрды. Шотыңыздан ақша шыққан жоқ." } });
+  });
+  await signIn(page, lang);
+  const sheet = page.locator(".decoy-reveal");
+  await expect(sheet).toContainText(said);
+  await expect(sheet).toContainText("120 000");
+  expect(await tooSmall(page)).toEqual([]);
+  await page.locator('[data-action="decoy-ok"]').click();
+  await expect(sheet).toHaveCount(0);
+  await page.waitForTimeout(5000);
+  expect(state.reveal).toBe(1);
+});
