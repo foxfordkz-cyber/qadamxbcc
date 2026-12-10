@@ -388,3 +388,13 @@ Outside feedback on the morning before the final: the homepage got worse and no 
 - `landing.tsx`, `landing.css` and `landing-copy.ts` are restored from `e3e7cd4`: the card hero with its two toasts, plain feature cards, no extra block.
 - Kept from later work: the layout and contrast fixes (`f1510bc`), "58 / 60" after model v4 (`805fc50`), and the one-tap jury entry. In the hero it is the only green button; the tour is the outlined one and "Попробовать как клиент" is a text link under them. Without the demo flag the hero keeps "Скачать для Android".
 - The duress PIN, stop-list, rules, early warning and threshold simulator stay in the product, the pitch and the SOC; only their homepage cards are gone.
+
+## SOC on a projector (10 Dec 2026)
+
+Checked as `admin_demo` on a local gateway (SQLite, seeded demo) at 1280×720 and 1920×1080, ru and kk; Railway is not reachable from the agent session. Screenshots: `docs/screenshots/final/soc-projector/`.
+
+- **Decisions screen showed the login form.** The screen wrapper only wrapped keys of the legacy `screens` table; `approvals` exists only in the SOC workspace, so it fell back to `loginView` ("Вход в кабинет") inside the SOC shell — since the screen was added on 9 Dec. The wrapper now covers SOC-only keys too; `tests/browser/four-eyes.spec.mjs` fails without the fix.
+- **Model-ranked queue in the wallet.** "Сначала новые" was a static label. It is now a toggle to "По риску ML", which asks the existing `GET /soc/feed?order=risk` in all three feed reads (first load, legacy open, background refresh). Default stays newest first; the order resets on sign-out.
+- **Projector mode fits 1280×720.** The hero becomes one row (title left, period and mode right, no art, no subtitle) and KPI cards lose their minimum height, so the first feed rows are above the fold. KPI numbers use a smaller clamp so "28 клиентов" stays inside its card.
+- **Readable recipient graph.** Node captions use the short name ("Утемисов Т."; the full name stays in a `<title>` and in the linked-accounts list) and edge counts appear only on graphs of ten nodes or fewer; on a 15-node hub they hid the names.
+- **Small layout fixes:** feed search wraps under the chips instead of cutting off the last chip; case-state chips wrap at 1280; ML score "—/100" no longer breaks into "—/10 0"; title bar aligned with the 1600px content on wide screens; the proposal id in Decisions does not break.

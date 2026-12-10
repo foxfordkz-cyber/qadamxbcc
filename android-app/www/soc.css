@@ -681,7 +681,9 @@ html[data-theme="dark"] #app .sx-shell :is(#case-close > button, .sx-callback .p
   #app .sx-shell .sx-feed-head { padding: 0 8px; }
   #app .sx-shell .sx-live { order: 0; }
   #app .sx-shell .sx-live span, #app .sx-shell .sx-sort { display: inline-flex; align-items: center; gap: 6px; }
-  #app .sx-shell .sx-sort { color: var(--sx-ink-2); font-size: .92rem; padding-right: 30px; }
+  #app .sx-shell .sx-sort { color: var(--sx-ink-2); font-size: .92rem; padding: 8px 14px; margin-right: 16px; border-radius: 999px; background: transparent; min-height: 0; height: auto; width: auto; font-weight: 500; }
+  #app .sx-shell .sx-sort:hover { background: var(--sx-field); }
+  #app .sx-shell .sx-sort[aria-pressed="true"] { background: var(--sx-green-soft); color: var(--sx-green-ink); font-weight: 650; }
   #app .sx-shell .sx-feed-tools { flex-direction: row; justify-content: space-between; align-items: center; margin: 22px 8px 16px; }
   #app .sx-shell .sx-feed-tools .sx-chips { margin: 0; padding: 0; }
   #app .sx-shell .sx-feed-tools .sx-search { width: 300px; flex: none; }
@@ -729,7 +731,7 @@ html[data-theme="dark"] #app .sx-shell :is(#case-close > button, .sx-callback .p
 }
 
 /* projector: larger type for wall screens */
-#app.projector .sx-shell .sx-kpi strong { font-size: clamp(2rem, 3.4vw, 3.2rem); }
+#app.projector .sx-shell .sx-kpi strong { font-size: clamp(1.9rem, 2.6vw, 2.9rem); }
 #app.projector .sx-shell .sx-row .c-amount b { font-size: 1.3rem; }
 @media (min-width: 1080px) { #app.projector .sx-shell { grid-template-columns: minmax(0, 1fr); } #app.projector .sx-shell .sx-side { display: none; } }
 @media (max-width: 359px) { #app .sx-shell .sx-hero-art { display: none; } #app .sx-shell .sx-hero p { padding-right: 0; } }
@@ -822,4 +824,25 @@ html[data-theme="dark"] #app .sx-shell :is(#case-close > button, .sx-callback .p
   body.print-sim .sim-report .sx-sim-delta.good { color: #087a51; }
   body.print-sim .sim-report .sx-sim-delta.bad { color: #b0353b; }
   body.print-sim .sim-report footer { display: flex; justify-content: space-between; margin-top: 28pt; }
+}
+/* Projector (10 Dec): on a 1280×720 wall screen the first feed rows must show without scrolling. */
+#app .sx-shell .sx-nowrap { white-space: nowrap; }
+#app.projector .sx-shell .sx-hero { min-height: 0; padding-top: 20px; padding-bottom: 20px; }
+#app.projector .sx-shell .sx-hero-art, #app.projector .sx-shell .sx-hero p { display: none; }
+#app.projector .sx-shell .sx-hero-text { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 12px 22px; }
+#app.projector .sx-shell .sx-hero-actions { margin: 0 0 0 auto; padding-top: 0; }
+#app.projector .sx-shell .sx-kpi { min-height: 0; }
+@media (min-width: 1080px) {
+  /* The search drops to its own line instead of cutting off the last filter chip. */
+  #app .sx-shell .sx-feed-tools { flex-wrap: wrap; row-gap: 12px; }
+  #app .sx-shell .sx-feed-tools .sx-chips { flex: 0 1 auto; min-width: 0; }
+  #app .sx-shell svg.graph .node-name { font-size: 8px; }
+  /* "72/100" must not break into "72/10" + "0" in the narrow score card at 1280. */
+  #app .sx-shell .sx-ml b { white-space: nowrap; overflow-wrap: normal; font-size: clamp(1.7rem, 2.3vw, 2.4rem); }
+  /* Six case states do not fit one row at 1280 with the sidebar: wrap instead of hiding the last one. */
+  #app .sx-shell .sx-case-chips { flex-wrap: wrap; overflow: visible; row-gap: 8px; }
+}
+@media (min-width: 1700px) {
+  /* Main is capped at 1600px and centred; keep the title bar on the same edges on wide screens. */
+  #app .sx-shell .sx-top { padding-left: max(44px, calc((100% - 1600px) / 2 + 44px)); padding-right: max(44px, calc((100% - 1600px) / 2 + 44px)); }
 }
