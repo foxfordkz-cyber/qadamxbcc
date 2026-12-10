@@ -13,11 +13,16 @@ def test_repeated_provision_preserves_all_existing_credentials(tmp_path: Path) -
     directory = tmp_path / "accounts"
     provision(directory)
     before = {path.name: path.read_bytes() for path in directory.glob("*.json")}
-    assert set(before) == {"client_demo.json", "admin_demo.json", "platform_demo.json"}
+    assert set(before) == {
+        "client_demo.json",
+        "admin_demo.json",
+        "platform_demo.json",
+        "officer2_demo.json",
+    }
     provision(directory)
     assert {path.name: path.read_bytes() for path in directory.glob("*.json")} == before
     passwords = {json.loads(value)["password"] for value in before.values()}
-    assert len(passwords) == 3
+    assert len(passwords) == 4
 
 
 @pytest.mark.parametrize("existing", [b"partial-file", b'{"login":"client_demo"}'])

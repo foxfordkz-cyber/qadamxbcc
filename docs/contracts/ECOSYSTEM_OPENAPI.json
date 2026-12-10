@@ -3443,8 +3443,11 @@
               "type": "boolean"
             },
             "login": {
-              "const": "admin_demo",
               "default": "admin_demo",
+              "enum": [
+                "admin_demo",
+                "officer2_demo"
+              ],
               "title": "Login",
               "type": "string"
             },

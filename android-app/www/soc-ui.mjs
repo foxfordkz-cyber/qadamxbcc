@@ -22,6 +22,7 @@ const glyph = {
   system: '<rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M12 16v4M8 20h8"/>',
   settings: '<circle cx="12" cy="8" r="4"/><path d="M4.5 21c.6-4.2 3.6-6.5 7.5-6.5s6.9 2.3 7.5 6.5"/>',
   shield: '<path d="M12 2.8 4.5 5.6v5.6c0 4.8 3.2 8.6 7.5 10 4.3-1.4 7.5-5.2 7.5-10V5.6z"/><path d="m8.6 11.8 2.4 2.4 4.6-4.8"/>',
+  approvals: '<circle cx="8" cy="12" r="4.5"/><circle cx="16" cy="12" r="4.5"/><path d="m14.2 12.1 1.3 1.3 2.4-2.6"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   back: '<path d="M19 12H5m6-6-6 6 6 6"/>',
@@ -92,6 +93,7 @@ export function socUI(ctx) {
   const titles = () => ({
     home: T("Обзор", "Шолу"), detail: T("Перевод", "Аударым"), cases: T("Дела SOC", "SOC істері"), case: T("Дело", "Іс"),
     graph: T("Граф связей", "Байланыстар графы"), socAnalytics: T("Аналитика", "Талдау"), system: T("Система", "Жүйе"),
+    approvals: T("Решения", "Шешімдер"),
     settings: T("Профиль", "Профиль"), timeline: T("Хронология", "Хронология"), enrichment: T("Проверки", "Тексерулер"),
     reports: T("Обращения", "Өтініштер"), reportDetail: T("Обращение", "Өтініш"), gateway: T("Получатель", "Алушы"),
     notifications: T("Уведомления", "Хабарламалар"), inbox: T("Сообщения", "Хабарламалар"),
@@ -297,7 +299,7 @@ export function socUI(ctx) {
     const vb = [box[0] - pad, box[1] - pad, box[2] + pad * 2, box[3] + pad * 2];
     return '<svg class="graph sx-graph-svg" tabindex="0" viewBox="' + vb.join(" ") + '" role="img" aria-label="' + T("Граф связей", "Байланыстар графы") + '">' + lines + circles + "</svg>";
   }
-  function graph(data) {
+  function graph(data, { subject = "" } = {}) {
     const nodes = data?.nodes ?? [], edges = data?.edges ?? [];
     const transfers = edges.filter(e => e.data?.edge_type === "transfer").length;
     const role = n => ({ mule: T("Дроп-счёт", "Дроп-шот"), hub: T("Узел сети", "Желі түйіні"), client: T("Клиент", "Клиент"), sender: T("Отправитель", "Жіберуші"),
@@ -318,7 +320,58 @@ export function socUI(ctx) {
         '<option value="' + E(e.id) + '">' + E(nodes.find(n => n.id === e.source)?.data.label) + " → " + E(nodes.find(n => n.id === e.target)?.data.label) + "</option>").join("") + "</select></label>" +
       '<p class="sx-sub" id="edge-detail" aria-live="polite"></p><div id="graph-records" class="sx-records" aria-live="polite"></div></section>';
     return '<div class="sx-section-head"><div><h2>' + T("Связи получателя", "Алушының байланыстары") + "</h2></div><small>" + T("Учебный реестр · глубина 2", "Оқу тізілімі · тереңдік 2") + "</small></div>" +
-      '<div class="sx-grid g-graph">' + main + side + "</div>";
+      '<div class="sx-grid g-graph">' + main + side + "</div>" + (subject ? proposeForm(subject) : "");
+  }
+
+  /* ---------- four-eyes ---------- */
+  function proposeForm(subject) {
+    return card("sx-propose", "<h2>" + T("Стоп-лист", "Тоқтату тізімі") + '</h2><p class="sx-sub">' +
+      T("Вы предлагаете, второй сотрудник подтверждает. Пока он не подтвердит, переводы этому получателю идут по обычным правилам.",
+        "Сіз ұсынасыз, екінші қызметкер растайды. Ол растағанша бұл алушыға аударымдар әдеттегі ережемен өтеді.") + "</p>" +
+      '<form id="stop-propose" data-recipient="' + E(subject) + '" class="sx-propose-form"><label>' + T("Основание", "Негіздеме") +
+      '<input name="note" required minlength="3" maxlength="200" autocomplete="off" placeholder="' +
+      E(T("Например: транзит с 13 отправителей за час", "Мысалы: бір сағатта 13 жіберушіден транзит")) + '"></label>' +
+      '<button class="sx-primary" ' + disabled() + ">" + T("Предложить в стоп-лист", "Тоқтату тізіміне ұсыну") + "</button></form>");
+  }
+  function approvals(d) {
+    const officer = v => String(v || "").replace(/^officer:/, "");
+    const actor = v => v === "system:stoplist" ? T("Система: жалобы клиентов", "Жүйе: клиенттердің шағымдары") : E(officer(v));
+    const me = d?.me || "";
+    const pending = d?.pending ?? [], decided = d?.decided ?? [], chain = d?.chain;
+    const kind = k => ({ stoplist_add: T("Получатель в стоп-лист", "Алушыны тоқтату тізіміне"), lift_flag: T("Снять пометку с получателя", "Алушыдан белгіні алу"),
+      return_clear: T("Вернуть деньги", "Ақшаны қайтару") })[k] || E(k);
+    const who = (id, payload) => E(payload?.recipient_label || payload?.label || ("…" + String(id || "").slice(-6)));
+    const head = '<div class="sx-section-head"><div><h2>' + T("Решения второго сотрудника", "Екінші қызметкердің шешімдері") + "</h2><p>" +
+      T("Внести получателя в стоп-лист один сотрудник не может: предлагает один, подтверждает другой. Своё предложение сервер подтвердить не даст.",
+        "Алушыны тоқтату тізіміне бір қызметкер енгізе алмайды: біреуі ұсынады, екіншісі растайды. Өз ұсынысыңызды сервер растатпайды.") +
+      "</p></div>" + (me ? pill(T("Вы вошли как", "Сіз кірдіңіз") + " " + E(me), "good") : "") + "</div>";
+    const chainCard = card("sx-chain", "<h2>" + T("Журнал действий", "Әрекеттер журналы") + "</h2>" +
+      (!chain ? '<p class="sx-sub">' + T("Проверяем…", "Тексерілуде…") + "</p>" :
+        chain.ok ? pill(T("Не изменён", "Өзгертілмеген"), "good") + '<p class="sx-sub">' + T("Проверено записей", "Тексерілген жазба") + ": " + num(chain.checked) + ". " +
+          T("Каждая запись связана хэшем с предыдущей: правку задним числом видно сразу.", "Әр жазба алдыңғысымен хэш арқылы байланысқан: кейін түзетуді бірден көреміз.") + "</p>"
+        : pill(T("Нарушена", "Бұзылған"), "warn") + '<p class="sx-sub">' + T("Первая неверная запись", "Алғашқы қате жазба") + ": " + E(chain.first_broken_id) + "</p>") +
+      '<button class="sx-soft" data-action="approvals" ' + disabled() + ">" + socIcon("refresh") + T("Проверить заново", "Қайта тексеру") + "</button>");
+    const row = (a, open) => {
+      const mine = officer(a.proposed_by) === me;
+      return '<li class="sx-approval' + (mine ? " mine" : "") + '"><div><b>' + kind(a.kind) + " · " + who(a.subject_id, a.payload) + "</b><small>" +
+        T("Предложил", "Ұсынған") + " " + actor(a.proposed_by) + " · " + time(a.proposed_at, false) +
+        (a.payload?.note ? " · " + E(a.payload.note) : "") + "</small>" +
+        (open ? "" : "<small>" + (a.state === "approved" ? T("Подтвердил", "Растаған") : T("Отклонил", "Қабылдамаған")) + " " + actor(a.decided_by) + " · " + time(a.decided_at, false) + "</small>") +
+        (open && mine ? pill(T("Ждёт второго сотрудника", "Екінші қызметкерді күтеді"), "warn") : "") +
+        "</div>" + (open ? '<div class="sx-approval-actions">' +
+          // The server refuses self-approval; the proposer may only withdraw.
+          (mine ? "" : '<button class="sx-primary" data-approve="' + E(a.id) + '" ' + disabled() + ">" + T("Подтвердить", "Растау") + "</button>") +
+          '<button class="sx-soft" data-reject="' + E(a.id) + '" ' + disabled() + ">" + (mine ? T("Отозвать", "Кері алу") : T("Отклонить", "Қабылдамау")) + "</button></div>"
+          : pill(a.state === "approved" ? T("Подтверждено", "Расталды") : T("Отклонено", "Қабылданбады"), a.state === "approved" ? "good" : "muted")) + "</li>";
+    };
+    const queue = card("sx-approvals", "<h2>" + T("Ждут решения", "Шешім күтеді") + " · " + num(pending.length) + "</h2>" +
+      (pending.length ? '<ol class="sx-approval-list">' + pending.map(a => row(a, true)).join("") + "</ol>"
+        : '<p class="sx-sub">' + T("Предложений нет. Предложить получателя можно в графе связей.", "Ұсыныс жоқ. Алушыны байланыстар графында ұсынуға болады.") + "</p>"));
+    const history = decided.length ? card("sx-approvals", "<h2>" + T("Последние решения", "Соңғы шешімдер") + '</h2><ol class="sx-approval-list">' +
+      decided.map(a => row(a, false)).join("") + "</ol>") : "";
+    return head + '<div class="sx-grid g-approvals">' + queue + chainCard + "</div>" + history +
+      '<p class="sx-note">' + T("Синтетические данные. Каждое решение записывается в журнал с именами обоих сотрудников.",
+        "Синтетикалық деректер. Әр шешім журналға екі қызметкердің атымен жазылады.") + "</p>";
   }
 
   /* ---------- case ---------- */
@@ -531,5 +584,5 @@ export function socUI(ctx) {
   /* generic wrapper for secondary SOC screens rendered by the legacy views */
   const plain = html => '<div class="sx-plain">' + html + "</div>";
 
-  return { shell, home, detail, callEvidence, cases, graph, caseView, analytics, system, profile, plain, time, metrics, staff };
+  return { shell, home, detail, callEvidence, cases, graph, caseView, analytics, system, profile, plain, time, metrics, staff, approvals };
 }

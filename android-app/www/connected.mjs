@@ -4,7 +4,7 @@ import { caseEvidenceView, caseLedgerView } from "./case-evidence.mjs";
 import { messageMatches } from "./vendor/message-patterns.mjs";
 import {revealChartSelection,stepChart} from "./spending-chart.mjs";
 import { layoutNetwork, graphCamera } from "./network-graph.mjs";
-let camera, caseTransaction=null, caseNetwork=null;
+let camera, caseTransaction=null, caseNetwork=null, graphSubject="";
 import { ledgerTime } from "./wallet-date.mjs";
 import { canUseTransferKey, verifyWithDevice } from "./transfer-key.mjs";
 import { brandReports } from "./brand-reports.mjs";
@@ -284,6 +284,11 @@ let failureState = null;
 function failureText({status,login,offline,mutation,report,code}) {
   if (code === "soc_review_required") return T("Риск всё ещё высокий. Перевод проверит сотрудник банка. Деньги на счёте.", "Тәуекел әлі жоғары. Аударымды банк қызметкері тексереді. Ақша шотта.");
   if (code === "pin_required") return T("Введите PIN подтверждения.", "Растау PIN-ін енгізіңіз.");
+  if (code === "self_approval_refused") return T("Своё предложение подтвердить нельзя. Нужен второй сотрудник: войдите под officer2_demo на другом устройстве.",
+    "Өз ұсынысыңызды растай алмайсыз. Екінші қызметкер керек: басқа құрылғыдан officer2_demo атымен кіріңіз.");
+  if (code === "approval_not_pending") return T("Решение уже принято другим сотрудником. Список обновлён.", "Шешімді басқа қызметкер қабылдап қойды. Тізім жаңартылды.");
+  if (code === "stoplist_entry_active") return T("Этот получатель уже в стоп-листе.", "Бұл алушы тоқтату тізімінде бар.");
+  if (code === "approval_not_found") return T("Предложение не найдено. Обновите список.", "Ұсыныс табылмады. Тізімді жаңартыңыз.");
   if (code === "pin_invalid") return T("Неверный PIN. Перевод не отправлен.", "PIN қате. Аударым жіберілмеді.");
   if (code === "pin_locked") return T("Слишком много неверных PIN. Повторите через 15 минут.", "Қате PIN тым көп. 15 минуттан кейін қайталаңыз.");
   if (code === "disputed_amount_reserved") return T("Эта сумма затрагивает спорное зачисление. Проверьте доступный остаток.",
@@ -442,6 +447,12 @@ async function open(next, id, remember=true) {
     else if (next==="home" && gateway.role==="platform_admin") data=await gateway.request("/admin/metrics");
     else if (next==="staff") data=await gateway.request("/admin/staff");
     else if (next==="callbacks") data=await gateway.request("/callbacks");
+    else if (next==="approvals") {
+      const [session,pending,approved,rejected,chain]=await Promise.all([gateway.request("/session"),api("soc/approvals"),
+        api("soc/approvals?state=approved&limit=5"),api("soc/approvals?state=rejected&limit=5"),api("audit/verify")]);
+      const decided=[...approved,...rejected].sort((a,b)=>String(b.decided_at).localeCompare(String(a.decided_at))).slice(0,6);
+      data={me:session.officer||"",pending,decided,chain};
+    }
     else if (next === "home" || next === "history") {
       if(product && gateway.role==="client") {
         const params=new URLSearchParams({offset:String(offset),limit:"20"});
@@ -532,7 +543,7 @@ async function open(next, id, remember=true) {
       if (current.transaction_id !== id) throw new Error("transaction_mismatch");
       accept(current);
       if (current.status !== "cooling_off") page = "detail";
-    } else if (next === "graph") data = await api(`soc/graph/${id}?depth=2`);
+    } else if (next === "graph") { data = await api(`soc/graph/${id}?depth=2`); graphSubject = id; }
     else if (next === "timeline")
       data = await api(
         `integrations/soc/transactions/${selectedId}/timeline?limit=50`,
@@ -1515,7 +1526,8 @@ let socCasesAt="";
     home:()=>soc.home({summary,feed:data,filter,query,offset,projector})+button("brand-reports",T("Сообщения о подделках","Жалған ресурстар туралы хабарламалар"),"secondary"),
     detail:()=>evaluation?soc.detail(evaluation,{timer:timerText(),callEvidence:officerCallEvidence(evaluation)})+deviceReceiptPanel()+participantStatements(participantView,T,E,button,juryWallet,interviewHref)+(gateway.role==="admin"?disputeView(dispute,"admin",certificate,certificateCheck,T,E,amount,button):""):"",
     cases:()=>soc.cases({data,queue:queueSnapshot,filter:caseFilter,offset:caseOffset,caseState,states:caseStates,updated:socCasesAt})+firstActionPanel()+disputePanel(),
-    graph:()=>data?soc.graph(data):"",
+    graph:()=>data?soc.graph(data,{subject:gateway?.role==="admin"?graphSubject:""}):"",
+    approvals:()=>soc.approvals(data),
     socAnalytics:()=>soc.analytics(data),
     system:()=>soc.system(data),
     settings:()=>soc.profile({remember:gateway.remember,dark:currentTheme()==="dark",origin:gateway.origin,edition:appInfo ? appInfo.version+" · "+T("Сборка","Жинақ")+" "+appInfo.build : "2.9"}),
@@ -1564,7 +1576,7 @@ function render() {
           ["safety", "◇", T("Защита", "Қорғаныс")],
           ["settings", "◉", T("Профиль", "Профиль")],
         ];
-  if(product && gateway?.role==="admin")nav.splice(0,nav.length,["home","",T("Обзор","Шолу")],["cases","",T("Дела","Істер")],["socAnalytics","",T("Аналитика","Талдау")],["system","",T("Система","Жүйе")],["settings","",T("Профиль","Профиль")]);
+  if(product && gateway?.role==="admin")nav.splice(0,nav.length,["home","",T("Обзор","Шолу")],["cases","",T("Дела","Істер")],["approvals","",T("Решения","Шешімдер")],["socAnalytics","",T("Аналитика","Талдау")],["system","",T("Система","Жүйе")],["settings","",T("Профиль","Профиль")]);
   if (product && gateway?.role === "client") nav.splice(0, nav.length,
     ["home","",T("Главная","Басты")],["history","",T("Операции","Амалдар")],["safety","",T("Защита","Қорғаныс")],["analytics","",T("Аналитика","Талдау")],["settings","",T("Профиль","Профиль")]);
   if (gateway?.role === "platform_admin") nav.splice(0, nav.length,["home","",T("Нагрузка","Жүктеме")],["staff","",T("Доступ","Рұқсат")],["settings","",T("Профиль","Профиль")]);
@@ -1886,6 +1898,16 @@ root.addEventListener("click", async (event) => {
     }
     return;
   }
+  if ((b.dataset.approve || b.dataset.reject) && page === "approvals" && gateway?.role === "admin") {
+    const id = b.dataset.approve || b.dataset.reject;
+    const verb = b.dataset.approve ? "approve" : "reject";
+    if (verb === "reject" && !window.confirm(T("Отклонить предложение? Получатель не попадёт в стоп-лист.", "Ұсыныс қабылданбасын ба? Алушы тоқтату тізіміне кірмейді."))) return;
+    await perform(() => api(`soc/approvals/${id}/${verb}`, "POST", {}));
+    const problem = error;
+    await open("approvals");
+    if (problem && !error) { error = problem; render(); }
+    return;
+  }
   if (b.dataset.ack) {
     await perform(() =>
       api(
@@ -1924,6 +1946,7 @@ root.addEventListener("click", async (event) => {
     return;
   }
   const act = b.dataset.action;
+  if (act === "approvals") { await open("approvals"); return; }
   if (act === "rules" || act === "pin") { await open(act); window.scrollTo(0,0); return; }
   if ((act === "credit-lock-on" || act === "credit-lock-off") && page === "rules" && gateway?.role === "client") {
     await perform(async()=>{data={...data,lock:await gateway.request("/protection/credit-lock","POST",{action:act==="credit-lock-on"?"enable":"disable"})};});
@@ -2514,6 +2537,12 @@ root.addEventListener("submit", async (event) => {
     draft.recipient_phone = phoneNumber(draft.recipient_phone);
     if (draft.payee) draft.payee.expectedName = draft.payee.expectedName.trim();
     await open("review");
+    return;
+  }
+  if (form.id === "stop-propose" && page === "graph" && gateway?.role === "admin") {
+    const recipient = form.dataset.recipient;
+    await perform(() => api("soc/stoplist/propose", "POST", {recipient_id: recipient, note: String(fields.get("note") || "").trim()}));
+    if (!error) await open("approvals");
     return;
   }
   if (form.id === "case-note") {

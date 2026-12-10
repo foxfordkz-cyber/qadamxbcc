@@ -42,8 +42,14 @@ from app.mobile_gateway.staff_models import staff_status
 from app.models import Account, Transaction
 
 SAFE_CORE_ERRORS = {
-    403: ("pin_invalid",),
-    409: ("disputed_amount_reserved", "soc_review_required"),
+    403: ("pin_invalid", "self_approval_refused"),
+    404: ("approval_not_found",),
+    409: (
+        "disputed_amount_reserved",
+        "soc_review_required",
+        "approval_not_pending",
+        "stoplist_entry_active",
+    ),
     422: ("pin_required",),
     429: ("pin_locked",),
 }
@@ -88,6 +94,13 @@ ADMIN_PATHS = [
     ("POST", r"integrations/guardian/soc/cases"),
     ("GET", rf"integrations/guardian/soc/cases/{UUID_PATTERN}(?:/events|/history|/evidence)?"),
     ("POST", rf"integrations/guardian/soc/cases/{UUID_PATTERN}/actions"),
+    # Four-eyes: stop-list proposals, the second officer's decision and the audit-chain check.
+    ("GET", r"soc/approvals"),
+    ("GET", rf"soc/approvals/{UUID_PATTERN}"),
+    ("POST", rf"soc/approvals/{UUID_PATTERN}/(?:approve|reject)"),
+    ("GET", r"soc/stoplist"),
+    ("POST", r"soc/stoplist/propose"),
+    ("GET", r"audit/verify"),
 ]
 
 
@@ -165,7 +178,11 @@ async def identity(
     if principal.role == "admin":
         async with resources.session_factory() as session:
             enabled, version = await staff_status(session, principal.subject)
-        if principal.subject != cfg.officer_id or not enabled or principal.staff_version != version:
+        if (
+            principal.subject not in cfg.officers()
+            or not enabled
+            or principal.staff_version != version
+        ):
             raise HTTPException(401, "mobile_session_expired")
     if principal.role == "platform_admin" and (
         principal.subject != cfg.platform_id
@@ -350,16 +367,28 @@ def create_mobile_app(
                 cfg.platform_hash,
                 Identity(role="platform_admin", subject=cfg.platform_id),
             )
+        if cfg.officer2_hash.get_secret_value():
+            accounts["officer2_demo"] = (
+                cfg.officer2_hash,
+                Identity(role="admin", subject=cfg.officer2_id),
+            )
         encoded, principal = accounts.get(body.login, accounts["client_demo"])
         password = body.password.get_secret_value()
         matches = await asyncio.to_thread(verify, password, encoded.get_secret_value())
         if not matches or body.login not in accounts:
             raise HTTPException(401, "invalid_credentials")
-        if principal.role == "platform_admin" and await asyncio.to_thread(
-            lambda: any(
-                verify(password, h.get_secret_value()) for h in (cfg.client_hash, cfg.admin_hash)
+        others: tuple[SecretStr, ...] = {
+            "platform_demo": (cfg.client_hash, cfg.admin_hash),
+            # Four-eyes means two people: the second officer may not reuse the first one's password.
+            "officer2_demo": (cfg.client_hash, cfg.admin_hash, cfg.platform_hash),
+        }.get(body.login, ())
+
+        def reused() -> bool:
+            return any(
+                verify(password, h.get_secret_value()) for h in others if h.get_secret_value()
             )
-        ):
+
+        if await asyncio.to_thread(reused):
             # Two different salts can still encode the same password.
             raise HTTPException(401, "invalid_credentials")
         result = await issue_session(res, principal)
@@ -389,12 +418,17 @@ def create_mobile_app(
         is_client = secrets.compare_digest(supplied, digest(cfg.client_code.get_secret_value()))
         is_officer = secrets.compare_digest(supplied, digest(cfg.admin_code.get_secret_value()))
         is_platform = secrets.compare_digest(supplied, digest(cfg.platform_code.get_secret_value()))
-        if not is_client and not is_officer and not is_platform:
+        is_officer2 = cfg.second_officer() and secrets.compare_digest(
+            supplied, digest(cfg.officer2_code.get_secret_value())
+        )
+        if not is_client and not is_officer and not is_platform and not is_officer2:
             raise HTTPException(401, "mobile_bad_code")
         if is_client:
             principal = Identity(role="client", subject=cfg.customer_id)
         elif is_officer:
             principal = Identity(role="admin", subject=cfg.officer_id)
+        elif is_officer2:
+            principal = Identity(role="admin", subject=cfg.officer2_id)
         else:
             principal = Identity(role="platform_admin", subject=cfg.platform_id)
         return await issue_session(res, principal)
@@ -446,12 +480,16 @@ def create_mobile_app(
 
     @app.get("/mobile/v1/session")
     async def current(principal: IdentityDep) -> dict[str, str | bool]:
-        return {
+        info: dict[str, str | bool] = {
             "role": principal.role,
             "subject": str(principal.subject),
             "mode": "synthetic-test",
             "ephemeral_store": cfg.ephemeral_store,
         }
+        if principal.role == "admin":
+            # The same name the core records for four-eyes decisions.
+            info["officer"] = cfg.officer_name(principal.subject)
+        return info
 
     @app.delete("/mobile/v1/session", status_code=204)
     async def logout(request: Request, principal: IdentityDep) -> Response:
@@ -484,6 +522,10 @@ def create_mobile_app(
                 icfg.signing_key.get_secret_value(),
                 ttl=60,
             )
+        if principal.role == "admin":
+            # Set here from the server session, never taken from the browser: the core's
+            # four-eyes rule compares this name between the proposer and the approver.
+            headers["X-SOC-Officer"] = cfg.officer_name(principal.subject)
         # The core checks the stand lock again, so the presenter's key travels with the call.
         if presenter_header := request.headers.get(PRESENTER_HEADER):
             headers[PRESENTER_HEADER] = presenter_header
