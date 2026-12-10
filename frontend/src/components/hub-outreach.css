@@ -1,0 +1,45 @@
+.hub-outreach { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); display: grid; gap: 10px; min-width: 0; }
+.hub-outreach h4, .hub-outreach h5 { display: flex; align-items: center; gap: 8px; margin: 0; }
+.hub-outreach h4 { font-size: 13px; color: var(--red-ink); }
+.hub-outreach h5 { font-size: 12px; }
+.hub-outreach-hint, .hub-outreach small { color: var(--muted); line-height: 1.55; margin: 0; }
+.hub-outreach .secondary, .hub-outreach .primary { max-width: 100%; white-space: normal; justify-content: center; }
+.hub-outreach-open { color: var(--red-ink); display: inline-flex; align-items: center; gap: 6px; }
+.hub-outreach-preview, .hub-outreach-queue { display: grid; gap: 8px; min-width: 0; }
+.hub-outreach-summary { margin: 0; }
+.hub-outreach-list { list-style: none; margin: 0; padding: 0; max-height: 340px; overflow-y: auto; overflow-x: hidden; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.hub-outreach-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 9px 12px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.hub-outreach-list li:last-child { border-bottom: 0; }
+.hub-outreach-who, .hub-outreach-amount { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.hub-outreach-amount { text-align: right; }
+.hub-outreach-actions, .hub-outreach-row-actions, .hub-outreach-queue-head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.hub-outreach-queue-head { justify-content: space-between; }
+.hub-outreach-row-actions { flex-basis: 100%; }
+.hub-outreach-row-actions .secondary { padding: 5px 10px; font-size: 11px; }
+.hub-outreach-queue label { display: grid; gap: 4px; }
+.hub-outreach-officer { border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); color: inherit; padding: 7px 9px; font: inherit; max-width: 260px; width: 100%; box-sizing: border-box; }
+.hub-outreach-result { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding: 10px 12px; border: 1px solid var(--emerald-line); background: var(--emerald-soft); color: var(--emerald-ink); border-radius: var(--r-md); }
+.hub-outreach-result strong { flex-basis: 100%; }
+.hub-outreach-result span { display: inline-flex; align-items: center; gap: 5px; }
+.hub-outreach-error { color: var(--red-ink); margin: 0; }
+.hub-outreach-status { font-weight: 650; font-size: 11px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line-strong); white-space: nowrap; }
+.hub-outreach-status.is-open { color: var(--amber-ink); background: var(--amber-soft); border-color: var(--amber-line); }
+.hub-outreach-status.is-reached, .hub-outreach-status.is-money_returned { color: var(--emerald-ink); background: var(--emerald-soft); border-color: var(--emerald-line); }
+.hub-outreach-status.is-no_answer { color: var(--red-ink); background: var(--red-soft); border-color: var(--red-line); }
+
+.hub-outreach-burst { width: 100%; max-width: 260px; height: auto; justify-self: center; overflow: visible; }
+.hub-burst-edge { stroke: var(--line-strong); stroke-width: 1.2; }
+.hub-burst-sender { fill: var(--surface); stroke: var(--muted); stroke-width: 1.5; }
+.hub-burst-hub { fill: var(--red); stroke: var(--red-ink); stroke-width: 2; animation: hub-burst-pulse 1.6s var(--ease-out) 1; }
+.hub-burst-message { fill: var(--amber); animation: hub-burst-fly 1.1s var(--ease-out) both; }
+.is-sending .hub-burst-edge { stroke: var(--amber-line); }
+.is-sending .hub-burst-sender { animation: hub-burst-warned .5s var(--ease-out) both; }
+@keyframes hub-burst-pulse { 0% { transform-origin: 120px 60px; transform: scale(.6); fill: var(--muted); } 60% { transform: scale(1.25); } 100% { transform: scale(1); fill: var(--red); } }
+@keyframes hub-burst-fly { from { transform: translate(0, 0); opacity: 1; } 90% { opacity: 1; } to { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+@keyframes hub-burst-warned { to { stroke: var(--amber-ink); fill: var(--amber-soft); } }
+@media (prefers-reduced-motion: reduce) {
+  .hub-burst-hub, .hub-burst-message, .is-sending .hub-burst-sender { animation: none; }
+  .hub-burst-message { display: none; }
+  .is-sending .hub-burst-sender { stroke: var(--amber-ink); fill: var(--amber-soft); }
+}
+@media (max-width: 480px) { .hub-outreach-amount { text-align: left; } }

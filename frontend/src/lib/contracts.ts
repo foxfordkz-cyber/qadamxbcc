@@ -5,6 +5,7 @@ import { fundsTraceSchema, traceRoute } from "./funds-trace";
 import { edgeReceiptRoute, edgeReceiptSchema } from "./edge-receipts";
 import { anchorsRoute, traceAnchorsSchema } from "./trace-anchors";
 import { lookbackRoute, priorReceipts } from "./recipient-lookback";
+import { outreachSchema } from "./hub-outreach";
 import { validateSocIntegrationResponse } from "./soc-integrations";
 import { approvalRoute, flagApprovalSchema, recipientFlagReplySchema, recipientFlagSchema } from "./recipient-flag";
 
@@ -221,6 +222,12 @@ export function validateApiResponse(path: string, value: unknown, method = "GET"
     const trace = fundsTraceSchema.safeParse(value);
     if (!trace.success || trace.data.transaction_id.toLowerCase() !== route.split("/")[2].toLowerCase()) throw new ApiError("invalidResponse", 502);
     return trace.data;
+  }
+  const outreach = outreachSchema(route, method);
+  if (outreach) {
+    const parsed = outreach.safeParse(value);
+    if (!parsed.success) throw new ApiError("invalidResponse", 502);
+    return parsed.data;
   }
   if (route.startsWith("integrations/")) {
     try { return validateSocIntegrationResponse(path, value, method.toUpperCase()); }

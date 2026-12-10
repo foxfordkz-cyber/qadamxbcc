@@ -9,8 +9,9 @@ trusted contact agreed to alerts, one Telegram message to that contact.
 | Call | What it does |
 |---|---|
 | `POST /hubs/{account_id}/outreach` | The button. The account must already be flagged (`409 hub_not_flagged` otherwise, `404 account_not_found`). Returns `found`, `created`, `existing`, `telegram_queued`, `without_trusted_contact`, `not_processed`. |
-| `GET /outreach/tasks?state=open&hub_id=&limit=` | Callback queue, highest `priority` first. `state=done` lists closed ones. |
-| `POST /outreach/tasks/{id}/close` | Body `{"outcome": "reached" \| "no_answer" \| "not_victim" \| "declined"}`. Needs the `X-SOC-Officer` header. Closing twice keeps the first outcome. |
+| `GET /hubs/{account_id}/outreach/preview` | Dry run for the confirm screen: masked sender (`Айгерім Н.`), `via`, masked `drop`, `amount_kzt`, `last_paid_at`, `priority`, `trusted_contact`. Creates nothing. Same 404/409 as the button. |
+| `GET /outreach/tasks?state=open&hub_id=&limit=` | Callback queue, highest `priority` first. `state=done` lists closed ones. Each row carries the masked `client` and `drop`. |
+| `POST /outreach/tasks/{id}/close` | Body `{"outcome": "reached" \| "no_answer" \| "not_victim" \| "declined" \| "money_returned"}`. Needs the `X-SOC-Officer` header. Closing twice keeps the first outcome, except that `no_answer` can still be replaced by a later call's result. |
 
 Pressing the button again is safe: a task is unique per (hub, client), so nothing is duplicated
 and no Telegram message is sent twice. Open tasks are refreshed with the latest amounts.
