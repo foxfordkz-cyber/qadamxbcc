@@ -293,3 +293,44 @@ async def test_client_sees_a_warning_in_kazakh_and_russian(
     assert any(item["state"] == "HUB_PAYMENT_WARNING" for item in inbox)
     # Not logged in: nothing.
     assert (await client.get("/mobile/v1/protection/warnings")).status_code in (401, 403)
+
+
+async def test_preview_lists_masked_senders_and_creates_nothing(world: World) -> None:
+    await seed(world)
+    result = await world.client.get(f"{API}/soc/hubs/{world.id('hub')}/outreach/preview")
+    assert result.status_code == 200, result.text
+    body = result.json()
+    assert body["found"] == 4
+    assert body["with_trusted_contact"] == 1
+    rows = {row["client_id"]: row for row in body["items"]}
+    assert rows[world.id("victim")]["client"] == "Victim T."
+    assert rows[world.id("victim")]["drop"] is None
+    assert rows[world.id("alice")]["via"] == "drop"
+    assert rows[world.id("alice")]["drop"] == "Cashout T."
+    assert rows[world.id("victim")]["trusted_contact"] is True
+    assert "Testov" not in result.text  # never the full name
+    async with world.sessions() as db:
+        assert not list(await db.scalars(select(OutreachTask)))
+    queue = (await world.client.get(f"{API}/soc/outreach/tasks")).json()["items"]
+    assert queue == []
+    other = await world.client.get(f"{API}/soc/hubs/{world.id('scammer')}/outreach/preview")
+    assert other.status_code == 409
+
+
+async def test_queue_shows_masked_names_and_money_returned_closes_a_no_answer(
+    world: World,
+) -> None:
+    await seed(world)
+    await run(world)
+    items = (await world.client.get(f"{API}/soc/outreach/tasks")).json()["items"]
+    alice = next(row for row in items if row["client_id"] == world.id("alice"))
+    assert (alice["client"], alice["drop"]) == ("Alice T.", "Cashout T.")
+    url = f"{API}/soc/outreach/tasks/{alice['id']}/close"
+    first = await world.client.post(url, json={"outcome": "no_answer"}, headers=OFFICER)
+    assert first.json()["outcome"] == "no_answer"
+    # A later call gets through: the money came back.
+    later = await world.client.post(url, json={"outcome": "money_returned"}, headers=OFFICER)
+    assert later.status_code == 200
+    assert later.json()["outcome"] == "money_returned"
+    final = await world.client.post(url, json={"outcome": "declined"}, headers=OFFICER)
+    assert final.json()["outcome"] == "money_returned"

@@ -1,0 +1,42 @@
+/* Anti-scam trainer (/trainer). Reuses status-page shell; canvas #F5F5FA, white panels, green #00AB75, 16px radii. */
+.trainer-page { overflow-x: hidden; }
+.trainer-lang { display: inline-flex; padding: 4px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); }
+.trainer-lang button { min-height: 40px; min-width: 56px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: 600 15px/1 var(--font); cursor: pointer; }
+.trainer-lang button[aria-pressed="true"] { background: #00AB75; color: #fff; }
+.trainer-lang button:focus-visible { outline: none; box-shadow: var(--focus); }
+.trainer-card { width: min(100%, 560px); padding: clamp(20px, 5vw, 32px); border-radius: var(--r-lg); box-sizing: border-box; min-width: 0; text-align: left; }
+.trainer-card h1 { font-size: clamp(24px, 6vw, 30px); text-align: center; }
+.trainer-head { display: grid; gap: 10px; }
+.trainer-head p { margin: 0; color: var(--muted); font-size: 18px; line-height: 1.45; text-align: center; }
+.trainer-progress { height: 8px; overflow: hidden; border-radius: 999px; background: #E6F6EF; }
+.trainer-progress i { display: block; height: 100%; border-radius: inherit; background: #00AB75; transition: width .3s ease; }
+.trainer-counter { color: var(--muted); font-size: 16px; text-align: center; font-variant-numeric: tabular-nums; }
+.trainer-message { display: grid; gap: 10px; padding: 18px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--bg); min-width: 0; }
+.trainer-message p { margin: 0; color: var(--ink); font-size: 18px; line-height: 1.5; overflow-wrap: anywhere; text-wrap: pretty; }
+.trainer-source { color: #00AB75; font-size: 15px; font-weight: 700; }
+.trainer-answers { display: grid; gap: 10px; }
+.trainer-answer { min-height: 56px; padding: 12px 16px; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--surface); color: var(--ink); font: 600 18px/1.2 var(--font); cursor: pointer; transition: border-color .16s, background-color .16s; }
+.trainer-answer:hover:not(:disabled) { border-color: #00AB75; }
+.trainer-answer:focus-visible { outline: none; box-shadow: var(--focus); }
+.trainer-answer:disabled { cursor: default; }
+.trainer-answer.is-correct { border-color: #00AB75; background: #E6F6EF; color: #00613F; }
+.trainer-answer.is-wrong { border-color: var(--red); background: var(--red-soft); color: var(--red-ink); }
+.trainer-answer.is-dim { opacity: .5; }
+.trainer-feedback { display: grid; gap: 12px; padding-top: 4px; }
+.trainer-feedback strong { font-size: 18px; }
+.trainer-feedback strong.is-ok { color: #00613F; }
+.trainer-feedback strong.is-bad { color: var(--red-ink); }
+.trainer-feedback p { margin: 0; color: var(--ink); font-size: 18px; line-height: 1.5; overflow-wrap: anywhere; }
+.trainer-feedback .status-btn { width: 100%; background: #00AB75; }
+.trainer-feedback .status-btn:hover { background: #009463; }
+.trainer-score { margin: 4px 0; color: #00AB75; font-size: 64px; font-weight: 800; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; }
+.trainer-score span { color: #00AB75; }
+.trainer-card .status-actions .status-btn { width: 100%; background: #00AB75; }
+.trainer-card .status-actions .status-btn:hover { background: #009463; }
+.trainer-card .status-actions .status-btn-ghost { background: var(--surface); color: var(--ink); }
+.trainer-card .status-actions .status-btn-ghost:hover { background: var(--surface); }
+@media (max-width: 420px) {
+  .trainer-page { padding-inline: 12px; }
+  .trainer-card { padding: 18px; }
+  .trainer-message p, .trainer-feedback p { font-size: 18px; }
+}

@@ -56,7 +56,8 @@ body:has(.sh-root) { overflow: hidden; background: #DCDFE5; }
 
 /* 01 · Cover */
 .sh-cover { display: grid; grid-template-columns: 1.08fr .92fr; align-items: center; gap: 40px; height: 100%; }
-.sh-cover h1 { margin: 0; font-size: 84px; line-height: 1.02; letter-spacing: -.035em; }
+/* 1.02 let the mint <mark> box of line 2 cover the descenders of line 1 (Kazakh қ, р, у). */
+.sh-cover h1 { margin: 0; font-size: 84px; line-height: 1.16; letter-spacing: -.035em; }
 .sh-cover h1 mark { padding: 0 .16em; border-radius: .14em; background: var(--mint); color: var(--deep); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .sh-cover-points { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 32px; margin: 56px 0 0; padding: 0; list-style: none; }
 .sh-cover-points li { display: flex; align-items: center; gap: 14px; color: #DCEFE7; font-size: 28px; font-weight: 500; }
@@ -224,25 +225,32 @@ body:has(.sh-root) { overflow: hidden; background: #DCDFE5; }
 .sh-float svg { flex: none; color: var(--brand-text); }
 .sh-float b { font: 700 24px/1.2 var(--font-display); white-space: nowrap; }
 .sh-float-1 { left: -20px; top: 40px; }
-.sh-float-2 { right: 0; top: 70px; }
-.sh-float-3 { right: -10px; top: 420px; }
-.sh-float-4 { left: 80px; bottom: 40px; }
-.sh-float-5 { right: 120px; bottom: 0; }
-.sh-slide[data-on] .sh-float { animation: sh-pop .6s both; }
+/* top: 70px sat inside the tilted browser, whose right edge came forward in 3D and cut the chip text. */
+.sh-float-2 { right: 230px; top: 20px; }
+.sh-float-3 { right: 200px; top: 400px; }
+.sh-float-4 { left: 60px; bottom: 170px; }
+.sh-float-5 { right: 280px; bottom: 90px; }
+.sh-slide[data-on] .sh-float { animation: sh-float-pop .6s both; }
+/* sh-pop ends on transform: scale(1), which wiped the translateZ that keeps chips in front of the tilted browser. */
+@keyframes sh-float-pop { 0% { opacity: 0; transform: translateZ(320px) scale(.6); } 70% { opacity: 1; transform: translateZ(320px) scale(1.06); } 100% { opacity: 1; transform: translateZ(320px) scale(1); } }
 .sh-slide[data-on] .sh-float-1 { animation-delay: 1.2s; } .sh-slide[data-on] .sh-float-2 { animation-delay: 1.5s; }
 .sh-slide[data-on] .sh-float-3 { animation-delay: 1.8s; } .sh-slide[data-on] .sh-float-4 { animation-delay: 2.1s; }
 .sh-slide[data-on] .sh-float-5 { animation-delay: 2.4s; }
 
 /* 10 · Value bento */
-.sh-value { display: grid; align-content: start; gap: 44px; }
-.sh-bento { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin: 0; padding: 0; list-style: none; }
-.sh-bento li { display: grid; align-content: start; gap: 10px; min-height: 290px; padding: 32px; border-radius: 28px; background: #fff; }
-.sh-bento span { color: var(--brand-text); font: 700 72px/1 var(--font-display); letter-spacing: -.03em; }
-.sh-bento b { margin-top: 8px; font: 700 30px/1.2 var(--font-display); }
-.sh-bento small { color: var(--ink-3); font-size: 22px; line-height: 1.45; }
+/* The bento has 6 cards on a 3-column grid: card 1 spans 2, so card 6 fell to a third row below the slide edge
+   (and in KK the 3-line title cut row 2 too). 4 columns: [1 1 2 3] [4 5 6 6], one-line title. */
+.sh-value { display: grid; align-content: start; gap: 32px; }
+.sh-value .sh-title h2 { max-width: none; font-size: 56px; }
+.sh-bento { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin: 0; padding: 0; list-style: none; }
+.sh-bento li { display: grid; align-content: start; gap: 8px; padding: 28px; border-radius: 28px; background: #fff; }
+.sh-bento span { color: var(--brand-text); font: 700 60px/1 var(--font-display); letter-spacing: -.03em; }
+.sh-bento b { margin-top: 6px; font: 700 27px/1.2 var(--font-display); }
+.sh-bento small { color: var(--ink-3); font-size: 20px; line-height: 1.45; }
 .sh-bento .sh-bento-1 { grid-column: span 2; background: var(--deep); color: #fff; }
-.sh-bento .sh-bento-1 span { color: #6FE0B6; font-size: 120px; }
-.sh-bento .sh-bento-1 small { max-width: 40ch; color: #CFE7DD; font-size: 26px; }
+.sh-bento .sh-bento-1 span { color: #6FE0B6; font-size: 96px; }
+.sh-bento .sh-bento-1 small { max-width: 40ch; color: #CFE7DD; font-size: 23px; }
+.sh-bento .sh-bento-6 { grid-column: span 2; }
 .sh-bento .sh-bento-4 { background: var(--mint); }
 
 /* 11 · Architecture */
@@ -328,6 +336,15 @@ body:has(.sh-root) { overflow: hidden; background: #DCDFE5; }
 .sh-hud > i { width: 1px; height: 22px; margin: 0 6px; background: rgb(255 255 255 / 20%); }
 .sh-count, .sh-clock { padding: 0 8px; font: 600 14px/1 var(--font-display); font-variant-numeric: tabular-nums; }
 .sh-clock.is-over { color: #FF8A93; }
+/* Phones: the HUD was ~420px wide, so it overflowed both edges and cut off РУС; "1 / 14" wrapped onto two lines. */
+.sh-count { white-space: nowrap; }
+@media (max-width: 600px) {
+  .sh-hud { left: 8px; right: 8px; bottom: 10px; justify-content: center; flex-wrap: wrap; translate: none; }
+  .sh-hud button { min-width: 32px; padding: 0 6px; }
+  .sh-hud > i { margin: 0 2px; }
+  .sh-hud > i:last-of-type { flex-basis: 100%; height: 0; margin: 0; } /* ҚАЗ / РУС together on the second row */
+  .sh-count, .sh-clock { padding: 0 4px; }
+}
 .sh-notes { position: fixed; left: 18px; bottom: 76px; z-index: 10; max-width: 460px; padding: 16px 18px; border-radius: 16px; background: #fff; color: var(--ink); box-shadow: 0 24px 48px -24px rgb(0 0 0 / 45%); transition: opacity .4s; }
 .sh-notes b { color: var(--brand-text); font-size: 13px; }
 .sh-notes p { margin: 6px 0 0; font-size: 16px; line-height: 1.5; }
@@ -367,6 +384,8 @@ body:has(.sh-root) { overflow: hidden; background: #DCDFE5; }
 .sh-closing blockquote { max-width: 24ch; margin: 0; color: #fff; font: 700 62px/1.12 var(--font-display); letter-spacing: -.025em; }
 .sh-thanks { display: block; margin-top: 34px; color: #6FE0B6; font: 700 96px/1 var(--font-display); letter-spacing: -.03em; }
 .sh-closing-qr { align-self: center; display: grid; gap: 22px; }
+.sh-live { display: inline-flex; align-items: center; gap: 14px; margin-top: 36px; padding: 18px 28px; border-radius: 999px; background: #6FE0B6; color: #04261D; font: 700 28px/1 var(--font-display); text-decoration: none; }
+.sh-live:hover, .sh-live:focus-visible { background: #fff; }
 .sh-qr-card { display: grid; justify-items: center; gap: 8px; width: 280px; padding: 24px; border-radius: 28px; background: #fff; color: var(--ink); text-align: center; box-shadow: 0 40px 80px -40px rgb(0 0 0 / 60%); }
 .sh-qr-code { width: 200px; height: 200px; }
 .sh-qr-code svg { display: block; width: 100%; height: 100%; }
@@ -385,7 +404,8 @@ body:has(.sh-root) { overflow: hidden; background: #DCDFE5; }
 .sh-bubble, .sh-safe { transform: translateZ(90px); }
 .sh-stack { transform: rotateX(calc(58deg + var(--py, 0) * -7deg)) rotateZ(calc(-38deg + var(--px, 0) * 12deg)); transition: transform .35s ease-out; }
 .sh-soc-scene { transform: perspective(2600px) rotateY(calc(var(--px, 0) * 9deg)) rotateX(calc(var(--py, 0) * -5deg)); transform-style: preserve-3d; transition: transform .35s ease-out; }
-.sh-float { transform: translateZ(120px); }
+/* 120px was less than how far the tilted browser comes forward, so its edges cut the chip text. */
+.sh-float { transform: translateZ(320px); }
 .sh-drops-stage { transform: perspective(2200px) rotateY(calc(6deg + var(--px, 0) * 7deg)) rotateX(calc(4deg + var(--py, 0) * -4deg)); transition: transform .35s ease-out; }
 .sh-drops-stage .drops-visual { box-shadow: 30px 50px 90px -50px rgb(29 29 30 / 45%); }
 .sh-cover-card, .sh-freeze-card { transform: perspective(2200px) rotateY(calc(-6deg + var(--px, 0) * 8deg)) rotateX(calc(3deg + var(--py, 0) * -5deg)); transition: transform .35s ease-out; }

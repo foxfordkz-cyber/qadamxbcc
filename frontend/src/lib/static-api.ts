@@ -14,6 +14,8 @@ import { priorReceiptsDemo } from "./demo";
 import { ApiError, answersSchema, cancelSchema, feedQuerySchema, postCallSchema, transferSchema } from "./contracts";
 import { abandonDemo, bankCallDemo, callCheckDemo, cancelDemo, DemoError, detailDemo, evaluateDemo, feedDemo, graphDemo, postCallDemo, recipientFlagDemo, resolveDemo, setRecipientFlagDemo } from "./demo";
 import { recipientFlagInputSchema } from "./recipient-flag";
+import { outreachCloseInput, outreachCloseRoute, outreachPreviewRoute, outreachRunRoute, outreachTasksQuery, outreachTasksRoute } from "./hub-outreach";
+import { outreachCloseDemo, outreachPreviewDemo, outreachRunDemo, outreachTasksDemo } from "./hub-outreach-demo";
 import { ids } from "./demo-ids";
 import { resetStaticCircle, staticCircle, staticContactSuspicion, staticGuide } from "./static-circle";
 
@@ -78,6 +80,10 @@ function dispatch(method: string, route: string, search: URLSearchParams, body: 
     if (method === "GET") return recipientFlagDemo(uuid(path[2]));
     if (method === "POST") return setRecipientFlagDemo(uuid(path[2]), recipientFlagInputSchema.parse(body));
   }
+  if (method === "GET" && outreachPreviewRoute.test(route)) return outreachPreviewDemo(uuid(path[2]));
+  if (method === "POST" && outreachRunRoute.test(route)) return outreachRunDemo(uuid(path[2]));
+  if (method === "GET" && outreachTasksRoute.test(route)) return outreachTasksDemo(outreachTasksQuery.parse(Object.fromEntries(search)));
+  if (method === "POST" && outreachCloseRoute.test(route)) return outreachCloseDemo(uuid(path[3]), outreachCloseInput.parse(body).outcome);
   if (method === "GET" && /^soc\/graph\/[0-9a-f-]{36}$/i.test(route)) return graphDemo(uuid(path[2]), z.coerce.number().int().min(1).max(3).parse(search.get("depth") ?? 2));
   if (method === "POST" && (route === "call-check" || route === "call-check/demo/bank-call")) {
     const { customer_id } = z.object({ customer_id: z.uuid() }).strict().parse(body);
