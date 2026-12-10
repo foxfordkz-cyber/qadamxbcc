@@ -221,7 +221,7 @@ _ONE_TAP = (
 
 _HEAD = """<!doctype html><html lang="kk"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#f5f5f1">
+<meta name="theme-color" content="#f5f5fa">
 <title>Saq Bol × BCC · Қазылар алқасы / Жюри</title>
 <link rel="icon" href="/jury/visuals/mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/jury/visuals/fonts/onest.css">
@@ -229,11 +229,10 @@ _HEAD = """<!doctype html><html lang="kk"><head><meta charset="utf-8">
 <script src="/jury/visuals/room-language.js" defer></script></head><body>
 <header class="mast"><b>Saq Bol <span>× BCC</span></b>
 <button type="button" id="room-language" hidden>РУС</button></header><main>
-<div class="room-art"><picture>
-<source media="(max-width: 680px)" srcset="/jury/visuals/alatau-640.webp">
-<img alt="" src="/jury/visuals/alatau-764.webp" fetchpriority="high"></picture>
-<div class="room-caption"><span lang="kk">Тянь-Шань<br><small>Қазақстан</small></span>
-<span lang="ru">Тянь-Шань<br><small>Казахстан</small></span></div></div>
+<div class="room-art"><img alt="" src="/jury/visuals/room-shield.webp" fetchpriority="high">
+<div class="room-caption"><span lang="kk">Аударымдарды қорғау<br>
+<small>Saq Bol × Банк ЦентрКредит</small></span>
+<span lang="ru">Защита переводов<br><small>Saq Bol × Банк ЦентрКредит</small></span></div></div>
 <section class="room-content">"""
 
 
