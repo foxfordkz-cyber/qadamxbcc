@@ -14,6 +14,36 @@ from app.integrations.models import GuardianReport
 from app.models import Transaction
 
 
+async def closed_case_labels(
+    session: AsyncSession, transaction_ids: list[uuid.UUID], now: datetime
+) -> dict[uuid.UUID, set[str]]:
+    """Outcome reasons of live, closed cases per transfer (from the case's latest event)."""
+    labels: dict[uuid.UUID, set[str]] = defaultdict(set)
+    reason = CaseEvent.result["reason"].as_string()
+    rows = await session.execute(
+        select(GuardianReport.transaction_id, reason)
+        .join(FraudCase, FraudCase.report_id == GuardianReport.id)
+        .join(
+            CaseEvent,
+            and_(CaseEvent.case_id == FraudCase.id, CaseEvent.version == FraudCase.version),
+        )
+        .where(
+            GuardianReport.transaction_id.in_(transaction_ids),
+            GuardianReport.expires_at > now,
+            FraudCase.expires_at > now,
+            FraudCase.state == "CLOSED",
+            CaseEvent.created_at <= now,
+            CaseEvent.code == "TRANSITION",
+            reason.in_(OUTCOME_REASONS),
+        )
+        .distinct()
+    )
+    for tx_id, outcome in rows:
+        if tx_id is not None:
+            labels[tx_id].add(outcome)
+    return labels
+
+
 async def compare_policies(
     session: AsyncSession, now: datetime, *, start: datetime | None = None
 ) -> PolicyComparison:
@@ -37,29 +67,7 @@ async def compare_policies(
         first_sample_at=sample[-1].created_at if sample else None,
         last_sample_at=sample[0].created_at if sample else None,
     )
-    labels: dict[uuid.UUID, set[str]] = defaultdict(set)
-    reason = CaseEvent.result["reason"].as_string()
-    rows = await session.execute(
-        select(GuardianReport.transaction_id, reason)
-        .join(FraudCase, FraudCase.report_id == GuardianReport.id)
-        .join(
-            CaseEvent,
-            and_(CaseEvent.case_id == FraudCase.id, CaseEvent.version == FraudCase.version),
-        )
-        .where(
-            GuardianReport.transaction_id.in_([row.id for row in sample]),
-            GuardianReport.expires_at > now,
-            FraudCase.expires_at > now,
-            FraudCase.state == "CLOSED",
-            CaseEvent.created_at <= now,
-            CaseEvent.code == "TRANSITION",
-            reason.in_(OUTCOME_REASONS),
-        )
-        .distinct()
-    )
-    for tx_id, outcome in rows:
-        if tx_id is not None:
-            labels[tx_id].add(outcome)
+    labels = await closed_case_labels(session, [row.id for row in sample], now)
     # Each eligible transfer appears once, even when multiple cases refer to it.
     observations: list[tuple[bool, int, str | None, Decimal | None]] = []
     for tx_id, _, amount, currency, decision, score in sample:

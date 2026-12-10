@@ -371,3 +371,12 @@ A bank cannot change its payment flow to find out whether Saq Bol is worth a pil
 - **SOC:** one hold case per transfer (`trigger=remote_decoy`, category `remote_access`) and a stop-list signal with the new verified source `remote_decoy`, which opens the four-eyes proposal at once; a second officer still approves. Migration `0028_remote_decoy` widens the source check.
 - **Truth:** `POST /mobile/v1/protection/remote-session/ended` unmasks the client's decoys (`duress_state = "revealed"`, reason shown) and returns the calm kk/ru text. The app calls it when the native signal goes from live to idle and once at start when idle (an app restart during the session). Empty list = nothing to tell.
 - **Also fixed for duress holds:** the client's report list and the protection packet no longer show the SOC case of a masked transfer, whose description says "client shown an ordinary success".
+
+## Threshold simulator in SOC analytics (9 Dec 2026)
+
+`GET /mobile/v1/wallet/soc/threshold-simulation?days=&hold=&block=&limit=` replays the last N (default 500, max 2,000) transfers of the 7/30/90-day window under the current 40/75 and a proposed pair of cut-offs. Each transfer keeps its frozen initial `risk_score`; only the thresholds move, so the replay is deterministic and has no model or randomness in it.
+
+- Fraud = a live closed case labelled `confirmed_fraud` (same labels as the policy comparison). Everything else counts as honest, so "honest paused per 1,000" is an upper bound while labels are sparse.
+- "Stopped" means paused or blocked. Money sums are KZT only.
+- SOC cases per day = (pauses + blocks) / window days, or / the sample's own time span when the sample hit `limit`.
+- The wallet never recomputes: sliders re-query the endpoint on release, and the CSV and printed one-page report reuse that response.
