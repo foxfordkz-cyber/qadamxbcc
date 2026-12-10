@@ -439,7 +439,7 @@ function Arch({ p }: { p: Tr }) {
       </div>
       <div className="sh-pipe-col sh-in" style={d(5)}><small>{p(["Нәтиже", "Результат"])}</small>{tech.outputs.map(item => <span key={item[1]}>{p(item)}</span>)}</div>
     </div>
-    <p className="sh-foot sh-in" style={d(7)}>{p(tech.principle)} <span>{p(tech.infra)}</span></p>
+    <p className="sh-foot sh-in" style={d(7)}>{p(tech.principle)} <span>{p(tech.scale)} <code>{tech.scaleFile}</code></span><span>{p(tech.infra)}</span></p>
   </div>;
 }
 

@@ -34,7 +34,7 @@ test("evidence links point at files inside the repository", () => {
 
 test("every figure on the evidence and differences slides names a file that exists, on main", () => {
   const root = resolve(import.meta.dirname, "../..");
-  for (const { file } of [...pitch.proof.metrics, ...pitch.edge.items]) assert.ok(existsSync(resolve(root, file)), `${file} is missing`);
+  for (const { file } of [...pitch.proof.metrics, ...pitch.edge.items, { file: pitch.tech.scaleFile }]) assert.ok(existsSync(resolve(root, file)), `${file} is missing`);
   assert.match(pitch.REPO, /\/blob\/main\/$/);
 });
 

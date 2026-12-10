@@ -175,7 +175,9 @@ export const tech = {
   ] as { tone: "ok" | "hold" | "stop"; range: string; label: L }[],
   outputs: [["Клиентке себептер ҚАЗ / РУС", "Причины клиенту на ҚАЗ / РУС"], ["Жақын адамға Telegram", "Telegram близкому"], ["SOC-та іс және аудит журналы", "Дело в SOC и журнал аудита"]] as L[],
   principle: ["Шешімді ережелер қабылдайды, сондықтан әр балдың себебі бар. Модель тек балл қосады және жалғыз өзі бұғаттай алмайды.", "Решение принимают правила, поэтому у каждого балла есть причина. Модель только добавляет баллы и не может заблокировать в одиночку."],
-  infra: ["Docker Compose · Render (API, PostgreSQL, Redis) · Cloudflare Workers (сайт) · Capacitor (Android)", "Docker Compose · Render (API, PostgreSQL, Redis) · Cloudflare Workers (сайт) · Capacitor (Android)"],
+  infra: ["Docker Compose · Railway (API, PostgreSQL, Redis) · Cloudflare Workers (сайт) · Capacitor (Android)", "Docker Compose · Railway (API, PostgreSQL, Redis) · Cloudflare Workers (сайт) · Capacitor (Android)"],
+  scale: ["Күй PostgreSQL мен Redis-те, API процестермен кеңейеді: 2 процесс 50 сұраныс/с кезінде p95 66 мс (ноутбук, Railway-де өлшенбеген).", "Состояние в PostgreSQL и Redis, API масштабируется процессами: 2 процесса держат 50 запросов/с при p95 66 мс (ноутбук, на Railway не замерялось)."],
+  scaleFile: "docs/SCALABILITY.md",
 } as const;
 
 /** Test counts behind the "1 546" figure (./verify.sh and the Android unit suite, 10 Dec). */

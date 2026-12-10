@@ -526,3 +526,5 @@ body:has(.sh-root) { overflow: hidden; background: #DCDFE5; }
   .sh-duress-pin { opacity: 0; }
   .sh-duress-receipt, .sh-duress-server, .sh-duress-alert { opacity: 1; transform: none; }
 }
+.sh-foot code { color: var(--brand-text); font: 500 16px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.sh-arch .sh-foot { bottom: 36px; }
