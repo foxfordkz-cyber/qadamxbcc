@@ -25,7 +25,8 @@ from app.integrations.telegram.service import TrustedContactService, revoke_now
 from app.models import Account, Transaction, TransactionStatus
 
 LIMIT = 10
-TTL = timedelta(hours=24)
+TTL = timedelta(hours=24)  # a guest's personal data lives this long after joining
+LINK_TTL = timedelta(days=365)  # the QR itself is a standing link; guests cap at LIMIT
 PAYLOAD_PREFIX = "jury_"
 PAYLOAD_PATTERN = r"jury_[A-Za-z0-9_-]{22}"
 TOKEN_KEY = "bcc:jury-guardian:token:"
@@ -43,12 +44,12 @@ def _text(value: bytes | str) -> str:
 async def issue_token(redis: Redis, owner: uuid.UUID) -> tuple[str, datetime]:
     """A new link for this client; earlier links stay valid until they expire or are revoked."""
     token = secrets.token_urlsafe(16)  # 22 URL-safe characters
-    seconds = int(TTL.total_seconds())
+    seconds = int(LINK_TTL.total_seconds())
     digest = _digest(token)
     await redis.set(TOKEN_KEY + digest, str(owner), ex=seconds)
     await redis.sadd(OWNER_KEY + str(owner), digest)
     await redis.expire(OWNER_KEY + str(owner), seconds)
-    return PAYLOAD_PREFIX + token, utcnow() + TTL
+    return PAYLOAD_PREFIX + token, utcnow() + LINK_TTL
 
 
 async def revoke(session: AsyncSession, redis: Redis, owner: uuid.UUID) -> int:
