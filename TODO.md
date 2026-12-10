@@ -67,4 +67,5 @@
 - [x] **Homepage back to the 9 December version.** Plain feature cards, card hero, one green button (one-tap jury entry); layout fixes and 58 / 60 kept (`DECISIONS.md`).
 - [ ] **T33 on the Honor.** Record the WhatsApp and Telegram share sheet on the phone (`docs/screenshots/final/README.md`).
 - [x] **Render cold-start navigation.** Open the selected stand in the visitor's browser when the readiness route reports startup or a Render hibernation rate limit.
+- [x] **Pitch for the final.** /pitch has 16 slides in 300 s: duress PIN, three differences (kk with ru subtitles), held-out numbers with the synthetic caveat, December SOC features, and QR codes to the live demo and the jury entry. The PDFs and pptx were rebuilt from the live deck (`scripts/pitch-deck/`) and `docs/PITCH_5MIN_KK.md` was updated.
 - [ ] **Bank acceptance gates (external dependencies).** Customer/account authorization, authoritative device/deposit feeds, payment outbox adapter, real-data ML validation, SSO/MFA, immutable audit, HA/load testing and policy approval. See `docs/PILOT.md`; these require bank systems and sign-off, not synthetic demo credentials.

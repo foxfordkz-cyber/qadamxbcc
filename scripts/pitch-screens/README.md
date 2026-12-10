@@ -1,5 +1,7 @@
 # Питч на 10 слайдов со скриншотами
 
+> **10 декабря:** `deliverables/Saq-Bol-pitch-ru.pptx` и `-kk.pptx` теперь пересобираются из живого `/pitch` (16 слайдов) скриптами [`scripts/pitch-deck/`](../pitch-deck/README.md). Описанный ниже 10-слайдовый конвейер и `Saq-Bol-pitch-kk.html` — архив ноября, не для сцены.
+
 `deliverables/Saq-Bol-pitch-ru.pptx` и `Saq-Bol-pitch-kk.pptx` — питч, где каждый слайд построен на настоящих экранах продукта (телефон, анкета удержания, доверенное лицо, SOC, граф, QR для жюри). Восьмислайдовые `Saq-Bol-ru/kk.pptx` из `build-pitch.mjs` не тронуты: там экономика и справедливость.
 
 Тексты берутся из `frontend/src/content/pitch.json` (problem, decisions, pipeline, proof, pilot, ask) и из словаря в `build.js`; заметки докладчика — в каждом слайде.
