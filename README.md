@@ -79,6 +79,7 @@
 
 | Что | Где | Время |
 | --- | --- | --- |
+| Финальная 3D-презентация, 16 слайдов на казахском, работает без сети (→ / пробел, F — полный экран) | [HTML](deliverables/Saq-Bol-presentation-3D.html) · [PDF](deliverables/Saq-Bol-presentation-3D.pdf) · [текст выступления по этим слайдам](docs/PITCH_3D_KK.md) | 5 мин |
 | Питч: 16 анимированных слайдов на казахском (→ / пробел, F — полный экран, T — таймер, N — заметки) | [/pitch](https://saq-bol-bcc.zerdeliportald.workers.dev/pitch) · [на русском](https://saq-bol-bcc.zerdeliportald.workers.dev/pitch?lang=ru) · PDF [ҚАЗ](docs/pitch/Saq-Bol-pitch-kk.pdf) / [РУС](docs/pitch/Saq-Bol-pitch-ru.pdf) · pptx с заметками [ҚАЗ](deliverables/Saq-Bol-pitch-kk.pptx) / [РУС](deliverables/Saq-Bol-pitch-ru.pptx) · [текст выступления](docs/PITCH_5MIN_KK.md) | 5 мин |
 | Тур по продукту прямо в браузере, без входа | [Смотреть демо](https://saq-bol-bcc.zerdeliportald.workers.dev/mobile?tour=1) | 2 мин |
 | Настоящий сервер: роли, дела, граф, аналитика | [Стенд жюри](https://saq-bol-jury.up.railway.app/) → **«Открыть с историей»** | 5 мин |
