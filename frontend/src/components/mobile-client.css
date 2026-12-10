@@ -449,3 +449,19 @@ button.appbar-back:hover:not(:disabled) { background: var(--surface-3); }
 .bank-call-chip svg { color: var(--amber-ink); }
 .bank-call-chip.is-on { border-style: solid; border-color: var(--amber-ink); background: var(--amber-soft); color: var(--amber-ink); }
 .bank-call-chip.is-on:hover:not(:disabled) { border-color: var(--amber-ink); background: var(--amber-soft); }
+
+/* Pause sheet for older clients (10 Dec): the reasons sit right under the title as one-line
+   headlines, and a framed "Aa" in the sheet's own toolbar enlarges the text. */
+.mobile-cooling .ai-warning[data-pause-reasons] { margin: 14px 0 12px; padding: 16px 18px; }
+.mobile-cooling .ai-warning[data-pause-reasons] strong { font-size: 15px; }
+.mobile-cooling .ai-warning[data-pause-reasons] ul { list-style: none; padding-left: 0; margin-top: 10px; gap: 12px; }
+.mobile-cooling .ai-warning[data-pause-reasons] li { display: grid; gap: 4px; }
+.mobile-cooling .ai-warning[data-pause-reasons] li b { color: var(--ink); font-size: 19px; font-weight: 750; line-height: 1.28; letter-spacing: -.01em; }
+.mobile-cooling .ai-warning[data-pause-reasons] li span { font-size: 14px; line-height: 1.5; }
+.phone-text-size-labelled { display: inline-flex; align-items: center; justify-content: center; gap: 6px; flex-shrink: 0; min-height: 44px; min-width: 48px; padding: 0 12px; border: 1.5px solid var(--line-strong); border-radius: 999px; background: var(--surface); }
+.phone-text-size-labelled > span { font-size: 20px; font-weight: 750; line-height: 1; }
+.phone-text-size-labelled > small { font-size: 13px; font-weight: 650; white-space: nowrap; }
+.phone-text-size-labelled[aria-pressed="true"] { border-color: var(--emerald); }
+@media (max-width: 520px) { .phone-text-size-labelled > small { display: none; } }
+/* With large text the decorative frozen card gives its space to the reasons. */
+:root:has(.phone-text-size[aria-pressed="true"]) .mobile-cooling[data-step="intro"] .cooling-card { display: none; }

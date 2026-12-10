@@ -1,46 +1,46 @@
 * { box-sizing: border-box; }
 html { color-scheme: light; font: 100%/1.5 "Onest Variable", system-ui, sans-serif; }
-body { max-width: 84rem; margin: 0 auto; padding: 0 clamp(16px, 5vw, 72px) 32px; color: #191e1b; background: #f5f5f1; }
+body { max-width: 84rem; margin: 0 auto; padding: 0 clamp(16px, 5vw, 72px) 32px; color: #1d1d1e; background: #f5f5fa; }
 .mast { min-height: 68px; display: flex; align-items: center; justify-content: space-between; }
 .mast b { font-size: 20px; letter-spacing: -.055em; }
 .mast b span { font-weight: 420; color: #47544d; }
 button, summary, a { font: inherit; cursor: pointer; }
 button { min-height: 46px; border: 0; border-radius: 99px; padding: 10px 19px; font-weight: 620; }
 button:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid #087b5b; outline-offset: 3px; }
-.mast button { color: #075c46; border: 1px solid #d6dcd4; background: white; font-size: .86rem; }
-main { display: grid; grid-template-columns: minmax(0,1.16fr) minmax(0,1fr); border: 1px solid #d6dcd4; border-radius: 22px; overflow: hidden; background: white; }
-.room-art { position: relative; overflow: hidden; isolation: isolate; min-height: clamp(510px, 68svh, 690px); background: #233333; }
-.room-art picture, .room-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; }
-.room-art picture { z-index: -2; }
-.room-art::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, rgb(6 22 23 / .84), transparent 58%); }
-.room-caption { position: absolute; left: clamp(22px, 3.3vw, 50px); bottom: clamp(24px, 4vw, 60px); color: white; font-size: clamp(36px, 4.6vw, 70px); font-weight: 530; letter-spacing: -.06em; }
-.room-caption { line-height: .9; }
-.room-caption small { color: #e4e9e6; font-size: .32em; letter-spacing: .02em; }
+.mast button { color: #00875c; border: 1px solid #d1d5e5; background: white; font-size: .86rem; }
+main { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); border: 1px solid #e4e7f0; border-radius: 32px; overflow: hidden; background: white; }
+/* Bank look (10 Dec): a light panel with the SOC's 3D shield instead of a stock photo. */
+.room-art { position: relative; overflow: hidden; isolation: isolate; min-height: clamp(510px, 68svh, 690px); background: radial-gradient(120% 90% at 70% 20%, #d9f3e8 0%, #ecf8f3 45%, #f5f5fa 100%); }
+.room-art img { position: absolute; left: 50%; top: 42%; width: min(62%, 384px); height: auto; transform: translate(-50%, -50%); filter: drop-shadow(0 24px 40px rgb(0 135 92 / .18)); }
+.room-caption { position: absolute; left: clamp(22px, 3.3vw, 50px); bottom: clamp(24px, 4vw, 56px); color: #0b3d2c; font-size: clamp(30px, 3.4vw, 52px); font-weight: 700; letter-spacing: -.045em; }
+.room-caption { line-height: 1; }
+.room-caption small { display: inline-block; margin-top: 10px; color: #4b5563; font-size: max(14px, .32em); font-weight: 500; letter-spacing: 0; }
 .room-content { padding: clamp(28px, 3.8vw, 62px); align-self: center; min-width: 0; }
 h1 { margin: 0 0 15px; font-size: clamp(33px, 4vw, 62px); letter-spacing: -.06em; line-height: 1.03; }
 p { color: #515d56; margin: .75rem 0; }
-.room-sample { color: #075c46; font-weight: 630; font-size: .91rem; }
-.one-tap { margin: 18px 0 6px; padding: 18px; border-radius: 20px; background: #e9f5ef; }
+.room-sample { color: #00875c; font-weight: 630; font-size: .91rem; }
+.one-tap { margin: 18px 0 6px; padding: 18px; border-radius: 20px; background: #e9f7f1; }
 .one-tap h2 { margin: 0 0 4px; font-size: 1.05rem; }
 .one-tap p { margin: 0 0 12px; color: #3f5249; font-size: .92rem; }
 .one-tap-roles { display: grid; gap: 8px; }
 .one-tap-roles form { margin: 0; }
-.one-tap-roles button { width: 100%; background: #087b5b; color: white; }
-.one-tap-roles button:hover { background: #075c46; }
+.one-tap-roles button { width: 100%; border-radius: 12px; background: #00875c; color: white; }
+.one-tap-roles button:hover { background: #007a53; }
 .room-actions { display: grid; gap: 8px; margin: 20px 0; }
 .room-actions form { margin: 0; }
-.room-actions button { width: 100%; background: white; border: 1px solid #bcc8bf; color: #29372f; }
-.room-actions form:first-child button { background: #202723; border-color: #202723; color: white; }
-.room-actions form:first-child button:hover { background: #144639; }
+.room-actions button { width: 100%; border-radius: 12px; background: white; border: 1px solid #d1d5e5; color: #1d1d1e; }
+/* One primary action per screen: the one-tap roles. The room buttons are secondary. */
+.room-actions form:first-child button { border-color: #00875c; color: #00875c; }
+.room-actions button:hover { background: #f5f5fa; }
 details { border-block: 1px solid #d6dcd4; }
-summary { padding: 14px 0; color: #075c46; font-weight: 620; }
+summary { padding: 14px 0; color: #00875c; font-weight: 620; }
 dl { margin: 0 0 16px; }
 dl > div { padding: 10px 0; border-top: 1px solid #e4e8e2; }
 dt { font-weight: 680; }
 dd { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0; }
 dd small { color: #515d56; }
 code { overflow-wrap: anywhere; color: #252c28; }
-a { display: inline-flex; align-items: center; min-height: 44px; color: #075c46; text-underline-offset: 3px; }
+a { display: inline-flex; align-items: center; min-height: 44px; color: #00875c; text-underline-offset: 3px; }
 .room-expiry { margin-top: 16px; font-size: .86rem; }
 html[data-language=kk] [lang=ru], html[data-language=ru] [lang=kk] { display: none; }
 html:not([data-language]) [lang=ru]::before { content: " / "; }
@@ -48,12 +48,13 @@ html:not([data-language]) [lang=ru]::before { content: " / "; }
   body { max-width: 34rem; }
   .mast { min-height: 56px; }
   main { grid-template-columns: minmax(0,1fr); }
-  .room-art { min-height: 0; height: clamp(135px, 22svh, 195px); }
-  .room-art img { object-position: 50% 36%; }
-  .room-caption { left: 20px; bottom: 12px; font-size: 31px; }
+  main { border-radius: 24px; }
+  .room-art { min-height: 0; height: clamp(150px, 24svh, 200px); }
+  .room-art img { left: auto; right: 6%; top: 50%; width: auto; height: 78%; transform: translateY(-50%); }
+  .room-caption { left: 20px; bottom: 18px; font-size: 26px; max-width: 60%; }
   .room-content { padding: 22px clamp(16px, 4.5vw, 26px); }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .room-art picture { animation: room-photo 1.2s ease-out both; }
+  .room-art img { animation: room-photo 1.2s ease-out both; }
 }
-@keyframes room-photo { from { transform: scale(1.035); } to { transform: scale(1); } }
+@keyframes room-photo { from { opacity: 0; } to { opacity: 1; } }
