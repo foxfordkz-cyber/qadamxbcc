@@ -3,8 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowRight, Banknote, BarChart3, Check, ChevronLeft, ChevronRight, Database, Download, FileText, Globe2,
-  MessageSquareText, Network, Pause, Play, RotateCcw, Scale, ShieldAlert, StickyNote, Undo2,
+  ArrowRight, Banknote, BarChart3, BellRing, Check, ChevronLeft, ChevronRight, Database, Download, FileText, Globe2,
+  MessageSquareText, MonitorSmartphone, Network, Pause, Play, RotateCcw, Scale, ShieldAlert, StickyNote, Undo2, Users,
 } from "lucide-react";
 import { useLocale } from "@/lib/i18n";
 import { landingText, type LandingKey } from "@/lib/landing-copy";
@@ -24,7 +24,8 @@ import "./pitch-site.css";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const GITHUB = "https://github.com/foxfordkz-cyber/qadamxbcc";
-const featureIcons = [BarChart3, Database, Banknote, Scale, Globe2, Network, Undo2, FileText];
+// One icon per bank.features entry, in order; the first three are the December SOC additions.
+const featureIcons = [Users, BellRing, MonitorSmartphone, BarChart3, Database, Banknote, Scale, Globe2, Network, Undo2, FileText];
 const nav = [["navProblem", "#problem"], ["navHow", "#how"], ["navValue", "#value"], ["navBank", "#bank"], ["navTech", "#tech"], ["navProof", "#proof"], ["navPilot", "#pilot"]] as const;
 function Phone({ src, alt }: { src: string; alt: string }) {
   return <div className="ps-phone"><div className="ps-phone-screen"><img src={`${BASE}${src}`} alt={alt} loading="lazy" decoding="async" /></div></div>;

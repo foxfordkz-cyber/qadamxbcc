@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
-  ArrowRight, Banknote, BarChart3, Check, ChevronLeft, ChevronRight, Expand, FileText, Fingerprint, Globe2, KeyRound,
-  Mail, MonitorSmartphone, Pause, PhoneCall, Play, RotateCcw, Scale, ShieldAlert, StickyNote, X,
+  ArrowRight, BarChart3, BellRing, Check, ChevronLeft, ChevronRight, Expand, FileText, Fingerprint, KeyRound,
+  Lock, Mail, MonitorSmartphone, Pause, PhoneCall, Play, RotateCcw, ShieldAlert, StickyNote, Users, X,
 } from "lucide-react";
 import { useLocale } from "@/lib/i18n";
 import { landingText, type LandingKey } from "@/lib/landing-copy";
-import { bank, hero, hold, how, pilot, problem, proof, tech, value, type L } from "@/content/pitch-site";
+import { bank, duress, edge, hero, hold, how, pilot, problem, proof, tech, testCounts as TEST_COUNTS, value, type L } from "@/content/pitch-site";
 import QRCode from "qrcode";
 import { BrandMark } from "./brand-mark";
 import { CountUp } from "./count-up";
@@ -27,20 +27,22 @@ const H = 1080;
 
 type Slide = { id: string; tone: "deep" | "light"; seconds: number; note: L };
 
-/** 14 slides, 300 seconds. Notes are what the speaker says (see docs/PITCH_5MIN_KK.md). */
+/** 16 slides, 300 seconds. Notes are what the speaker says (see docs/PITCH_5MIN_KK.md). */
 const SLIDES: Slide[] = [
   { id: "cover", tone: "deep", seconds: 20, note: ["Қайырлы күн. Біз — Saq Bol. Алаяққа аударымды ақша шотта тұрғанда тоқтатамыз.", "Добрый день. Мы — Saq Bol. Останавливаем перевод мошеннику, пока деньги ещё на счёте."] },
-  { id: "scam", tone: "light", seconds: 25, note: ["Нацбанк: 80 871 инцидент. Сценарий бір: «банктің қауіпсіздік қызметі» қоңырау шалып, ақшаны «қауіпсіз шотқа» аудартады.", "Нацбанк: 80 871 инцидент. Сценарий один: «служба безопасности банка» звонит и уводит деньги на «безопасный счёт»."] },
-  { id: "blind", tone: "light", seconds: 20, note: ["SMS-код дұрыс, құрылғы өзінікі — антифрод үшін бәрі қалыпты. BCC ережесі дұрыс, бірақ қоңырау кезінде жұмыс істемейді.", "Код верный, устройство своё — для антифрода всё нормально. Правило BCC верное, но во время звонка не работает."] },
-  { id: "layers", tone: "deep", seconds: 25, note: ["Әр аударым төрт қабаттан өтеді. Ережелер шешеді, ML ең көбі +15 балл. 40–74 балл — 15 минут кідіріс.", "Каждый перевод проходит четыре слоя. Решают правила, ML максимум +15. 40–74 балла — пауза 15 минут."] },
+  { id: "scam", tone: "light", seconds: 20, note: ["Нацбанк: 80 871 инцидент. Сценарий бір: «банктің қауіпсіздік қызметі» қоңырау шалып, ақшаны «қауіпсіз шотқа» аудартады.", "Нацбанк: 80 871 инцидент. Сценарий один: «служба безопасности банка» звонит и уводит деньги на «безопасный счёт»."] },
+  { id: "blind", tone: "light", seconds: 15, note: ["SMS-код дұрыс, құрылғы өзінікі — антифрод үшін бәрі қалыпты. BCC ережесі дұрыс, бірақ қоңырау кезінде жұмыс істемейді.", "Код верный, устройство своё — для антифрода всё нормально. Правило BCC верное, но во время звонка не работает."] },
+  { id: "layers", tone: "deep", seconds: 20, note: ["Әр аударым төрт қабаттан өтеді. Ережелер шешеді, ML ең көбі +15 балл. 40–74 балл — 15 минут кідіріс.", "Каждый перевод проходит четыре слоя. Решают правила, ML максимум +15. 40–74 балла — пауза 15 минут."] },
   { id: "demo", tone: "light", seconds: 30, note: ["Бір аударым — бес экран: қоңырау, кідіріс, «банк маған қоңырау шалып тұр ма?», жақын адам, ақша орнында.", "Один перевод — пять экранов: звонок, пауза, «банк мне звонит?», близкий, деньги на месте."] },
   { id: "freeze", tone: "deep", seconds: 15, note: ["Бұл — басты сәт. Карта мұздайды, ақша шотта қалады.", "Это главный момент. Карта замерзает, деньги остаются на счёте."] },
   { id: "family", tone: "light", seconds: 20, note: ["Немересі Telegram-да хабар алады. Ақшаға билігі жоқ, бірақ «Бұл алаяқтар» деген жауабы растауды бұғаттайды.", "Внук получает сообщение в Telegram. Деньгами не распоряжается, но ответ «Это мошенники» блокирует подтверждение."] },
-  { id: "drops", tone: "light", seconds: 25, note: ["Бір құрбан — желінің бөлігі. 30 минутта 13 жіберуші бір хабқа. SOC хабты белгілейді.", "Одна жертва — часть сети. 13 отправителей за 30 минут на один хаб. SOC помечает хаб."] },
-  { id: "soc", tone: "deep", seconds: 20, note: ["Оператор бүкіл желіні көреді: аналитика 7/30/90 күн, CSV, екі тараптың түсіндірмесі, банкомат, жалған домендер.", "Оператор видит всю сеть: аналитика 7/30/90 дней, CSV, объяснения обеих сторон, банкомат, поддельные домены."] },
-  { id: "value", tone: "light", seconds: 25, note: ["BCC не алады: ақша шоттан шықпайды, ереже дәл сәтте жұмыс істейді, SOC жылдам, зейнеткерлерге түсінікті, банк өзегіне тимейміз.", "Что получает BCC: деньги не уходят, правило срабатывает вовремя, SOC быстрее, понятно пенсионерам, ядро банка не трогаем."] },
-  { id: "arch", tone: "light", seconds: 25, note: ["FastAPI, PostgreSQL 16, Redis 7, NetworkX. Скоринг өзегі p95 — 5 мс. Әр балдың себебі бар.", "FastAPI, PostgreSQL 16, Redis 7, NetworkX. Ядро скоринга p95 — 5 мс. У каждого балла есть причина."] },
-  { id: "proof", tone: "deep", seconds: 20, note: ["58/60 тоқтатылды. 26 қарашада нақты Honor телефоны мен Telegram-да 900 000 ₸ шотта қалды.", "58/60 остановлено. 26 ноября на настоящем Honor и в Telegram 900 000 ₸ остались на счёте."] },
+  { id: "duress", tone: "deep", seconds: 15, note: ["Қорқытып тұрса, клиент дабыл PIN-ін енгізеді. Алаяқ әдеттегі чекті көреді, ақша шотта, SOC дабыл алды. Қашықтан басқаруда да солай.", "Если запугивают, клиент вводит тревожный PIN. Мошенник видит обычный чек, деньги на счёте, SOC получил тревогу. При удалённом доступе — так же."] },
+  { id: "drops", tone: "light", seconds: 20, note: ["Бір құрбан — желінің бөлігі. 30 минутта 13 жіберуші бір хабқа. SOC хабты белгілейді.", "Одна жертва — часть сети. 13 отправителей за 30 минут на один хаб. SOC помечает хаб."] },
+  { id: "soc", tone: "deep", seconds: 15, note: ["Оператор бүкіл желіні көреді: аналитика 7/30/90 күн, CSV, екі тараптың түсіндірмесі, банкомат, жалған домендер.", "Оператор видит всю сеть: аналитика 7/30/90 дней, CSV, объяснения обеих сторон, банкомат, поддельные домены."] },
+  { id: "value", tone: "light", seconds: 20, note: ["BCC не алады: ақша шоттан шықпайды, ереже дәл сәтте жұмыс істейді, SOC жылдам, зейнеткерлерге түсінікті, банк өзегіне тимейміз.", "Что получает BCC: деньги не уходят, правило срабатывает вовремя, SOC быстрее, понятно пенсионерам, ядро банка не трогаем."] },
+  { id: "arch", tone: "light", seconds: 20, note: ["FastAPI, PostgreSQL 16, Redis 7, NetworkX. Скоринг өзегі p95 — 5 мс. Әр балдың себебі бар.", "FastAPI, PostgreSQL 16, Redis 7, NetworkX. Ядро скоринга p95 — 5 мс. У каждого балла есть причина."] },
+  { id: "edge", tone: "light", seconds: 20, note: ["Үш айырмашылық: модель көрмеген күндер; ақшаны сервер ұстайды; шек оқу күндерінен. Синтетика екенін айтыңыз.", "Три отличия: дни, которых модель не видела; деньги держит сервер; порог с обучающих дней. Скажите, что данные синтетические."] },
+  { id: "proof", tone: "deep", seconds: 20, note: ["Модель көрмеген 31–45 күндерде алаяқтар ақшасының 89,5 %-ы тоқтатылды, адал аударымның 2,8 %-ы ғана кідіртілді. Синтетика. 26 қарашада нақты Honor мен Telegram-да 900 000 ₸ шотта қалды.", "На днях 31–45, которых модель не видела, остановлено 89,5 % денег мошенников, на паузу ушло только 2,8 % честных. Синтетика. 26 ноября на настоящем Honor и в Telegram 900 000 ₸ остались на счёте."] },
   { id: "plan", tone: "light", seconds: 15, note: ["Shadow-пилот, үш ай: алдымен көлеңкеде есептейміз, содан кейін салыстырамыз, соңында клиенттердің бір бөлігіне қосамыз. BCC-тен үш нәрсе керек.", "Shadow-пилот, три месяца: сначала считаем в тени, затем сравниваем, потом включаем для части клиентов. От BCC нужны три вещи."] },
   { id: "close", tone: "deep", seconds: 15, note: ["(Баяу:) Алаяқ адамды көндіре алады. Saq Bol сол адамға 15 минут, қасында жақын адамды және бүкіл желіні көретін операторды береді. Рақмет!", "(Медленно:) Мошенник может уговорить человека. Saq Bol даёт ему 15 минут, близкого рядом и оператора, который видит всю сеть. Спасибо!"] },
 ];
@@ -167,10 +169,12 @@ export function PitchShow() {
         {item.id === "demo" && <Demo on={on("demo")} p={p} />}
         {item.id === "freeze" && <Freeze on={on("freeze")} near={near("freeze")} p={p} LT={LT} />}
         {item.id === "family" && <Family p={p} />}
+        {item.id === "duress" && <Duress on={on("duress")} p={p} />}
         {item.id === "drops" && <Drops on={on("drops")} near={near("drops")} LT={LT} p={p} />}
         {item.id === "soc" && <Soc p={p} />}
         {item.id === "value" && <Value p={p} />}
         {item.id === "arch" && <Arch p={p} />}
+        {item.id === "edge" && <Edge p={p} />}
         {item.id === "proof" && <Proof on={on("proof")} p={p} />}
         {item.id === "plan" && <Plan p={p} />}
         {item.id === "close" && <Close p={p} />}
@@ -352,6 +356,26 @@ function Family({ p }: { p: Tr }) {
   </div>;
 }
 
+/* 08 · Duress PIN: the watcher sees a receipt, the server holds the money, the SOC gets the alarm */
+function Duress({ on, p }: { on: boolean; p: Tr }) {
+  const step = useCycle(on, 3, 2800);
+  return <div className="sh-split sh-duress">
+    <div>
+      <Title kicker={p(duress.eyebrow)} light>{p(duress.title)}</Title>
+      <ol className="sh-freeze-steps sh-duress-steps">{duress.steps.map((item, i) => <li key={item[1]} className={i <= step ? "is-on" : undefined}><span>{String(i + 1).padStart(2, "0")}</span>{p(item)}</li>)}</ol>
+      <p className="sh-lead sh-in" style={d(4)}>{p(duress.sub)}</p>
+    </div>
+    <div className="sh-duress-scene" data-step={step} aria-hidden="true">
+      <div className="sh-duress-phone">
+        <div className="sh-duress-pin"><small>PIN</small><span>{[0, 1, 2, 3].map(k => <i key={k} />)}</span></div>
+        <div className="sh-duress-receipt"><b><Check size={40} /></b><strong>{p(duress.receipt)}</strong><small>450 000 ₸</small></div>
+      </div>
+      <div className="sh-duress-server"><Lock size={24} />{p(duress.held)}</div>
+      <div className="sh-duress-alert"><ShieldAlert size={24} />{p(duress.alert)}</div>
+    </div>
+  </div>;
+}
+
 /* 08 · The drop network in 3D */
 function Drops({ on, near, LT, p }: { on: boolean; near: boolean; LT: LTr; p: Tr }) {
   const stage = useCycle(on, 4, 3800) as DropStage;
@@ -368,7 +392,7 @@ function Drops({ on, near, LT, p }: { on: boolean; near: boolean; LT: LTr; p: Tr
 
 /* 09 · SOC: the screen tilts in, the capabilities float around it */
 function Soc({ p }: { p: Tr }) {
-  const icons = [BarChart3, Network3, Banknote, Scale, Globe2];
+  const icons = [Users, BellRing, MonitorSmartphone, BarChart3, Network3];
   return <div className="sh-soc">
     <Title kicker={p(bank.eyebrow)} light>{p(bank.title)}</Title>
     <div className="sh-soc-scene">
@@ -415,23 +439,44 @@ function Arch({ p }: { p: Tr }) {
       </div>
       <div className="sh-pipe-col sh-in" style={d(5)}><small>{p(["Нәтиже", "Результат"])}</small>{tech.outputs.map(item => <span key={item[1]}>{p(item)}</span>)}</div>
     </div>
-    <p className="sh-foot sh-in" style={d(7)}>{p(tech.principle)} <span>{p(tech.infra)}</span></p>
+    <p className="sh-foot sh-in" style={d(7)}>{p(tech.principle)} <span>{p(tech.scale)} <code>{tech.scaleFile}</code></span><span>{p(tech.infra)}</span></p>
+  </div>;
+}
+
+/* Three differences: Kazakh first, Russian underneath, whatever the switcher says */
+function Edge({ p }: { p: Tr }) {
+  return <div className="sh-edge-slide">
+    <Title kicker={p(edge.eyebrow)}>{edge.title[0]} <small className="sh-sub-ru">{edge.title[1]}</small></Title>
+    <ol className="sh-edges">{edge.items.map((item, i) => <li key={item.file + i} className="sh-in" style={d(2 + i)}>
+      <span>{i + 1}</span>
+      <b>{item.title[0]}</b>
+      <small className="sh-sub-ru">{item.title[1]}</small>
+      <p>{item.text[0]}</p>
+      <p className="sh-sub-ru">{item.text[1]}</p>
+      <em><FileText size={14} />{item.file}</em>
+    </li>)}</ol>
+    <p className="sh-foot sh-in" style={d(6)}>{p(edge.caveat)}</p>
   </div>;
 }
 
 /* 12 · Evidence: every figure gets its own picture */
 function MetricArt({ i, p }: { i: number; p: Tr }) {
-  if (i === 0 || i === 1) {
-    const lit = i === 0 ? 57 : 4;
-    return <div className={`sh-dots${i === 1 ? " is-hold" : ""}`} aria-hidden="true">{Array.from({ length: 60 }, (_, k) => <i key={k} className={k < lit ? "on" : undefined} style={{ "--k": k } as CSSProperties} />)}</div>;
-  }
+  // 0: share of fraud money stopped; 1: honest transfers paused (of 100); 2: honest transfers blocked (of 1 000).
+  if (i === 0) return <div className="sh-bars" aria-hidden="true">
+    <span style={{ "--w": "89.5%" } as CSSProperties}><b>89,5 %</b>{p(["тоқтатылды", "остановлено"])}</span>
+    <span className="is-http" style={{ "--w": "10.5%" } as CSSProperties}><b>10,5 %</b>{p(["өтіп кетті", "прошло"])}</span>
+  </div>;
+  if (i === 1) return <div className="sh-dots sh-dots-100 is-hold" aria-hidden="true">{Array.from({ length: 100 }, (_, k) => <i key={k} className={k < 3 ? "on" : undefined} style={{ "--k": k * 8 } as CSSProperties} />)}</div>;
   if (i === 2) return <div className="sh-bars" aria-hidden="true">
+    <span className="is-http" style={{ "--w": "99.9%" } as CSSProperties}><b>99,9 %</b>{p(["өтті", "прошло"])}</span>
+    <span className="is-block" style={{ "--w": "1.2%" } as CSSProperties}><b>0,086 %</b>{p(["бұғатталды", "заблокировано"])}</span>
+  </div>;
+  if (i === 3) return <div className="sh-bars" aria-hidden="true">
     <span style={{ "--w": "10%" } as CSSProperties}><b>5 мс</b>{p(["өзек", "ядро"])}</span>
     <span className="is-http" style={{ "--w": "99%" } as CSSProperties}><b>99 мс</b>HTTP + PostgreSQL</span>
   </div>;
-  if (i === 3) return <div className="sh-dots sh-dots-wide" aria-hidden="true">{Array.from({ length: 114 }, (_, k) => <i key={k} className={k < 91 ? "on" : undefined} style={{ "--k": k * 0.6 } as CSSProperties} />)}</div>;
   if (i === 4) return <div className="sh-stackbar" aria-hidden="true">
-    {([["Backend", 1162], ["Frontend", 239], ["Android", 81]] as const).map(([name, n], k) => <span key={name} style={{ flexGrow: n, "--k": k } as CSSProperties}><b>{n}</b>{name}</span>)}
+    {TEST_COUNTS.map(([name, n], k) => <span key={name} style={{ flexGrow: n, "--k": k } as CSSProperties}><b>{n}</b>{name}</span>)}
   </div>;
   return <div className="sh-chain" aria-hidden="true">{["Honor X6", "Telegram", "SOC", p(["Ақша орнында", "Деньги на месте"])].map((step, k) => <span key={step} style={{ "--k": k } as CSSProperties}>{step}</span>)}</div>;
 }
@@ -493,8 +538,8 @@ function Close({ p }: { p: Tr }) {
       </a>
     </div>
     <div className="sh-closing-qr sh-in" style={d(4)}>
-      <Qr url={`${site}/mobile?tour=1`} label={p(["Демоны көру", "Смотреть демо"])} hint={p(["2 минут, кірусіз", "2 минуты, без входа"])} />
-      <Qr url={`${site}/download/android`} label="Android" hint={p(["APK 2.9 жүктеу", "Скачать APK 2.9"])} />
+      <Qr url={`${site}/demo/live${p(["", "?lang=ru"])}`} label={p(["Тікелей демо", "Живое демо"])} hint={p(["Клиент, жақын адам, SOC", "Клиент, близкий, SOC"])} />
+      <Qr url={`${site}/connect?stand=jury-officer`} label={p(["Жюри ретінде", "Вход жюри"])} hint={p(["Бір рет басу, құпиясөзсіз", "Одно нажатие, без пароля"])} />
     </div>
     <ul className="sh-crew">{pilot.team.map((member, i) => <li key={member.name[1]} className="sh-in" style={d(5 + i)}>
       <span aria-hidden="true">{p(member.name).slice(0, 1)}</span><b>{p(member.name)}</b><small>{p(member.role)}</small>

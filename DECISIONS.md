@@ -389,6 +389,23 @@ Outside feedback on the morning before the final: the homepage got worse and no 
 - Kept from later work: the layout and contrast fixes (`f1510bc`), "58 / 60" after model v4 (`805fc50`), and the one-tap jury entry. In the hero it is the only green button; the tour is the outlined one and "Попробовать как клиент" is a text link under them. Without the demo flag the hero keeps "Скачать для Android".
 - The duress PIN, stop-list, rules, early warning and threshold simulator stay in the product, the pitch and the SOC; only their homepage cards are gone.
 
+## Pitch for the final: 16 slides, held-out numbers, offline copies from the live deck (10 Dec 2026)
+
+Two tasks for the final: update /pitch and show the three differences with honest numbers.
+
+- **Two slides added; still 300 seconds.**
+  - Slide 8, duress PIN: an animated phone goes from PIN to an ordinary «Аударым жіберілді» receipt, then «деньги на счёте» and the SOC alarm appear.
+  - Slide 13, three differences from `STAGE_STORY.md` §4: Kazakh first with Russian underneath, whatever the switcher says, because the slide is read aloud in Kazakh.
+  - To pay for them, seven slides lost 5 s each: scam, blind, layers, drops, SOC, value, arch.
+- **No names of other teams on slides.** The differences are worded as what we do, not as attacks on others.
+- **Headline numbers are the held-out ones:** 89,5 % of fraud money, 2,8 % honest pauses and 0,086 % false blocks, all on days 31–45, each with «синтетика» on the slide. 58/60 from the stand stays on the homepage and in the Q&A, not as the pitch headline.
+  - A test now fails if a figure's file is missing on disk or if «95 % точности» or «готово к продакшену» appears.
+- **Evidence links point at `main`** instead of the 26 Nov `codex/final-nov26` branch. On that branch `MODEL_EVALUATION.md` has no v4 numbers and `STAGE_STORY.md` does not exist.
+- **SOC and value slides now carry the December features:** four-eyes stop-list, warning other victims of a hub, the remote-access decoy, and client rules (new-payee limit, no night transfers, loan lock).
+- **The closing QRs are the live demo and the one-tap jury entry** (`/connect?stand=jury-officer`). The Android download QR is dropped: the APK is frozen and the download page is one tap from the site.
+- **PDF and pptx are screenshots of the live deck** (`scripts/pitch-deck/`), so they cannot drift from `/pitch` in content. Each pptx slide has its speaker note.
+  - The cost: the pptx is not editable text. Accepted for an offline fallback.
+
 ## SOC on a projector (10 Dec 2026)
 
 Checked as `admin_demo` on a local gateway (SQLite, seeded demo) at 1280×720 and 1920×1080, ru and kk; Railway is not reachable from the agent session. Screenshots: `docs/screenshots/final/soc-projector/`.
