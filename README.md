@@ -182,7 +182,7 @@ flowchart LR
 | Скорость оценки | p95 ядра 5,00 мс, полный HTTP-запрос с PostgreSQL 98,86 мс | 500 вызовов, реальный Redis, Ryzen 5 7535HS ([PERFORMANCE.md](docs/PERFORMANCE.md)) |
 | Живой сценарий на телефоне | 900 000 ₸ на паузе, близкий в Telegram ответил «есть подозрение», SOC закрыл дело, клиент отменил перевод, баланс не изменился | Honor X6, настоящий Telegram Bot API, PostgreSQL ([приёмка 26 ноября](docs/FINAL_RELEASE_ACCEPTANCE_2026_11_26_RU.md)) |
 | Реальные данные ULB (Kaggle) | 91 из 114 мошеннических при 1,3 ложных тревоги на 1 000 честных | Открытый набор европейских карточных операций ([REAL_DATA_ULB_RU.md](docs/REAL_DATA_ULB_RU.md)) |
-| Автотесты | Backend 1 176 (и 40 пропущенных), frontend 264, Android 81 | `./verify.sh` и `npm test`, прогон 10 декабря 2026 |
+| Автотесты | Backend 1 176 (и 40 пропущенных), frontend 264, Android 94 | `./verify.sh` и `npm test`, прогон 10 декабря 2026 |
 
 ## Проверено вживую · Нақты тексерілді
 
