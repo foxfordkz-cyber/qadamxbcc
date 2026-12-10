@@ -169,7 +169,8 @@ try {
   assert.deepEqual(team, release);
   const legacy = await (await fetch("/downloads/legacy-website-2.9.json")).json();
   assert.equal(legacy.package, "kz.qadamx.bccshield.website");
-  assert.ok(installerHtml.includes(legacy.url));
+  // The installer offers only the current build: an old APK talks to a retired server.
+  assert.ok(!installerHtml.includes(legacy.url), "the installer must not link the legacy APK");
   assert.equal(createHash("sha256").update(Buffer.from(await apk.arrayBuffer())).digest("hex"), release.apk_sha256);
   for (const pathname of ["/", "/mobile"]) {
     assert.ok((await (await fetch(pathname)).text()).includes('href="/download/android'), `${pathname} is missing the installer link`);

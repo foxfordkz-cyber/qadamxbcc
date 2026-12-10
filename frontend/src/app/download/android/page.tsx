@@ -6,7 +6,6 @@ import { BrandMark } from "@/components/brand-mark";
 import { LanguageSwitch } from "@/components/language-switch";
 import { LocaleProvider, useLocale } from "@/lib/i18n";
 import release from "../../../../public/downloads/current.json";
-import legacy from "../../../../public/downloads/legacy-website-2.9.json";
 import "./installer.css";
 
 const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
@@ -73,10 +72,6 @@ function Installer() {
         <a href={walletEntry("wallet")}>{kk ? "Командалық әмиянды ашу" : "Открыть командный кошелёк"}</a>
       </details>
       <details><summary>{kk ? "APK файлын тексеру" : "Проверить файл APK"}</summary><p>SHA-256</p><code>{release.apk_sha256}</code></details>
-      <details><summary>{kk ? "Сайттың бұрынғы нұсқасы орнатылған ба?" : "Уже установлен прежний кошелёк с сайта?"}</summary>
-        <p>{kk ? "Жаңа дизайн командалық қолданбада. Бұрынғы сайт нұсқасы бөлек орнатылған күйінде қалады." : "Новый дизайн доступен в командном приложении. Прежняя версия с сайта сохраняется отдельно."}</p>
-        <a download href={base + legacy.url}>{kk ? "Бұрынғы APK" : "Прежний APK"} · {legacy.version} ({legacy.versionCode})</a>
-      </details>
       <a className="installer-browser" href="https://saq-bol-jury.up.railway.app/">{kk ? "Бөлек қазылар бөлмесі · деректері басқа" : "Отдельная комната жюри · другие данные"}<ArrowUpRight aria-hidden size={17} /></a>
     </section>
   </main>;
