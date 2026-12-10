@@ -180,8 +180,8 @@ export const tech = {
   scaleFile: "docs/SCALABILITY.md",
 } as const;
 
-/** Test counts behind the "1 546" figure (./verify.sh and the Android unit suite, 10 Dec). */
-export const testCounts = [["Backend", 1188], ["Frontend", 264], ["Android", 94]] as const;
+/** Test counts behind the "1 536" figure (./verify.sh and the Android unit suite, 10 Dec). */
+export const testCounts = [["Backend", 1176], ["Frontend", 266], ["Android", 94]] as const;
 
 export const proof = {
   eyebrow: ["Дәлелдер", "Доказательства"],
@@ -191,7 +191,7 @@ export const proof = {
     { value: "2,8 %", label: ["адал аударым қысқа сауалнамаға кідіртілді · сол күндер", "честных переводов поставлено на паузу с короткой анкетой · те же дни"], file: "docs/MODEL_EVALUATION.md" },
     { value: "0,086 %", label: ["адал аударым артық бұғатталды · сол күндер", "честных переводов заблокировано лишний раз · те же дни"], file: "docs/MODEL_EVALUATION.md" },
     { value: "5 мс", label: ["скоринг өзегінің p95; HTTP және PostgreSQL арқылы — 99 мс", "p95 ядра скоринга; через HTTP и PostgreSQL — 99 мс"], file: "docs/evidence/performance-active-hold-20261120.json" },
-    { value: "1 546", label: ["автотест: 1 188 backend, 264 frontend, 94 Android", "автотестов: 1 188 backend, 264 frontend, 94 Android"], file: "verify.sh" },
+    { value: "1 536", label: ["автотест: 1 176 backend, 266 frontend, 94 Android", "автотестов: 1 176 backend, 266 frontend, 94 Android"], file: "verify.sh" },
     { value: "900 000 ₸", label: ["нақты Honor телефоны мен Telegram арқылы: жақын адам ескертті, SOC шешті, ақша шотта қалды", "через настоящий Honor и Telegram: близкий предупредил, SOC разобрал, деньги остались на счёте"], file: "docs/FINAL_RELEASE_ACCEPTANCE_2026_11_26_RU.md" },
   ] as { value: string; label: L; file: string }[],
   note: ["Алғашқы үш сан — өз генераторымыздағы синтетикалық банкта (3 000 клиент, 45 күн): модель 1–30 күндерде оқытылды, өлшем тек 31–45 күндерде. Бұл банк деректері емес.", "Первые три цифры — на синтетическом банке нашего генератора (3 000 клиентов, 45 дней): модель обучена на днях 1–30, замер только на днях 31–45. Это не данные банка."],

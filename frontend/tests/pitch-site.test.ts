@@ -44,5 +44,5 @@ test("headline numbers are the held-out ones and carry the synthetic-data caveat
   const flat = JSON.stringify(pitch);
   assert.match(flat, /синтетика/);
   assert.doesNotMatch(flat, /95 % точност|production ready|готово к продакшену/i);
-  assert.equal(pitch.testCounts.reduce((sum, [, n]) => sum + n, 0), 1546);
+  assert.equal(pitch.testCounts.reduce((sum, [, n]) => sum + n, 0), 1536);
 });
