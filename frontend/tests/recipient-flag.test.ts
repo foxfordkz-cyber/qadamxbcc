@@ -98,7 +98,7 @@ test("a four-eyes lift answers with a pending proposal that a second officer app
   const approved = { ...proposal, state: "approved", decided_by: "officer:qa-b", decided_at: now };
   assert.deepEqual(validateApiResponse(`soc/approvals/${id}/approve`, approved, "POST"), approved);
   assert.throws(() => validateApiResponse(`soc/approvals/${crypto.randomUUID()}/approve`, approved, "POST"), ApiError);
-  assert.throws(() => validateApiResponse(`soc/approvals/${id}/approve`, { ...approved, kind: "stoplist_add" }, "POST"), ApiError);
+  assert.throws(() => validateApiResponse(`soc/approvals/${id}/approve`, { ...approved, kind: "unknown_kind" }, "POST"), ApiError);
 });
 
 test("only a well-formed officer login travels to the server", () => {

@@ -8,6 +8,7 @@ import { lookbackRoute, priorReceipts } from "./recipient-lookback";
 import { outreachSchema } from "./hub-outreach";
 import { validateSocIntegrationResponse } from "./soc-integrations";
 import { approvalRoute, flagApprovalSchema, recipientFlagReplySchema, recipientFlagSchema } from "./recipient-flag";
+import { stoplistApprovalSchema, stoplistRoute, validateStoplistResponse } from "./stoplist";
 
 export type Lang = "kk" | "ru";
 export type Status = "approved" | "cooling_off" | "blocked" | "cancelled";
@@ -229,6 +230,10 @@ export function validateApiResponse(path: string, value: unknown, method = "GET"
     if (!parsed.success) throw new ApiError("invalidResponse", 502);
     return parsed.data;
   }
+  if (stoplistRoute(route, method)) {
+    try { return validateStoplistResponse(route, method, value); }
+    catch { throw new ApiError("invalidResponse", 502); }
+  }
   if (route.startsWith("integrations/")) {
     try { return validateSocIntegrationResponse(path, value, method.toUpperCase()); }
     catch { throw new ApiError("invalidResponse", 502); }
@@ -238,7 +243,7 @@ export function validateApiResponse(path: string, value: unknown, method = "GET"
     : route === "payee-check" ? payeeResult : route === "call-check" ? callCheckSchema : route === "call-check/demo/bank-call" ? bankCallSchema
     : route === "soc/feed" ? feedResponseSchema : route.startsWith("soc/graph/") ? graphResponseSchema
     : /^soc\/recipients\/[0-9a-f-]{36}\/flag$/i.test(route) ? method.toUpperCase() === "POST" ? recipientFlagReplySchema : recipientFlagSchema
-    : approvalRoute.test(route) && method.toUpperCase() === "POST" ? flagApprovalSchema : undefined;
+    : approvalRoute.test(route) && method.toUpperCase() === "POST" ? z.union([flagApprovalSchema, stoplistApprovalSchema]) : undefined;
   if (!schema) return value;
   const parsed = schema.safeParse(value);
   if (!parsed.success) throw new ApiError("invalidResponse", 502);

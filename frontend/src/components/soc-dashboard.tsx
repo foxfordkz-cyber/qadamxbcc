@@ -24,6 +24,9 @@ import { HoldOutcomesPanel, SocIntegrationInsights } from "./soc-integration-ins
 import { integrationText } from "@/lib/soc-integration-copy";
 import { readSocDashboardSession, writeSocDashboardSession, SOC_SESSION_KEY, SOC_AUTOSTART_KEY, shouldAutoStartFeed } from "@/lib/soc-dashboard-session";
 import { kzDateTime } from "@/lib/kz-datetime";
+import { SocStoplist } from "./soc-stoplist";
+import { stoplistReporters } from "@/lib/stoplist";
+import { stoplistText } from "@/lib/stoplist-copy";
 
 const NetworkGraph = dynamic(() => import("./network-graph"), { ssr: false });
 export function FeedTransferButton({ sender, recipient, children, selected, onSelect }: {
@@ -47,7 +50,8 @@ export function SocDashboard({ tourEnabled, liveLedger, initialSelection, revisi
   const [stage, setStage] = useState(false);
   const [showStageFeed, setShowStageFeed] = useState(false);
   const [graphDepth, setGraphDepth] = useState<1 | 2>(1);
-  const [mode, setMode] = useState<"transfers" | "cases">("transfers");
+  const [mode, setMode] = useState<"transfers" | "cases" | "stoplist">("transfers");
+  const [stoplistFocus, setStoplistFocus] = useState<string | null>(null);
   const [caseTransactionId, setCaseTransactionId] = useState<string | null>(null);
   const [restored, setRestored] = useState(false);
   useEffect(() => {
@@ -143,8 +147,9 @@ export function SocDashboard({ tourEnabled, liveLedger, initialSelection, revisi
       <MobileQr tourEnabled={tourEnabled} />
       {mode === "transfers" && <button className="secondary icon-button" onClick={() => setRefresh(n => n + 1)} disabled={feed.loading} aria-label={t("refresh")} title={t("refresh")}><RefreshCw size={16} className={feed.loading ? "animate-spin" : ""} /></button>}
     </div></div>
-    {!readOnly && <nav className="soc-investigation-nav" aria-label={t("socTitle")}>{(["transfers", "cases"] as const).map(value => <button type="button" data-testid={`soc-mode-${value}`} key={value} aria-pressed={mode === value} onClick={() => { setMode(value); if (value === "cases" && streaming) stream.toggle(); }}>{integrationText(lang, value)}</button>)}</nav>}
+    {!readOnly && <nav className="soc-investigation-nav" aria-label={t("socTitle")}>{(["transfers", "cases", "stoplist"] as const).map(value => <button type="button" data-testid={`soc-mode-${value}`} key={value} aria-pressed={mode === value} onClick={() => { setMode(value); if (value !== "transfers" && streaming) stream.toggle(); }}>{value === "stoplist" ? stoplistText(lang, "tab") : integrationText(lang, value)}</button>)}</nav>}
     {!readOnly && restored && mode === "cases" && <><HoldOutcomesPanel revision={revision} /><SocCasesWorkspace revision={revision} onSelectTransaction={setCaseTransactionId} /><SocIntegrationInsights key={caseTransactionId ?? "unlinked"} transactionId={caseTransactionId} revision={revision} /></>}
+    {!readOnly && restored && mode === "stoplist" && <SocStoplist revision={revision} focusRecipient={stoplistFocus} />}
     {mode === "transfers" && <>
     <div className="traffic-strip"><span className={`live-dot ${streaming ? "" : "offline"}`} /><p>{t(stream.inFlight && !streaming ? "trafficDraining" : canStream ? "trafficHint" : "trafficMissing")}</p><span className="tabular-nums">{t("trafficSession")}: {Object.keys(traffic).length}</span></div>
     {stream.error && <p className="error" role="alert">{t(stream.error)}</p>}
@@ -175,7 +180,7 @@ export function SocDashboard({ tourEnabled, liveLedger, initialSelection, revisi
     </section>
     {outsidePage && <p className="soc-selection-note" role="status"><ShieldCheck size={17} /><span>{t("selectedOutsidePage")}</span><a className="soc-open-case" href="#soc-investigation">{t("openCaseDetails")}<ArrowRight size={14} /></a></p>}
     </>}
-    {(mode === "transfers" || caseTransactionId) &&
+    {(mode === "transfers" || (mode === "cases" && caseTransactionId)) &&
     <div className="soc-bottom" id="soc-investigation" tabIndex={-1}>
       <TransferStory detail={selected && selected.transaction_id === inspectedId ? selected : null} privateAccess={!readOnly && !!privateStoryAccess} revision={revision} />
       <section className="panel graph-panel"><div className="panel-heading"><div><h2><Network size={18} />{t("graph")}</h2><p className="panel-subtitle">{t("graphHint")}</p></div><div className="graph-depth-controls segmented" role="group" aria-label={t("graph")}><button type="button" aria-pressed={graphDepth === 1} onClick={() => setGraphDepth(1)}>{t("graphDirect")}</button><button type="button" aria-pressed={graphDepth === 2} onClick={() => setGraphDepth(2)}>{t("graphExpanded")}</button></div></div>
@@ -190,7 +195,7 @@ export function SocDashboard({ tourEnabled, liveLedger, initialSelection, revisi
         {graph.data ? <NetworkGraph graph={graph.data} streaming={streaming} evidence={liveLedger && !readOnly && selected && selected.transaction_id === inspectedId && selected.recipient.id === graph.data.center
           ? { anchor: selected.transaction_id, onReceipt: id => { setSelection(id); setMode("transfers"); } } : undefined} /> : <p className="empty">{t(selected ? "refreshing" : "select")}</p>}</section>
       <section className="panel analysis-panel" aria-labelledby="analysis-title"><div className="panel-heading"><div><h2 id="analysis-title"><BrainCircuit size={18} />{t("analysisPanel")}</h2><p className="panel-subtitle">{t("caseSnapshotHint")}</p></div></div>
-        <div className="analysis-body">{selected && selected.transaction_id === inspectedId ? <><div className="analysis-score"><Gauge score={selected.risk_score} /><div><Badge status={selected.status} /><p className="result-headline">{lang === "kk" ? selected.headline_kk : selected.headline_ru}</p></div></div><MLInspector details={selected} reasons={selected.reasons} />{observation && <ShadowCallPanel observation={observation} />}<Explain kk={selected.reasons_kk} ru={selected.reasons_ru} /></> : <p className="empty">{t("analysisEmpty")}</p>}</div></section>
+        <div className="analysis-body">{selected && selected.transaction_id === inspectedId ? <><div className="analysis-score"><Gauge score={selected.risk_score} /><div><Badge status={selected.status} /><p className="result-headline">{lang === "kk" ? selected.headline_kk : selected.headline_ru}</p>{!readOnly && stoplistReporters(selected.reasons) !== null && <p className="stoplist-reported" data-testid="stoplist-reported">{stoplistText(lang, "reportedBy").replace("{n}", String(stoplistReporters(selected.reasons)))}<button type="button" onClick={() => { setStoplistFocus(selected.recipient.id); setMode("stoplist"); }}>{stoplistText(lang, "openEntry")}</button></p>}</div></div><MLInspector details={selected} reasons={selected.reasons} />{observation && <ShadowCallPanel observation={observation} />}<Explain kk={selected.reasons_kk} ru={selected.reasons_ru} /></> : <p className="empty">{t("analysisEmpty")}</p>}</div></section>
       <CaseInspector traceRevision={traceFocus && traceFocus.id === inspectedId ? traceFocus.revision : 0} detail={selected} loading={detail.loading} error={detail.error} receivedAt={detail.receivedAt} selectedId={inspectedId} onReview={onReview} onSelectReceipt={id => { setSelection(id); setMode("transfers"); }} readOnly={readOnly} busy={busy} onRetry={() => setRefresh(value => value + 1)} />
     </div>}
     {!stage && <><ScenarioResults /><ModelTrial /></>}

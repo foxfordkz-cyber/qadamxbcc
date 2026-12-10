@@ -2960,6 +2960,71 @@
         }
       }
     },
+    "/api/v1/soc/stoplist/proposals": {
+      "get": {
+        "tags": [
+          "stoplist"
+        ],
+        "summary": "List Proposals",
+        "operationId": "list_proposals_api_v1_soc_stoplist_proposals_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "X-BCC-SOC-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Bcc-Soc-Key"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProposalOut"
+                  },
+                  "title": "Response List Proposals Api V1 Soc Stoplist Proposals Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/soc/stoplist/propose": {
       "post": {
         "tags": [
@@ -7147,6 +7212,24 @@
             "format": "uuid",
             "title": "Recipient Id"
           },
+          "recipient": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecipientMask"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources",
+            "default": []
+          },
           "state": {
             "type": "string",
             "enum": [
@@ -10257,6 +10340,80 @@
         ],
         "title": "Proposal"
       },
+      "ProposalOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "recipient_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Recipient Id"
+          },
+          "recipient": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecipientMask"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "proposed_by": {
+            "type": "string",
+            "title": "Proposed By"
+          },
+          "proposed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Proposed At"
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Sources"
+          },
+          "reporters": {
+            "type": "integer",
+            "title": "Reporters"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "officer_keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Officer Keys"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "recipient_id",
+          "proposed_by",
+          "proposed_at",
+          "sources",
+          "reporters",
+          "officer_keys"
+        ],
+        "title": "ProposalOut",
+        "description": "A pending stop-list addition, as the SOC screen needs it for the four-eyes decision."
+      },
       "QueueCounts": {
         "properties": {
           "notifications_queued": {
@@ -10520,6 +10677,30 @@
           "has_more"
         ],
         "title": "RecipientLedger"
+      },
+      "RecipientMask": {
+        "properties": {
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "iban_masked": {
+            "type": "string",
+            "title": "Iban Masked"
+          },
+          "phone_masked": {
+            "type": "string",
+            "title": "Phone Masked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "display_name",
+          "iban_masked",
+          "phone_masked"
+        ],
+        "title": "RecipientMask",
+        "description": "Masked identifiers an officer can search by; never the full number."
       },
       "RegistryHit": {
         "properties": {

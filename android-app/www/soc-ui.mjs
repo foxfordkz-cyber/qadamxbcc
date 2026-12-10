@@ -2,6 +2,7 @@ import { last as lastItem } from "./compat.mjs";
 // SOC workspace views (role "admin"). Layout follows the Saq Bol SOC Figma frames.
 // Every value shown comes from the gateway; nothing here invents figures.
 import { layoutNetwork } from "./network-graph.mjs";
+import { bands, delta, simCsv, simRows } from "./threshold-sim.mjs";
 
 const RU_MONTHS = ["января","февраля","марта","апреля","мая","июня","июля","августа","сентября","октября","ноября","декабря"];
 const KK_MONTHS = ["қаңтар","ақпан","наурыз","сәуір","мамыр","маусым","шілде","тамыз","қыркүйек","қазан","қараша","желтоқсан"];
@@ -22,6 +23,7 @@ const glyph = {
   system: '<rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M12 16v4M8 20h8"/>',
   settings: '<circle cx="12" cy="8" r="4"/><path d="M4.5 21c.6-4.2 3.6-6.5 7.5-6.5s6.9 2.3 7.5 6.5"/>',
   shield: '<path d="M12 2.8 4.5 5.6v5.6c0 4.8 3.2 8.6 7.5 10 4.3-1.4 7.5-5.2 7.5-10V5.6z"/><path d="m8.6 11.8 2.4 2.4 4.6-4.8"/>',
+  approvals: '<circle cx="8" cy="12" r="4.5"/><circle cx="16" cy="12" r="4.5"/><path d="m14.2 12.1 1.3 1.3 2.4-2.6"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   back: '<path d="M19 12H5m6-6-6 6 6 6"/>',
@@ -92,6 +94,7 @@ export function socUI(ctx) {
   const titles = () => ({
     home: T("Обзор", "Шолу"), detail: T("Перевод", "Аударым"), cases: T("Дела SOC", "SOC істері"), case: T("Дело", "Іс"),
     graph: T("Граф связей", "Байланыстар графы"), socAnalytics: T("Аналитика", "Талдау"), system: T("Система", "Жүйе"),
+    approvals: T("Решения", "Шешімдер"),
     settings: T("Профиль", "Профиль"), timeline: T("Хронология", "Хронология"), enrichment: T("Проверки", "Тексерулер"),
     reports: T("Обращения", "Өтініштер"), reportDetail: T("Обращение", "Өтініш"), gateway: T("Получатель", "Алушы"),
     notifications: T("Уведомления", "Хабарламалар"), inbox: T("Сообщения", "Хабарламалар"),
@@ -297,7 +300,7 @@ export function socUI(ctx) {
     const vb = [box[0] - pad, box[1] - pad, box[2] + pad * 2, box[3] + pad * 2];
     return '<svg class="graph sx-graph-svg" tabindex="0" viewBox="' + vb.join(" ") + '" role="img" aria-label="' + T("Граф связей", "Байланыстар графы") + '">' + lines + circles + "</svg>";
   }
-  function graph(data) {
+  function graph(data, { subject = "" } = {}) {
     const nodes = data?.nodes ?? [], edges = data?.edges ?? [];
     const transfers = edges.filter(e => e.data?.edge_type === "transfer").length;
     const role = n => ({ mule: T("Дроп-счёт", "Дроп-шот"), hub: T("Узел сети", "Желі түйіні"), client: T("Клиент", "Клиент"), sender: T("Отправитель", "Жіберуші"),
@@ -318,7 +321,58 @@ export function socUI(ctx) {
         '<option value="' + E(e.id) + '">' + E(nodes.find(n => n.id === e.source)?.data.label) + " → " + E(nodes.find(n => n.id === e.target)?.data.label) + "</option>").join("") + "</select></label>" +
       '<p class="sx-sub" id="edge-detail" aria-live="polite"></p><div id="graph-records" class="sx-records" aria-live="polite"></div></section>';
     return '<div class="sx-section-head"><div><h2>' + T("Связи получателя", "Алушының байланыстары") + "</h2></div><small>" + T("Учебный реестр · глубина 2", "Оқу тізілімі · тереңдік 2") + "</small></div>" +
-      '<div class="sx-grid g-graph">' + main + side + "</div>";
+      '<div class="sx-grid g-graph">' + main + side + "</div>" + (subject ? proposeForm(subject) : "");
+  }
+
+  /* ---------- four-eyes ---------- */
+  function proposeForm(subject) {
+    return card("sx-propose", "<h2>" + T("Стоп-лист", "Тоқтату тізімі") + '</h2><p class="sx-sub">' +
+      T("Вы предлагаете, второй сотрудник подтверждает. Пока он не подтвердит, переводы этому получателю идут по обычным правилам.",
+        "Сіз ұсынасыз, екінші қызметкер растайды. Ол растағанша бұл алушыға аударымдар әдеттегі ережемен өтеді.") + "</p>" +
+      '<form id="stop-propose" data-recipient="' + E(subject) + '" class="sx-propose-form"><label>' + T("Основание", "Негіздеме") +
+      '<input name="note" required minlength="3" maxlength="200" autocomplete="off" placeholder="' +
+      E(T("Например: транзит с 13 отправителей за час", "Мысалы: бір сағатта 13 жіберушіден транзит")) + '"></label>' +
+      '<button class="sx-primary" ' + disabled() + ">" + T("Предложить в стоп-лист", "Тоқтату тізіміне ұсыну") + "</button></form>");
+  }
+  function approvals(d) {
+    const officer = v => String(v || "").replace(/^officer:/, "");
+    const actor = v => v === "system:stoplist" ? T("Система: жалобы клиентов", "Жүйе: клиенттердің шағымдары") : E(officer(v));
+    const me = d?.me || "";
+    const pending = d?.pending ?? [], decided = d?.decided ?? [], chain = d?.chain;
+    const kind = k => ({ stoplist_add: T("Получатель в стоп-лист", "Алушыны тоқтату тізіміне"), lift_flag: T("Снять пометку с получателя", "Алушыдан белгіні алу"),
+      return_clear: T("Вернуть деньги", "Ақшаны қайтару") })[k] || E(k);
+    const who = (id, payload) => E(payload?.recipient_label || payload?.label || ("…" + String(id || "").slice(-6)));
+    const head = '<div class="sx-section-head"><div><h2>' + T("Решения второго сотрудника", "Екінші қызметкердің шешімдері") + "</h2><p>" +
+      T("Внести получателя в стоп-лист один сотрудник не может: предлагает один, подтверждает другой. Своё предложение сервер подтвердить не даст.",
+        "Алушыны тоқтату тізіміне бір қызметкер енгізе алмайды: біреуі ұсынады, екіншісі растайды. Өз ұсынысыңызды сервер растатпайды.") +
+      "</p></div>" + (me ? pill(T("Вы вошли как", "Сіз кірдіңіз") + " " + E(me), "good") : "") + "</div>";
+    const chainCard = card("sx-chain", "<h2>" + T("Журнал действий", "Әрекеттер журналы") + "</h2>" +
+      (!chain ? '<p class="sx-sub">' + T("Проверяем…", "Тексерілуде…") + "</p>" :
+        chain.ok ? pill(T("Не изменён", "Өзгертілмеген"), "good") + '<p class="sx-sub">' + T("Проверено записей", "Тексерілген жазба") + ": " + num(chain.checked) + ". " +
+          T("Каждая запись связана хэшем с предыдущей: правку задним числом видно сразу.", "Әр жазба алдыңғысымен хэш арқылы байланысқан: кейін түзетуді бірден көреміз.") + "</p>"
+        : pill(T("Нарушена", "Бұзылған"), "warn") + '<p class="sx-sub">' + T("Первая неверная запись", "Алғашқы қате жазба") + ": " + E(chain.first_broken_id) + "</p>") +
+      '<button class="sx-soft" data-action="approvals" ' + disabled() + ">" + socIcon("refresh") + T("Проверить заново", "Қайта тексеру") + "</button>");
+    const row = (a, open) => {
+      const mine = officer(a.proposed_by) === me;
+      return '<li class="sx-approval' + (mine ? " mine" : "") + '"><div><b>' + kind(a.kind) + " · " + who(a.subject_id, a.payload) + "</b><small>" +
+        T("Предложил", "Ұсынған") + " " + actor(a.proposed_by) + " · " + time(a.proposed_at, false) +
+        (a.payload?.note ? " · " + E(a.payload.note) : "") + "</small>" +
+        (open ? "" : "<small>" + (a.state === "approved" ? T("Подтвердил", "Растаған") : T("Отклонил", "Қабылдамаған")) + " " + actor(a.decided_by) + " · " + time(a.decided_at, false) + "</small>") +
+        (open && mine ? pill(T("Ждёт второго сотрудника", "Екінші қызметкерді күтеді"), "warn") : "") +
+        "</div>" + (open ? '<div class="sx-approval-actions">' +
+          // The server refuses self-approval; the proposer may only withdraw.
+          (mine ? "" : '<button class="sx-primary" data-approve="' + E(a.id) + '" ' + disabled() + ">" + T("Подтвердить", "Растау") + "</button>") +
+          '<button class="sx-soft" data-reject="' + E(a.id) + '" ' + disabled() + ">" + (mine ? T("Отозвать", "Кері алу") : T("Отклонить", "Қабылдамау")) + "</button></div>"
+          : pill(a.state === "approved" ? T("Подтверждено", "Расталды") : T("Отклонено", "Қабылданбады"), a.state === "approved" ? "good" : "muted")) + "</li>";
+    };
+    const queue = card("sx-approvals", "<h2>" + T("Ждут решения", "Шешім күтеді") + " · " + num(pending.length) + "</h2>" +
+      (pending.length ? '<ol class="sx-approval-list">' + pending.map(a => row(a, true)).join("") + "</ol>"
+        : '<p class="sx-sub">' + T("Предложений нет. Предложить получателя можно в графе связей.", "Ұсыныс жоқ. Алушыны байланыстар графында ұсынуға болады.") + "</p>"));
+    const history = decided.length ? card("sx-approvals", "<h2>" + T("Последние решения", "Соңғы шешімдер") + '</h2><ol class="sx-approval-list">' +
+      decided.map(a => row(a, false)).join("") + "</ol>") : "";
+    return head + '<div class="sx-grid g-approvals">' + queue + chainCard + "</div>" + history +
+      '<p class="sx-note">' + T("Синтетические данные. Каждое решение записывается в журнал с именами обоих сотрудников.",
+        "Синтетикалық деректер. Әр шешім журналға екі қызметкердің атымен жазылады.") + "</p>";
   }
 
   /* ---------- case ---------- */
@@ -390,6 +444,64 @@ export function socUI(ctx) {
     return '<svg class="sx-chart" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + T("Динамика решений", "Шешімдер динамикасы") + '"><g class="grid">' + grid.join("") + "</g>" +
       '<path class="l1" d="' + path("held") + '"/><path class="l2" d="' + path("blocked") + '"/><g class="d1">' + dots("held") + '</g><g class="d2">' + dots("blocked") + '</g><g class="axis">' + labels + "</g></svg>";
   }
+
+  /* ---------- threshold simulator ---------- */
+  const bandLine = x => '<span class="good">' + T("Одобрить", "Мақұлдау") + " " + x.approve + '</span><span class="warn">' + T("Пауза 15 мин", "15 мин кідіріс") + " " + x.pause +
+    '</span><span class="bad">' + T("Блок", "Бұғат") + " " + x.block + "</span>";
+  const simBands = (hold, block) => "<b>" + T("Предлагаемые", "Ұсынылған") + "</b>" + bandLine(bands(hold, block));
+  function simulator(sim, { failed = false } = {}) {
+    const head = "<h2>" + T("Симулятор порогов", "Шектер симуляторы") + '</h2><p class="sx-sub">' +
+      T("Что будет, если изменить правила? Те же переводы с их исходной оценкой риска — двигаются только пороги.",
+        "Ережелерді өзгертсек не болады? Сол аударымдар бастапқы тәуекел бағасымен — тек шектер жылжиды.") + "</p>";
+    if (!sim) return card("sx-sim", head + "<p>" + (failed ? T("Симулятор недоступен. Попробуйте позже.", "Симулятор қолжетімсіз. Кейінірек қайталаңыз.")
+      : T("Загружаем пересчёт…", "Қайта есептеу жүктелуде…")) + "</p>");
+    const c = sim.current, p = sim.proposed;
+    const dec = v => v == null ? "—" : String(Math.round(Number(v) * 10) / 10).replace(".", ",");
+    const fmt = (r, v) => v == null ? "—" : r.money ? amount(v) : r.decimal ? dec(v) : num(v);
+    const sign = v => v > 0 ? "+" : v < 0 ? "−" : "";
+    const diff = r => {
+      const d = delta(sim, r.key);
+      if (d == null) return "—";
+      const tone = !d || !r.better ? "muted" : d * r.better > 0 ? "good" : "bad";
+      const shown = r.money ? amount(Math.abs(d)) : r.decimal ? dec(Math.abs(d)) : num(Math.abs(d));
+      return '<span class="sx-sim-delta ' + tone + '">' + (d ? sign(d) + shown : "0") + "</span>";
+    };
+    const cb = bands(c.hold_threshold, c.block_threshold);
+    const slider = (name, label, value) => '<label class="sx-sim-slider"><span>' + label + ' <output data-sim-out="' + name + '">' + num(value) + "</output></span>" +
+      '<input type="range" min="1" max="100" step="1" name="' + name + '" value="' + Number(value) + '" data-sim-range ' + disabled() + "></label>";
+    const rows = simRows(T);
+    const table = '<div class="sx-table-wrap"><table class="sx-table sx-sim-table"><thead><tr><th>' + T("Показатель", "Көрсеткіш") + "</th><th>" +
+      T("Текущие", "Қазіргі") + " " + c.hold_threshold + "/" + c.block_threshold + "</th><th>" + T("Предлагаемые", "Ұсынылған") + " " + p.hold_threshold + "/" + p.block_threshold +
+      "</th><th>" + T("Разница", "Айырма") + "</th></tr></thead><tbody>" +
+      rows.map(r => "<tr><th>" + E(r.label) + '</th><td data-sim-current="' + r.key + '">' + fmt(r, c[r.key]) + '</td><td data-sim-proposed="' + r.key + '">' + fmt(r, p[r.key]) + "</td><td>" + diff(r) + "</td></tr>").join("") +
+      "</tbody></table></div>";
+    const scope = num(sim.evaluated) + " " + T("последних переводов", "соңғы аударым") + " · " + sim.days + " " + T("дн.", "күн") + " · " +
+      T("подтверждённое мошенничество", "расталған алаяқтық") + " · " + num(sim.fraud_confirmed);
+    const kpi = (r, tone) => '<section class="sx-kpi"><h3>' + E(r.label) + '</h3><strong class="' + tone + '">' + fmt(r, p[r.key]) + "</strong><small>" +
+      T("сейчас", "қазір") + " " + fmt(r, c[r.key]) + "</small></section>";
+    const byKey = Object.fromEntries(rows.map(r => [r.key, r]));
+    const csv = simCsv(sim, T);
+    const file = "threshold-simulation-" + p.hold_threshold + "-" + p.block_threshold + "-" + Number(sim.days) + "d.csv";
+    const notes = T("Мошенничество — переводы с закрытым делом «подтверждённое мошенничество»; остальные считаются честными. Каждая пауза или блокировка открывает дело SOC. Суммы — только в тенге.",
+      "Алаяқтық — «расталған алаяқтық» деп жабылған іс бар аударымдар; қалғандары адал деп саналады. Әр кідіріс не бұғаттау SOC ісін ашады. Сомалар тек теңгемен.");
+    const body = head + '<p class="sx-sub sx-sim-scope">' + scope + "</p>" +
+      '<form class="sx-sim-controls" id="sim-form" data-sim-form>' + slider("sim-hold", T("Пауза с", "Кідіріс шегі"), p.hold_threshold) +
+      slider("sim-block", T("Блокировка с", "Бұғаттау шегі"), p.block_threshold) + "</form>" +
+      '<p class="sx-sim-bands" data-sim-bands>' + simBands(p.hold_threshold, p.block_threshold) + '</p><p class="sx-sim-bands muted"><b>' + T("Текущие", "Қазіргі") + "</b>" + bandLine(cb) + "</p>" +
+      '<p class="sx-sim-pending" role="status" data-sim-status></p>' +
+      '<div class="sx-kpis sx-sim-kpis">' + kpi(byKey.fraud_stopped_kzt, "good") + kpi(byKey.fraud_missed, "bad") + kpi(byKey.honest_paused_per_1000, "warn") + kpi(byKey.soc_cases_per_day, "") + "</div>" +
+      table + '<div class="sx-sim-actions"><a class="sx-soft" download="' + file + '" href="data:text/csv;charset=utf-8,' + E(encodeURIComponent(csv)) + '">' + socIcon("down") + T("Скачать CSV", "CSV жүктеп алу") + "</a>" +
+      '<button type="button" class="sx-soft" data-action="sim-print" ' + disabled() + ">" + socIcon("out") + T("Отчёт для руководства", "Басшылыққа есеп") + "</button>" +
+      '<button type="button" class="sx-soft" data-action="sim-reset" ' + disabled() + ">" + socIcon("refresh") + T("Вернуть текущие", "Қазіргіге қайтару") + "</button></div>" +
+      '<p class="sx-foot">' + notes + "</p>";
+    const report = '<article class="sim-report" aria-hidden="true"><header><small>Saq Bol × ' + T("Банк ЦентрКредит", "Банк ЦентрКредит") + " · SOC</small><h1>" +
+      T("Изменение порогов антифрода: оценка эффекта", "Антифрод шектерін өзгерту: әсерді бағалау") + "</h1><p>" + E(today()) + " · " + scope + "</p></header>" +
+      "<h2>" + T("Предложение", "Ұсыныс") + "</h2><p>" + T("Пауза 15 минут с", "15 минуттық кідіріс") + " " + c.hold_threshold + " → " + p.hold_threshold + "; " +
+      T("блокировка с", "бұғаттау") + " " + c.block_threshold + " → " + p.block_threshold + ".</p>" + table +
+      "<h2>" + T("Допущения", "Болжамдар") + "</h2><p>" + notes + " " + T("Синтетические данные учебного стенда.", "Оқу стендінің синтетикалық деректері.") + "</p>" +
+      '<footer><span>' + T("Подготовил: аналитик SOC", "Дайындаған: SOC талдаушысы") + "</span><span>" + T("Согласовано: ____________", "Келісілді: ____________") + "</span></footer></article>";
+    return card("sx-sim", body) + report;
+  }
   function analytics(d) {
     if (!d) return "";
     const st = d.states || {};
@@ -433,7 +545,7 @@ export function socUI(ctx) {
         "SOC ісі мен бас тарту бір аударымға қатысты болуы мүмкін. Адал төлемдер расталған нәтижелер бойынша саналады.") + "</p>" +
       outcomes.rows.map(row => '<div class="sx-decision"><span>' + E(T(row.ru, row.kk)) + "</span><b>" + (row.value == null ? "—" : Number(row.value).toLocaleString(T("ru-KZ","kk-KZ"), {maximumFractionDigits: 2})) + "</b></div>").join("") +
       '<a download="soc-' + Number(d.days) + '.csv" href="data:text/csv;charset=utf-8,' + E(encodeURIComponent("\uFEFF" + outcomes.csv)) + '">' + T("Скачать CSV", "CSV жүктеп алу") + "</a>") : "";
-    return head + kpis + outcomePanel + '<div class="sx-grid g-analytics">' + chart + donut + "</div>" + '<div class="sx-grid g-analytics">' + (policies || decisions) + '<div class="sx-col">' + p95 + (policies ? decisions : "") + "</div></div>" +
+    return head + kpis + simulator(d.threshold_simulation, { failed: d.threshold_simulation === null }) + outcomePanel + '<div class="sx-grid g-analytics">' + chart + donut + "</div>" + '<div class="sx-grid g-analytics">' + (policies || decisions) + '<div class="sx-col">' + p95 + (policies ? decisions : "") + "</div></div>" +
       '<p class="sx-note">' + T("По дате создания с", "Жасалған күні бойынша") + " " + E(d.from || "—") + " · UTC+5</p>";
   }
 
@@ -531,5 +643,5 @@ export function socUI(ctx) {
   /* generic wrapper for secondary SOC screens rendered by the legacy views */
   const plain = html => '<div class="sx-plain">' + html + "</div>";
 
-  return { shell, home, detail, callEvidence, cases, graph, caseView, analytics, system, profile, plain, time, metrics, staff };
+  return { shell, home, detail, callEvidence, cases, graph, caseView, analytics, simulator, simBands, system, profile, plain, time, metrics, staff, approvals };
 }

@@ -104,7 +104,7 @@ export function Landing({ tourEnabled }: { tourEnabled: boolean }) {
           {/* The main button opens the ready-made scenarios on the transfer screen; the guided tour
               stays as the second button because the stage script starts from it. */}
           {tourEnabled ? <>
-            <Link className="land-btn" href={walletEntry("jury")}>{L("ctaJury")}<ArrowRight size={18} aria-hidden="true" /></Link>
+            <Link className="land-btn" href={walletEntry("jury-officer")} data-testid="jury-one-tap">{L("ctaJury")}<ArrowRight size={18} aria-hidden="true" /></Link>
             <Link className="land-btn" href="/mobile" prefetch={false}>{L("ctaClient")}<ArrowRight size={18} aria-hidden="true" /></Link>
             <Link className="land-btn land-btn-ghost" href="/mobile?tour=1" prefetch={false}>{t("tourEntry")}</Link>
           </> : <Link className="land-btn" href="/download/android"><Download size={18} aria-hidden="true" />{L("heroDownload")}</Link>}
