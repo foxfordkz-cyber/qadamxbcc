@@ -54,6 +54,7 @@
 | --- | --- |
 | Сайт и тур без входа | [saq-bol-bcc.zerdeliportald.workers.dev](https://saq-bol-bcc.zerdeliportald.workers.dev/) · [тур](https://saq-bol-bcc.zerdeliportald.workers.dev/mobile?tour=1) |
 | Питч | [/pitch](https://saq-bol-bcc.zerdeliportald.workers.dev/pitch) |
+| Видео с голосом, 1:31 | [по-русски, с казахскими субтитрами](deliverables/demo/saq-bol-tour-voice-ru.mp4): голос ElevenLabs через Higgsfield, тур снят с сайта 10 декабря, сборка [`scripts/voiced-tour/`](scripts/voiced-tour/) |
 | Тур на видео, если нет сети | [қазақша](deliverables/demo/saq-bol-tour-kk.webm) · [по-русски](deliverables/demo/saq-bol-tour-ru.webm), 37 с, записано 10 декабря с [`scripts/record-tour.mjs`](scripts/record-tour.mjs) |
 | Стенд жюри | [saq-bol-jury.up.railway.app](https://saq-bol-jury.up.railway.app/) |
 | Кошелёк и SOC (Telegram-бот подключён) | [кошелёк](https://saq-bol-wallet-production.up.railway.app/wallet/) · [SOC](https://saq-bol-wallet-production.up.railway.app/soc/) |

@@ -28,7 +28,7 @@
 | APK | `current.json`: 2.9, сборка 32, `api_origin` — кошелёк Railway. `verify-release.py` — SHA-256 и 56 файлов интерфейса совпадают |
 | Автопилот жюри на Railway | 8 из 8 шагов, `done: true`, от 20 до 129 мс на шаг |
 | Цепочка на Honor (Бекзат, 9 декабря) | PASS: APK 2.9 → Railway → настоящий бот, одна транзакция и один correlation ID, повторный ACK второй записи не создаёт |
-| Видео-запас | Тур без звука, kk и ru по 37 с: `deliverables/demo/saq-bol-tour-*.webm`. Версия с голосом — за Дамиром |
+| Видео-запас | Тур без звука, kk и ru по 37 с: `deliverables/demo/saq-bol-tour-*.webm`. Версия с голосом готова: `deliverables/demo/saq-bol-tour-voice-ru.mp4`, 1:31, русский голос, казахские субтитры |
 | Офлайн-стенд `docker-compose.jury.yml` | Не поднят: на ноутбуке нет WSL, Docker Desktop не стартует. До финала не ставим, запас — тур и видео |
 
 ## 2. Какие ветки вливать до 18:00 (решает Дамир)
