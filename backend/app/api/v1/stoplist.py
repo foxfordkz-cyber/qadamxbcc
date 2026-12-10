@@ -10,16 +10,27 @@ from sqlalchemy import select
 
 from app.api.deps import SessionDep
 from app.models import Account
-from app.models.governance import StoplistEntry
+from app.models.governance import SocApproval, StoplistEntry
 from app.services import four_eyes, stoplist
+from app.services.transfers import mask_iban, mask_name
 
 router = APIRouter(prefix="/soc/stoplist", tags=["stoplist"])
 Officer = Annotated[str | None, Header(alias="X-SOC-Officer")]
 
 
+class RecipientMask(BaseModel):
+    """Masked identifiers an officer can search by; never the full number."""
+
+    display_name: str
+    iban_masked: str
+    phone_masked: str
+
+
 class EntryOut(BaseModel):
     id: uuid.UUID
     recipient_id: uuid.UUID
+    recipient: RecipientMask | None = None
+    sources: list[str] = []
     state: Literal["active", "expired", "removed"]
     reporters: int
     created_at: datetime
@@ -47,10 +58,50 @@ class Removal(BaseModel):
     note: str = Field(min_length=1, max_length=200)
 
 
+class ProposalOut(BaseModel):
+    """A pending stop-list addition, as the SOC screen needs it for the four-eyes decision."""
+
+    id: uuid.UUID
+    recipient_id: uuid.UUID
+    recipient: RecipientMask | None = None
+    proposed_by: str
+    proposed_at: datetime
+    sources: list[str]
+    reporters: int
+    note: str | None = None
+    # Hashed keys of officers whose own judgement is part of the evidence (they may not approve).
+    officer_keys: list[str]
+
+
+def mask_phone(phone: str) -> str:
+    return f"{phone[:2]} ••• ••• {phone[-4:-2]} {phone[-2:]}" if len(phone) >= 6 else "•••"
+
+
+async def recipient_mask(session: SessionDep, recipient: uuid.UUID) -> RecipientMask | None:
+    account = await session.get(Account, recipient)
+    if account is None:
+        return None
+    return RecipientMask(
+        display_name=mask_name(account.full_name),
+        iban_masked=mask_iban(account.iban),
+        phone_masked=mask_phone(account.phone),
+    )
+
+
+async def sources_for(session: SessionDep, recipient: uuid.UUID) -> list[str]:
+    return sorted({r.source for r in await stoplist.window(session, recipient)})
+
+
+def _strings(value: object) -> list[str]:
+    return [str(item) for item in value] if isinstance(value, list) else []
+
+
 async def entry_out(session: SessionDep, entry: StoplistEntry) -> EntryOut:
     return EntryOut(
         id=entry.id,
         recipient_id=entry.recipient_id,
+        recipient=await recipient_mask(session, entry.recipient_id),
+        sources=await sources_for(session, entry.recipient_id),
         state=entry.state,  # type: ignore[arg-type]
         reporters=await stoplist.reporters(session, entry.recipient_id),
         created_at=entry.created_at,
@@ -78,6 +129,39 @@ async def list_entries(
     if state != "all":
         stmt = stmt.where(StoplistEntry.state == state)
     return [await entry_out(session, e) for e in await session.scalars(stmt)]
+
+
+@router.get("/proposals", response_model=list[ProposalOut])
+async def list_proposals(
+    session: SessionDep, limit: Annotated[int, Query(ge=1, le=200)] = 50
+) -> list[ProposalOut]:
+    rows = await session.scalars(
+        select(SocApproval)
+        .where(SocApproval.kind == stoplist.KIND, SocApproval.state == "pending_approval")
+        .order_by(SocApproval.proposed_at.desc(), SocApproval.id)
+        .limit(limit)
+    )
+    result: list[ProposalOut] = []
+    for row in rows:
+        payload = dict(row.payload)
+        note = payload.get("note")
+        result.append(
+            ProposalOut(
+                id=row.id,
+                recipient_id=row.subject_id,
+                recipient=await recipient_mask(session, row.subject_id),
+                proposed_by=row.proposed_by,
+                proposed_at=row.proposed_at,
+                sources=sorted(
+                    set(_strings(payload.get("sources")))
+                    | set(await sources_for(session, row.subject_id))
+                ),
+                reporters=await stoplist.reporters(session, row.subject_id),
+                note=note if isinstance(note, str) else None,
+                officer_keys=_strings(payload.get("officer_keys")),
+            )
+        )
+    return result
 
 
 @router.post("/propose", response_model=four_eyes.ApprovalOut, status_code=202)
