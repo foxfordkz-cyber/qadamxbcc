@@ -12,7 +12,7 @@ import { TextSizeToggle } from "./text-size";
 import { MobileQr } from "./mobile-qr";
 import { DropNetwork } from "./drop-network";
 import { HeroDemo } from "./hero-demo";
-import { ShieldArt } from "./shield-art";
+import { FxCard } from "./fx-card";
 import type { DropStage } from "./drop-scene";
 import { ScenarioPolicy } from "./scenario-policy";
 import { ModelTrial } from "./model-trial";
@@ -46,6 +46,13 @@ export function Landing({ tourEnabled }: { tourEnabled: boolean }) {
   const [dropStage, setDropStage] = useState<DropStage>(0);
   const dropNodes = useRef<(HTMLLIElement | null)[]>([]);
   const analysis = useRef<HTMLDetailsElement>(null);
+  const [held, setHeld] = useState(false);
+  // The hero card: the glass shield closes and frosts over the card, then clears again.
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setHeld(true); return; }
+    const timer = setInterval(() => setHeld(value => !value), 3600);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     const io = new IntersectionObserver(entries => {
@@ -100,19 +107,22 @@ export function Landing({ tourEnabled }: { tourEnabled: boolean }) {
         <h1 id="land-title" className="land-title"><span>{L("heroTitleA")}</span><span className="land-title-b">{L("heroTitleB")}</span></h1>
         <p className="land-lead">{L("heroLead")}</p>
         <ul className="land-checks">{(["heroCheck1", "heroCheck2", "heroCheck3"] as const).map(key => <li key={key}><Check size={18} aria-hidden="true" />{L(key)}</li>)}</ul>
-        <div className="land-cta">
-          {/* The main button opens the ready-made scenarios on the transfer screen; the guided tour
-              stays as the second button because the stage script starts from it. */}
-          {tourEnabled ? <>
-            <Link className="land-btn" href={walletEntry("jury-officer")} data-testid="jury-one-tap">{L("ctaJury")}<ArrowRight size={18} aria-hidden="true" /></Link>
-            <Link className="land-btn" href="/mobile" prefetch={false}>{L("ctaClient")}<ArrowRight size={18} aria-hidden="true" /></Link>
+        {/* One primary action: the jury opens the officer room in one tap. The tour is
+            the quiet second option; the client app is a text link, not a third button. */}
+        {tourEnabled ? <>
+          <div className="land-cta">
+            <a className="land-btn" href={walletEntry("jury-officer")} data-testid="jury-one-tap">{L("juryOneTap")}<ArrowRight size={18} aria-hidden="true" /></a>
             <Link className="land-btn land-btn-ghost" href="/mobile?tour=1" prefetch={false}>{t("tourEntry")}</Link>
-          </> : <Link className="land-btn" href="/download/android"><Download size={18} aria-hidden="true" />{L("heroDownload")}</Link>}
-        </div>
+          </div>
+          <p className="land-note">{L("oneTapNote")} <a className="land-note-link" href={walletEntry("jury-client")} data-testid="client-one-tap">{L("clientOneTap")} →</a></p>
+        </> : <div className="land-cta">
+          <Link className="land-btn" href="/download/android"><Download size={18} aria-hidden="true" />{L("heroDownload")}</Link>
+        </div>}
       </div>
-      {/* The product itself on the first screen: the pause screen with its 15-minute clock. */}
-      <div className="land-stage" aria-hidden="true">
-        <HeroDemo step={1} bare />
+      <div className="land-stage" data-held={held || undefined} aria-hidden="true">
+        <FxCard size="hero" state={held ? "frozen" : "idle"} ring={held ? 1 : 0} label={L("heroCardLabel")} />
+        <div className="land-toast land-toast-pause"><i className="land-toast-dot" /><span><b>{L("heroToastPause")}</b><small>{L("heroToastPauseSub")}</small></span></div>
+        <div className="land-toast land-toast-call"><span className="land-toast-icon"><PhoneOff size={17} /></span><span><b>{L("demoNotBank")}</b><small>{L("heroToastCallSub")}</small></span></div>
       </div>
     </section>
 
@@ -120,7 +130,6 @@ export function Landing({ tourEnabled }: { tourEnabled: boolean }) {
       <header className="land-head"><p className="eyebrow">{L("featEyebrow")}</p><h2 id="feat-title">{L("featTitle")}</h2><p>{L("featLead")}</p></header>
       <article className="feat-hero">
         <div className="feat-copy">
-          <p className="feat-num">{L("fPauseNum")}</p>
           <h3>{L("fPauseTitle")}</h3>
           <ul className="land-checks">{(["fPause1", "fPause2", "fPause3"] as const).map(key => <li key={key}><Check size={18} aria-hidden="true" />{L(key)}</li>)}</ul>
           {tourEnabled && <Link className="land-btn" href="/mobile?tour=1" prefetch={false}>{t("tourEntry")}<ArrowRight size={18} aria-hidden="true" /></Link>}
@@ -130,61 +139,35 @@ export function Landing({ tourEnabled }: { tourEnabled: boolean }) {
       <div className="feat-grid">
         <article className="feat-card">
           <div className="feat-mini mini-call"><span className="mini-icon mini-red"><PhoneOff size={18} /></span><span><b>{L("demoNotBank")}</b><small>{L("heroToastCallSub")}</small></span></div>
-          <p className="feat-num">{L("fCallNum")}</p><h3>{L("fCallTitle")}</h3><p>{L("fCallText")}</p><a href={walletEntry("wallet")}>{lang === "kk" ? "Оқу әмияны · қоңыраудан кейін банкоматта 15 минут кідіру" : "Учебный кошелёк · пауза 15 минут при снятии по просьбе звонящего"}</a>
+          <h3>{L("fCallTitle")}</h3><p>{L("fCallText")}</p><a href={walletEntry("wallet")}>{lang === "kk" ? "Оқу әмияны · қоңыраудан кейін банкоматта 15 минут кідіру" : "Учебный кошелёк · пауза 15 минут при снятии по просьбе звонящего"}</a>
         </article>
         <article className="feat-card">
           <div className="feat-mini mini-chat"><span className="mini-bubble">{L("demoBotText")}</span><span className="mini-choices"><i className="mini-scam">{L("demoScam")}</i><i>{L("demoFine")}</i></span></div>
-          <p className="feat-num">{L("fFamilyNum")}</p><h3>{L("fFamilyTitle")}</h3><p>{L("fFamilyText")}</p>
+          <h3>{L("fFamilyTitle")}</h3><p>{L("fFamilyText")}</p>
         </article>
         <article className="feat-card">
           <div className="feat-mini mini-sms"><span>{L("miniSms")}</span><small><MessageSquareWarning size={14} />{L("miniSmsVerdict")}</small></div>
-          <p className="feat-num">{L("fSmsNum")}</p><h3>{L("fSmsTitle")}</h3><p>{L("fSmsText")}</p><a href={walletEntry("soc")}>{lang === "kk" ? "SOC · жалған домендер мен Telegram аккаунттары туралы хабарлау" : "SOC · журнал подозрительных доменов и Telegram-аккаунтов"}</a>
+          <h3>{L("fSmsTitle")}</h3><p>{L("fSmsText")}</p><a href={walletEntry("soc")}>{lang === "kk" ? "SOC · жалған домендер мен Telegram аккаунттары туралы хабарлау" : "SOC · журнал подозрительных доменов и Telegram-аккаунтов"}</a>
         </article>
         <article className="feat-card">
           <div className="feat-mini mini-payee"><span><UserCheck size={16} />{L("miniPayeeBank")}</span><small>{L("miniPayeeContact")}</small></div>
-          <p className="feat-num">{L("fPayeeNum")}</p><h3>{L("fPayeeTitle")}</h3><p>{L("fPayeeText")}</p>
+          <h3>{L("fPayeeTitle")}</h3><p>{L("fPayeeText")}</p>
         </article>
         <article className="feat-card">
           <div className="feat-mini mini-return"><span>{L("miniReturn")}</span><i><RotateCcw size={14} />{L("miniReturnAction")}</i></div>
-          <p className="feat-num">{L("fReturnNum")}</p><h3>{L("fReturnTitle")}</h3><p>{L("fReturnText")}</p><a href={walletEntry("soc")}>{lang === "kk" ? "Даулы аударым бойынша екі тараптың жауабы · SOC" : "Объяснения отправителя и получателя спорного платежа · SOC"}</a>
+          <h3>{L("fReturnTitle")}</h3><p>{L("fReturnText")}</p><a href={walletEntry("soc")}>{lang === "kk" ? "Даулы аударым бойынша екі тараптың жауабы · SOC" : "Объяснения отправителя и получателя спорного платежа · SOC"}</a>
         </article>
         <article className="feat-card">
           <div className="feat-mini mini-shop"><span className="mini-icon mini-amber"><ShoppingBag size={17} /></span><span>{L("miniShop")}</span></div>
-          <p className="feat-num">{L("fShopNum")}</p><h3>{L("fShopTitle")}</h3><p>{L("fShopText")}</p>
+          <h3>{L("fShopTitle")}</h3><p>{L("fShopText")}</p>
         </article>
         <article className="feat-card">
           <div className="feat-mini mini-link"><span className="mini-url">bcc-kz.secure-pay.top</span><small><Link2Off size={14} />{L("miniLinkVerdict")}</small></div>
-          <p className="feat-num">{L("fLinkNum")}</p><h3>{L("fLinkTitle")}</h3><p>{L("fLinkText")}</p>
+          <h3>{L("fLinkTitle")}</h3><p>{L("fLinkText")}</p>
         </article>
         <article className="feat-card">
           <div className="feat-mini mini-report"><FileText size={18} /><span>{L("miniReport")}</span><i /><i /><i /></div>
-          <p className="feat-num">{L("fReportNum")}</p><h3>{L("fReportTitle")}</h3><p>{L("fReportText")}</p>
-        </article>
-      </div>
-    </section>
-
-    <section id="protection" className="land-features" aria-labelledby="prot-title">
-      <header className="land-head"><p className="eyebrow">{L("protEyebrow")}</p><h2 id="prot-title">{L("protTitle")}</h2><p>{L("protLead")}</p></header>
-      <div className="feat-grid">
-        <article className="feat-card">
-          <div className="feat-mini"><span>{L("mDuress")}</span><small>{L("mDuressSub")}</small></div>
-          <p className="feat-num">{L("fDuressNum")}</p><h3>{L("fDuressTitle")}</h3><p>{L("fDuressText")}</p>
-        </article>
-        <article className="feat-card">
-          <div className="feat-mini"><span>{L("mStop")}</span><small>{L("mStopSub")}</small></div>
-          <p className="feat-num">{L("fStopNum")}</p><h3>{L("fStopTitle")}</h3><p>{L("fStopText")}</p>
-        </article>
-        <article className="feat-card">
-          <div className="feat-mini"><span>{L("mRules")}</span><small>{L("mRulesSub")}</small></div>
-          <p className="feat-num">{L("fRulesNum")}</p><h3>{L("fRulesTitle")}</h3><p>{L("fRulesText")}</p>
-        </article>
-        <article className="feat-card">
-          <div className="feat-mini"><span>{L("mHub")}</span><small>{L("mHubSub")}</small></div>
-          <p className="feat-num">{L("fHubNum")}</p><h3>{L("fHubTitle")}</h3><p>{L("fHubText")}</p>
-        </article>
-        <article className="feat-card">
-          <div className="feat-mini"><span>{L("mSim")}</span><small>{L("mSimSub")}</small></div>
-          <p className="feat-num">{L("fSimNum")}</p><h3>{L("fSimTitle")}</h3><p>{L("fSimText")}</p>
+          <h3>{L("fReportTitle")}</h3><p>{L("fReportText")}</p>
         </article>
       </div>
     </section>
@@ -217,7 +200,6 @@ export function Landing({ tourEnabled }: { tourEnabled: boolean }) {
 
     <section id="bank" className="land-bank" aria-labelledby="bank-title">
       <div className="bank-copy">
-        <ShieldArt size="md" className="bank-shield" />
         <p className="eyebrow">{L("bankEyebrow")}</p>
         <h2 id="bank-title">{L("bankTitle")}</h2>
         <p>{L("bankLead")}</p>
@@ -324,7 +306,7 @@ export function Landing({ tourEnabled }: { tourEnabled: boolean }) {
       <div className="footer-brand"><span><BrandMark size={30} /><strong>Saq Bol</strong></span><p>{L("footLegal")}</p></div>
       <nav aria-label={L("footProduct")}><b>{L("footProduct")}</b>{sections.slice(0, 4).map(({ key, href }) => <a key={key} href={href}>{L(key)}</a>)}</nav>
       <nav aria-label={L("footResources")}><b>{L("footResources")}</b>
-        <Link href="/download/android">{L("heroDownload")}</Link><Link href="/pitch">{lang === "kk" ? "5 минуттық питч" : "Питч за 5 минут"}</Link><Link href="/trainer">{lang === "kk" ? "Алаяқты таны" : "Распознай мошенника"}</Link><a href={walletEntry("wallet")}>{L("footWallet")}</a><a href={walletEntry("soc")}>{L("footSoc")}</a><a href={GITHUB} target="_blank" rel="noopener noreferrer">{L("footCode")}</a>
+        <Link href="/download/android">{L("heroDownload")}</Link><Link href="/pitch">{lang === "kk" ? "5 минуттық питч" : "Питч за 5 минут"}</Link><a href={walletEntry("wallet")}>{L("footWallet")}</a><a href={walletEntry("soc")}>{L("footSoc")}</a><a href={GITHUB} target="_blank" rel="noopener noreferrer">{L("footCode")}</a>
       </nav>
     </footer>
     <AssistantDock />
