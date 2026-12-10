@@ -54,6 +54,7 @@
 | --- | --- |
 | Сайт и тур без входа | [saq-bol-bcc.zerdeliportald.workers.dev](https://saq-bol-bcc.zerdeliportald.workers.dev/) · [тур](https://saq-bol-bcc.zerdeliportald.workers.dev/mobile?tour=1) |
 | Питч | [/pitch](https://saq-bol-bcc.zerdeliportald.workers.dev/pitch) |
+| Тур на видео, если нет сети | [қазақша](deliverables/demo/saq-bol-tour-kk.webm) · [по-русски](deliverables/demo/saq-bol-tour-ru.webm), 37 с, записано 10 декабря с [`scripts/record-tour.mjs`](scripts/record-tour.mjs) |
 | Стенд жюри | [saq-bol-jury.up.railway.app](https://saq-bol-jury.up.railway.app/) |
 | Кошелёк и SOC (Telegram-бот подключён) | [кошелёк](https://saq-bol-wallet-production.up.railway.app/wallet/) · [SOC](https://saq-bol-wallet-production.up.railway.app/soc/) |
 | Android | [APK 2.9, сборка 32](https://saq-bol-bcc.zerdeliportald.workers.dev/download/android/) |
@@ -181,11 +182,13 @@ flowchart LR
 | Скорость оценки | p95 ядра 5,00 мс, полный HTTP-запрос с PostgreSQL 98,86 мс | 500 вызовов, реальный Redis, Ryzen 5 7535HS ([PERFORMANCE.md](docs/PERFORMANCE.md)) |
 | Живой сценарий на телефоне | 900 000 ₸ на паузе, близкий в Telegram ответил «есть подозрение», SOC закрыл дело, клиент отменил перевод, баланс не изменился | Honor X6, настоящий Telegram Bot API, PostgreSQL ([приёмка 26 ноября](docs/FINAL_RELEASE_ACCEPTANCE_2026_11_26_RU.md)) |
 | Реальные данные ULB (Kaggle) | 91 из 114 мошеннических при 1,3 ложных тревоги на 1 000 честных | Открытый набор европейских карточных операций ([REAL_DATA_ULB_RU.md](docs/REAL_DATA_ULB_RU.md)) |
-| Автотесты | Backend 1 142 (и 40 пропущенных), frontend 239, Android 81 | `./verify.sh` и `npm test`, прогон 9 декабря 2026 |
+| Автотесты | Backend 1 176 (и 40 пропущенных), frontend 264, Android 81 | `./verify.sh` и `npm test`, прогон 10 декабря 2026 |
 
 ## Проверено вживую · Нақты тексерілді
 
 - **Полный путь на настоящем телефоне.** Honor X6 → HTTPS-стенд → настоящее сообщение Telegram-бота близкому → его ответ «есть подозрение» → одно дело в SOC → решение сотрудника → отмена перевода на телефоне. Деньги не списаны. [Приёмка 26 ноября](docs/FINAL_RELEASE_ACCEPTANCE_2026_11_26_RU.md)
+- **Тот же путь на Railway, 9 декабря.** Honor (APK 2.9, сборки 31 и 32) → кошелёк на Railway → сообщение бота близкому → подтверждение и «есть подозрение» → все события в одной транзакции и одном correlation ID. Повторное подтверждение не создаёт второй записи.
+- **Автопилот на стенде жюри, 10 декабря.** Все восемь шагов на Railway прошли с первого раза, от 35 до 253 мс на шаг.
 - **Telegram-бот работает.** Приглашение, согласие близкого и уведомление идут через настоящий Bot API, каждое действие пишется в журнал аудита.
 - **Данные не теряются.** Полная копия PostgreSQL восстановлена и сверена: 25 таблиц, 8 373 строки. Перезапуски сервиса сохраняют переводы, баланс, историю и дела SOC.
 - **Android 2.9** ставится по QR, версия и SHA-256 опубликованы в манифесте.
