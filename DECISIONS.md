@@ -405,3 +405,32 @@ Two tasks for the final: update /pitch and show the three differences with hones
 - **The closing QRs are the live demo and the one-tap jury entry** (`/connect?stand=jury-officer`). The Android download QR is dropped: the APK is frozen and the download page is one tap from the site.
 - **PDF and pptx are screenshots of the live deck** (`scripts/pitch-deck/`), so they cannot drift from `/pitch` in content. Each pptx slide has its speaker note.
   - The cost: the pptx is not editable text. Accepted for an offline fallback.
+
+## SOC on a projector (10 Dec 2026)
+
+Checked as `admin_demo` on a local gateway (SQLite, seeded demo) at 1280×720 and 1920×1080, ru and kk; Railway is not reachable from the agent session. Screenshots: `docs/screenshots/final/soc-projector/`.
+
+- **Decisions screen showed the login form.** The screen wrapper only wrapped keys of the legacy `screens` table; `approvals` exists only in the SOC workspace, so it fell back to `loginView` ("Вход в кабинет") inside the SOC shell — since the screen was added on 9 Dec. The wrapper now covers SOC-only keys too; `tests/browser/four-eyes.spec.mjs` fails without the fix.
+- **Model-ranked queue in the wallet.** "Сначала новые" was a static label. It is now a toggle to "По риску ML", which asks the existing `GET /soc/feed?order=risk` in all three feed reads (first load, legacy open, background refresh). Default stays newest first; the order resets on sign-out.
+- **Projector mode fits 1280×720.** The hero becomes one row (title left, period and mode right, no art, no subtitle) and KPI cards lose their minimum height, so the first feed rows are above the fold. KPI numbers use a smaller clamp so "28 клиентов" stays inside its card.
+- **Readable recipient graph.** Node captions use the short name ("Утемисов Т."; the full name stays in a `<title>` and in the linked-accounts list) and edge counts appear only on graphs of ten nodes or fewer; on a 15-node hub they hid the names.
+- **Small layout fixes:** feed search wraps under the chips instead of cutting off the last chip; case-state chips wrap at 1280; ML score "—/100" no longer breaks into "—/10 0"; title bar aligned with the 1600px content on wide screens; the proposal id in Decisions does not break.
+
+## Pause reasons and «Aa» for older clients (10 Dec 2026)
+
+Goal: someone who has never seen the app names the pause reason and finds «Aa» within five seconds. Spec with every final kk/ru text and the presenter's 15-second phrase: `docs/PAUSE_REASONS_SPEC.md`.
+
+- **One-line headline per reason.** Each `warning*` key gets a `warning*Short` headline (at most six words, the situation the client is in, no scores). The pause sheet shows the headline in 19 px bold with the existing sentence under it. `warningKeys` and the server reasons are unchanged.
+- **Reasons right under the title.** «Почему пауза / Неге кідіріс» used to follow the long description and sat at the bottom of the first phone screen; it now follows the title, so the headline is on the first screen at 390–412 px.
+- **«Aa» on the pause sheet itself.** The page header's «Аа» is behind the sheet, so the sheet toolbar gets its own framed 44 px «Аа» (with «Увеличить текст / Мәтінді үлкейту» on wide screens). Both copies share one state through a window event and `saqbol.a11y.large`; with large text on, the decorative frozen card on the first step is hidden to leave room for the reason.
+- **Checked by** `frontend/e2e/bank-call-scenario.spec.ts` (kk/ru): exact headline text above the fold, «Аа» in the sheet toolbar ≥ 44 px, toggles and syncs with the header. Not checked: a real first-time user with a stopwatch.
+- The Android wallet has no in-app «Aa»; it follows the phone's system font size.
+
+## Web pages in the bank look (10 Dec 2026)
+
+Small, safe changes before the 18:00 freeze, against `docs/DESIGN_SYSTEM.md` (canvas `#F5F5FA`, white panels, green `#00875C`, no stock photos, no dark page backgrounds, one primary action). Screenshots before/after at 1440 and 390: `docs/screenshots/final/web-pages/`.
+
+- **Jury room (`/jury/`):** the Tien Shan stock photo is replaced by a light green panel with the SOC's 3D shield and «Защита переводов / Аударымдарды қорғау»; canvas, radii and greens moved to the tokens; the black «Открыть с историей» button becomes outlined, so the one-tap role buttons are the only filled actions. `alatau-*.webp` removed.
+- **Wallet sign-in:** the dark full-page stage becomes the `#F5F5FA` canvas in the light theme (the dark theme keeps it); the language button gets its own row above the card on desktop instead of sitting on its corner. The green card panel stays as brand art.
+- **`/jury/results`:** same canvas, Onest, white bordered panels, green buttons and a «Saq Bol × BCC» mast. It still shows both languages side by side; moving it to the ҚАЗ/РУС switch changes strings the backend tests pin and is left for after the final.
+- **`/jury/trial` and `/connect`:** checked at 1440 and 390 in kk/ru, already on the tokens; no change. SOC: see «SOC on a projector».

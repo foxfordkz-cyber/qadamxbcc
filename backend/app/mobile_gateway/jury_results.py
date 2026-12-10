@@ -67,16 +67,25 @@ def page(content: str) -> str:
         """<!doctype html><html lang="ru"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Saq Bol · Стенд</title>
-<style>body{background:#eff5f2;color:#12392e;font:17px/1.5 system-ui;margin:auto;
-max-width:820px;padding:24px}
-section,details{background:white;border-radius:16px;padding:16px;margin:12px 0}
-summary,button{cursor:pointer}
-button{padding:12px;border:0;border-radius:10px;background:#075b46;color:white;
-font:inherit}
+<link rel="stylesheet" href="/jury/visuals/fonts/onest.css">
+<style>body{background:#f5f5fa;color:#1d1d1e;font:17px/1.5 "Onest Variable",system-ui,sans-serif;
+margin:auto;max-width:860px;padding:0 20px 32px}
+.mast{display:flex;align-items:center;min-height:64px;font-size:20px;font-weight:700;
+letter-spacing:-.05em}.mast span{font-weight:420;color:#4b5563}
+h1{font-size:clamp(28px,4vw,40px);letter-spacing:-.04em;line-height:1.1;margin:8px 0 12px}
+h2{letter-spacing:-.02em}p,dt{color:#4b5563}
+section,details{background:white;border:1px solid #e4e7f0;border-radius:16px;padding:16px;
+margin:12px 0}
+summary,button{cursor:pointer}summary{font-weight:600}
+button{min-height:46px;padding:12px 16px;border:0;border-radius:12px;background:#00875c;
+color:white;font:inherit;font-weight:620}button:hover{background:#007a53}
+.choices button{background:white;color:#1d1d1e;border:1px solid #d1d5e5}
+.choices button:hover{background:#f5f5fa}
 .pair,.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));
 gap:12px}.choices{margin-top:12px}.choices button{text-align:left}
-dt{color:#435e53}dd{margin:2px 0 12px;font-weight:650}
-a{color:#075b46}</style>
+dd{margin:2px 0 12px;font-weight:650}
+a{color:#00875c;text-underline-offset:3px}</style>
+<header class="mast">Saq Bol&nbsp;<span>× BCC</span></header>
 <a href="/jury">← Қазылар әмияны / Кошелёк жюри</a>"""
         + content
         + "</html>"

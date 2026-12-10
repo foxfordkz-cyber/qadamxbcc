@@ -54,7 +54,7 @@ function caseListPath() {
   return "/wallet/cases?" + params;
 }
 let lastRead=null;
-let viewRevision=0, loginName="", projector=false;
+let viewRevision=0, loginName="", projector=false, feedOrder="recent";
 let polling=false, pollBackoff=new PollBackoff(), pollFailure="";
 const webWallet=document.documentElement.hasAttribute("data-web-wallet");
 const juryWallet=document.documentElement.hasAttribute("data-jury-wallet");
@@ -140,7 +140,7 @@ async function loadOwner(g, subject) {
   if(sharedItem && g.role==="client")await deliverShared();
 }
 function clearVisible() {
-  viewRevision++;pollBackoff=new PollBackoff();pollFailure="";projector=false;loginName="";
+  viewRevision++;pollBackoff=new PollBackoff();pollFailure="";projector=false;feedOrder="recent";loginName="";
   if(webWallet)history.replaceState({wallet:true},"",location.pathname);
   mule=emptyMule(); scanText=""; privateMatches=null; signalChoices=[]; attachedTo=null; reportChoice=false; drafts=readDrafts(null);
   workspaceRead=null; lastRead=null;
@@ -384,6 +384,7 @@ async function readWorkspace(next) {
     const params=new URLSearchParams({offset:String(offset),limit:"20"});
     if(filter)params.set("status",filter);
     if(query)params.set("q",query);
+    if(feedOrder==="risk")params.set("order","risk");
     panel("feed",()=>g.api("soc/feed?"+params),v=>{data=v});
   } else if(next==="cases") {
     if(juryWallet) panel("disputes",()=>g.request("/wallet/disputes"),v=>{disputeQueue=v;});
@@ -511,7 +512,7 @@ async function open(next, id, remember=true) {
       }else if (gateway.role === "admin") {
         if(product)summary=await gateway.request("/wallet/soc?days="+socDays);
         data = await api(
-          `soc/feed?limit=20&offset=${offset}${filter ? `&status=${filter}` : ""}${query ? `&q=${encodeURIComponent(query)}` : ""}`,
+          `soc/feed?limit=20&offset=${offset}${filter ? `&status=${filter}` : ""}${query ? `&q=${encodeURIComponent(query)}` : ""}${feedOrder === "risk" ? "&order=risk" : ""}`,
         );
       } else {
         data = await gateway.request(`/transfers?limit=20&offset=${offset}`);
@@ -1573,7 +1574,7 @@ let socCasesAt="";
   const legacy={...screens};
   const own={
     brandReports:()=>brandReports(data,T,E),
-    home:()=>soc.home({summary,feed:data,filter,query,offset,projector})+button("brand-reports",T("Сообщения о подделках","Жалған ресурстар туралы хабарламалар"),"secondary"),
+    home:()=>soc.home({summary,feed:data,filter,query,offset,projector,order:feedOrder})+button("brand-reports",T("Сообщения о подделках","Жалған ресурстар туралы хабарламалар"),"secondary"),
     detail:()=>evaluation?soc.detail(evaluation,{timer:timerText(),callEvidence:officerCallEvidence(evaluation)})+deviceReceiptPanel()+participantStatements(participantView,T,E,button,juryWallet,interviewHref)+(gateway.role==="admin"?disputeView(dispute,"admin",certificate,certificateCheck,T,E,amount,button):""):"",
     cases:()=>soc.cases({data,queue:queueSnapshot,filter:caseFilter,offset:caseOffset,caseState,states:caseStates,updated:socCasesAt})+firstActionPanel()+disputePanel(),
     graph:()=>data?soc.graph(data,{subject:gateway?.role==="admin"?graphSubject:""}):"",
@@ -1594,9 +1595,10 @@ let socCasesAt="";
         actions,closeForm:desk.closeCase(data),callback:desk.officerCallback(data,callbackView),selfReport:selfReport?.case_id===data.id?selfReport:null})+(juryWallet&&data.id?partnerSignalView():"")+participantStatements(participantView,T,E,button,juryWallet,interviewHref);
     },
   };
-  for(const key of Object.keys(screens)){
+  // SOC-only screens (approvals) have no legacy view: wrap every key, or they fall back to the login form.
+  for(const key of new Set([...Object.keys(screens),...Object.keys(own)])){
     screens[key]=()=>{
-      if(!socMode())return legacy[key]();
+      if(!socMode())return (legacy[key]??loginView)();
       if(platformMode()){
         if(key==="home")return soc.metrics(data);
         if(key==="staff")return soc.staff(data);
@@ -2104,6 +2106,8 @@ root.addEventListener("click", async (event) => {
   if(act==="retry-home"){await open("home",null,false);return;}
   if(act==="mask-balance"){const key="qadam.mask."+ownerScope;putLocal(key,getLocal(key,"0")==="1"?"0":"1");render();return;}
   if(act==="projector" && gateway.role==="admin"){projector=!projector;render();return;}
+  // The model-ranked queue (GET /soc/feed?order=risk): the riskiest transfer first, for the jury.
+  if(act==="feed-order" && gateway.role==="admin"){feedOrder=feedOrder==="risk"?"recent":"risk";offset=0;await open("home");return;}
   if(act==="sim-reset" && page==="socAnalytics"){simHold=CURRENT_HOLD;simBlock=CURRENT_BLOCK;await rerunSimulation();return;}
   if(act==="sim-print" && page==="socAnalytics"){await perform(()=>printSimulation());return;}
   if(act==="open-guardian"){if(account?.guardian_username)await perform(()=>identity.openGuardian(account.guardian_username));else await open("safety");return;}
@@ -2882,7 +2886,7 @@ async function refreshVisible() {
     if(here() && !same(old,rows)){if(screen==="safety")circle=rows;else data=rows;render();}
   };
   if(screen==="home" && g.role==="admin")read=async()=>{
-    const [metrics,feed]=await Promise.all([g.request("/wallet/soc?days="+socDays),g.api("soc/feed?limit=20&offset="+offset+(filter?"&status="+encodeURIComponent(filter):"")+(query?"&q="+encodeURIComponent(query):""))]);
+    const [metrics,feed]=await Promise.all([g.request("/wallet/soc?days="+socDays),g.api("soc/feed?limit=20&offset="+offset+(filter?"&status="+encodeURIComponent(filter):"")+(query?"&q="+encodeURIComponent(query):"")+(feedOrder==="risk"?"&order=risk":""))]);
     if(here() && (!same(summary,metrics)||!same(data,feed))){summary=metrics;data=feed;render();}
   };
   const reads={

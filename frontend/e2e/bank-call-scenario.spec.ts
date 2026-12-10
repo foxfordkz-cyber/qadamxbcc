@@ -4,8 +4,8 @@ import path from "node:path";
 // The jury's main path: a hand-made 25 000 ₸ transfer to Daniyar is approved by default,
 // and the visible «call from the bank» chip turns the same transfer into a paused one.
 const copy = {
-  kk: { chip: "Сценарий: «банктен» қоңырау", signals: "Көрсетуге арналған белгілер", why: "Неге кідіріс" },
-  ru: { chip: "Сценарий: звонок «из банка»", signals: "Сигналы для показа", why: "Почему пауза" },
+  kk: { chip: "Сценарий: «банктен» қоңырау", signals: "Көрсетуге арналған белгілер", why: "Неге кідіріс", headline: "Қоңырау кезінде депозиттен аударым", large: "Мәтінді үлкейту" },
+  ru: { chip: "Сценарий: звонок «из банка»", signals: "Сигналы для показа", why: "Почему пауза", headline: "Перевод с депозита во время звонка", large: "Увеличить текст" },
 } as const;
 const shots = process.env.QA_OUTPUT ?? path.join(__dirname, "..", "..", ".local-checks", "bank-call-scenario");
 
@@ -70,5 +70,22 @@ for (const lang of ["kk", "ru"] as const) {
     await expect(why).toContainText(copy[lang].why);
     await expect(why.locator("li").first()).toBeVisible();
     await page.screenshot({ path: path.join(shots, `${lang}-3-paused.png`) });
+
+    // Five-second read: the first reason is a one-line headline above the fold, and a framed
+    // "Aa" sits in the pause sheet's own toolbar (the page header is behind the sheet).
+    const headline = why.locator("li b").first();
+    await expect(headline).toHaveText(copy[lang].headline);
+    const viewport = page.viewportSize()!;
+    expect((await headline.boundingBox())!.y + 30).toBeLessThan(viewport.height);
+    const sheetAa = dialog.locator(".cooling-toolbar").getByRole("button", { name: copy[lang].large });
+    await expect(sheetAa).toBeVisible();
+    expect((await sheetAa.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await sheetAa.click();
+    await expect(sheetAa).toHaveAttribute("aria-pressed", "true");
+    // The header copy follows, so the preference survives closing the sheet.
+    await expect(page.locator(".mobile-topbar-tools .phone-text-size")).toHaveAttribute("aria-pressed", "true");
+    await page.screenshot({ path: path.join(shots, `${lang}-4-paused-large.png`) });
+    await sheetAa.click();
+    await expect(sheetAa).toHaveAttribute("aria-pressed", "false");
   });
 }

@@ -130,7 +130,7 @@ export function socUI(ctx) {
   /* ---------- overview ---------- */
   const periods = n => '<div class="sx-seg" role="group" aria-label="' + T("Период", "Кезең") + '">' + [7, 30, 90].map(v =>
     '<button data-days="' + v + '" aria-pressed="' + (v === n) + '" ' + disabled() + ">" + v + " " + T("дн.", "күн") + "</button>").join("") + "</div>";
-  function home({ summary, feed, filter, query, offset, projector }) {
+  function home({ summary, feed, filter, query, offset, projector, order }) {
     const st = summary?.states || {}, cs = summary?.case_states || {};
     const closed = (cs.RESOLVED || 0) + (cs.CLOSED || 0);
     const open = Object.values(cs).reduce((a, b) => a + b, 0) - closed;
@@ -178,7 +178,9 @@ export function socUI(ctx) {
     const pager = (offset ? '<button class="sx-link" data-action="prev" ' + disabled() + ">" + socIcon("back") + T("Назад", "Артқа") + "</button>" : "") +
       (feed?.pagination?.has_more || feed?.has_more ? '<button class="sx-link" data-action="next" ' + disabled() + ">" + T("Следующие операции", "Келесі операциялар") + socIcon("arrow") + "</button>" : "");
     const feedCard = '<section class="sx-card sx-feed"><div class="sx-feed-head"><h2>' + T("Лента операций", "Операциялар тізімі") + '</h2><span class="sx-live"><i></i><span>' +
-      T("В реальном времени", "Нақты уақытта") + '</span></span><span class="sx-spacer"></span><span class="sx-sort">' + T("Сначала новые", "Алдымен жаңалары") + socIcon("down") + "</span></div>" +
+      T("В реальном времени", "Нақты уақытта") + '</span></span><span class="sx-spacer"></span><button class="sx-sort" data-action="feed-order" aria-pressed="' + (order === "risk") + '" title="' +
+      T("Порядок: новые или по риску модели", "Реті: жаңалары немесе модель тәуекелі бойынша") + '" ' + disabled() + ">" +
+      (order === "risk" ? T("По риску ML", "ML тәуекелі бойынша") : T("Сначала новые", "Алдымен жаңалары")) + socIcon("down") + "</button></div>" +
       '<div class="sx-feed-tools"><div class="sx-chips">' + chips + '</div><form id="search-form" class="sx-search" role="search">' + socIcon("search") +
       '<input name="q" maxlength="128" value="' + E(query) + '" aria-label="' + T("Имя или ID", "Аты немесе ID") + '" placeholder="' + T("Имя или ID", "Аты немесе ID") + '"></form></div>' +
       (items.length ? '<div class="sx-table-head" aria-hidden="true"><span>' + T("Сумма / ID", "Сома / ID") + "</span><span>" + T("Отправитель → Получатель", "Жіберуші → Алушы") + "</span><span>" +
@@ -288,13 +290,14 @@ export function socUI(ctx) {
       const a = points.get(e.source), b = points.get(e.target);
       const count = Number(e.data?.tx_count);
       return '<line data-edge="' + E(e.id) + '" class="' + (e.data?.highlight ? "evidence-edge" : "") + (e.data?.edge_type === "transfer" ? "" : " device-edge") + '" x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '"/>' +
-        (!compact && Number.isFinite(count) ? '<text class="edge-label" x="' + ((a.x + b.x) / 2) + '" y="' + ((a.y + b.y) / 2 - 3) + '" text-anchor="middle">' +
+        // Edge counts only on small graphs: on a 15-node hub they pile up and hide the names.
+        (!compact && visible.length <= 10 && Number.isFinite(count) ? '<text class="edge-label" x="' + ((a.x + b.x) / 2) + '" y="' + ((a.y + b.y) / 2 - 3) + '" text-anchor="middle">' +
           (e.data?.edge_type === "transfer" ? count + " " + T("перев.", "аудар.") : T("устр.", "құрыл.")) + "</text>" : "");
     }).join("");
     const circles = visible.map(n => {
       const p = points.get(n.id);
       return '<g class="' + roleClass(n) + '"><circle cx="' + p.x + '" cy="' + p.y + '" r="' + r + '"/><text class="node-in" x="' + p.x + '" y="' + (p.y + 3.5) + '" text-anchor="middle">' + E(initials(n.data.label)) + "</text>" +
-        (compact ? "" : '<text class="node-name" x="' + p.x + '" y="' + (p.y + r + 10) + '" text-anchor="middle">' + E(n.data.label) + "</text>") + "</g>";
+        (compact ? "" : '<text class="node-name" x="' + p.x + '" y="' + (p.y + r + 10) + '" text-anchor="middle"><title>' + E(n.data.label) + "</title>" + E(shortName(n.data.label)) + "</text>") + "</g>";
     }).join("");
     const pad = compact ? 4 : 14;
     const vb = [box[0] - pad, box[1] - pad, box[2] + pad * 2, box[3] + pad * 2];
@@ -341,7 +344,7 @@ export function socUI(ctx) {
     const pending = d?.pending ?? [], decided = d?.decided ?? [], chain = d?.chain;
     const kind = k => ({ stoplist_add: T("Получатель в стоп-лист", "Алушыны тоқтату тізіміне"), lift_flag: T("Снять пометку с получателя", "Алушыдан белгіні алу"),
       return_clear: T("Вернуть деньги", "Ақшаны қайтару") })[k] || E(k);
-    const who = (id, payload) => E(payload?.recipient_label || payload?.label || ("…" + String(id || "").slice(-6)));
+    const who = (id, payload) => '<span class="sx-nowrap">' + E(payload?.recipient_label || payload?.label || ("…" + String(id || "").slice(-6))) + "</span>";
     const head = '<div class="sx-section-head"><div><h2>' + T("Решения второго сотрудника", "Екінші қызметкердің шешімдері") + "</h2><p>" +
       T("Внести получателя в стоп-лист один сотрудник не может: предлагает один, подтверждает другой. Своё предложение сервер подтвердить не даст.",
         "Алушыны тоқтату тізіміне бір қызметкер енгізе алмайды: біреуі ұсынады, екіншісі растайды. Өз ұсынысыңызды сервер растатпайды.") +

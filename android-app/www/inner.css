@@ -128,17 +128,23 @@ html[data-theme=dark] #app[data-actor=client] { --lift: 0 0 0 1px rgb(255 255 25
 #app[data-actor=client]:not([data-screen=home]):not([data-screen=login]) main > h1 + p { color: rgb(255 255 255 / 80%); }
 #app[data-actor=client]:not([data-screen=home]):not([data-screen=login]) .topbar .back { color: #fff; opacity: 1; }
 
-/* Page behind the sign-in panel: the same night stage instead of a flat grey. */
-html:has(.wallet-access), html:has(.wallet-access) body {
+/* Page behind the sign-in panel: the bank canvas (#F5F5FA, DESIGN_SYSTEM.md), not a dark stage.
+   The green card panel stays as the brand art inside the white frame. */
+html:not([data-theme=dark]):has(.wallet-access), html:not([data-theme=dark]):has(.wallet-access) body {
+  background: #f5f5fa;
+  min-height: 100svh;
+}
+html[data-theme=dark]:has(.wallet-access), html[data-theme=dark]:has(.wallet-access) body {
   background:
     radial-gradient(60% 50% at 15% 0%, rgb(60 242 176 / 14%), transparent 70%),
     radial-gradient(50% 50% at 100% 100%, rgb(24 190 255 / 10%), transparent 70%),
     #04261d;
   min-height: 100svh;
 }
-html:has(.wallet-access) #app[data-screen=login] .topbar .wordmark { color: #fff; }
-html:has(.wallet-access) #app[data-screen=login] .topbar button { background: rgb(255 255 255 / 12%); border-color: rgb(255 255 255 / 26%); color: #fff; }
-html:has(.wallet-access) #app[data-screen=login] .screen-foot, html:has(.wallet-access) #app[data-screen=login] #notice { color: rgb(255 255 255 / 70%); }
+html[data-theme=dark]:has(.wallet-access) #app[data-screen=login] .topbar .wordmark { color: #fff; }
+html[data-theme=dark]:has(.wallet-access) #app[data-screen=login] .topbar button { background: rgb(255 255 255 / 12%); border-color: rgb(255 255 255 / 26%); color: #fff; }
+html[data-theme=dark]:has(.wallet-access) #app[data-screen=login] .screen-foot, html[data-theme=dark]:has(.wallet-access) #app[data-screen=login] #notice { color: rgb(255 255 255 / 70%); }
+html:not([data-theme=dark]):has(.wallet-access) #app[data-screen=login] .topbar button { background: #fff; border: 1px solid #d1d5e5; color: #00875c; }
 html:has(.wallet-access) :is(#app, .shell, main) { background: transparent; }
 
 /* =====================  v2: a livelier stage, glass cards, glowing icons  ===================== */
@@ -268,4 +274,8 @@ html, body { overflow-x: clip; }
 #app[data-actor=client] main .section-title::before { content: none !important; display: none !important; }
 #app[data-actor=client]:not([data-screen=login]):not([data-screen=home]) main .ledger:has(.day-group) {
   background: none; box-shadow: none; border: 0; backdrop-filter: none; border-radius: 0;
+}
+/* Desktop sign-in: the language button sits in its own row above the card, not on its corner. */
+@media (min-width: 880px) {
+  html:not([data-theme=dark]):has(.wallet-access) #app[data-screen=login] main { padding-top: 76px; }
 }

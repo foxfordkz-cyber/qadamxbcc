@@ -97,19 +97,8 @@ function maskRecipient(value: string, type: RecipientType) {
   return value;
 }
 
-/** "Aa" for large text. mobile-client.css scales the phone while any .phone-text-size is pressed. */
-export function PhoneTextSize({ label }: { label: string }) {
-  const [largeText, setLargeText] = useState(false);
-  useEffect(() => {
-    try { setLargeText(localStorage.getItem("saqbol.a11y.large") === "true"); } catch { /* Storage is optional. */ }
-  }, []);
-  function toggleText() {
-    const value = !largeText;
-    setLargeText(value);
-    try { localStorage.setItem("saqbol.a11y.large", String(value)); } catch { /* Keep the preference for this visit. */ }
-  }
-  return <button type="button" className="phone-text-size" aria-label={label} title={label} aria-pressed={largeText} onClick={toggleText}>Аа</button>;
-}
+import { PhoneTextSize } from "./phone-text-size";
+export { PhoneTextSize };
 
 export function TransferPhone({ config, form, setForm, recipientType, setRecipientType, busy, blocked = false, submissionPaused = false, completed = false, error, onSubmit, sensor, result, amount, onReview, onReviewReturn, onNewTransfer, onCallCheck, bare = false }: Props) {
   const { lang, t } = useLocale();
