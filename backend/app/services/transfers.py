@@ -61,6 +61,7 @@ from app.services import (
     explain,
     family_approval,
     network_context,
+    remote_decoy,
     stoplist,
     transfer_receipts,
 )
@@ -293,9 +294,14 @@ def risk_reasons(tx: Transaction) -> list[RiskReasonOut]:
     ]
 
 
+def masked(tx: Transaction) -> bool:
+    """A silent duress hold or a live remote-control decoy: the screen shows a success."""
+    return tx.duress_state == "held" or remote_decoy.masked(tx)
+
+
 def shown_status(tx: Transaction) -> str:
     """The status a client may be told. A silent duress hold reads as an ordinary success."""
-    return "approved" if tx.duress_state == "held" else tx.status.value
+    return "approved" if masked(tx) else tx.status.value
 
 
 def transfer_detail(
@@ -356,9 +362,11 @@ def transfer_detail(
     if not tx.evaluation_snapshot:
         snapshot["ml_explanation_method"] = None
     response = TransferEvaluateResponse.model_validate(snapshot)
-    if tx.duress_state == "held":
+    if masked(tx):
         response = duress_hold.calm_response(response)
         response.updated_at = tx.created_at
+    elif tx.duress_state == remote_decoy.REVEALED:
+        pass  # The remote session is over: the client may see why nothing was paid.
     elif tx.duress_state is not None:
         # Returned: the money is back. The alarm itself is still never shown.
         hidden = duress_hold.HIDDEN_CODES
@@ -836,11 +844,15 @@ class TransferService:
         await self._check_disputed_funds(sender, req.amount)
 
         evaluation = await self.engine.evaluate(ctx)
+        decoy = remote_decoy.applies(ctx, evaluation.is_new_recipient, duress_pin=duress_pin)
+        if decoy:
+            evaluation = remote_decoy.block(evaluation)
 
         received_at = datetime.now(UTC)
         protected = None
         if (
-            ctx.settled_payee_is_new
+            not decoy
+            and ctx.settled_payee_is_new
             and req.amount >= family_approval.MIN_AMOUNT
             and evaluation.decision != TransactionStatus.BLOCKED
         ):
@@ -913,6 +925,9 @@ class TransferService:
             response = duress_hold.calm_response(response)
             tx.duress_state = "held"
             tx.duress_return_at = received_at + duress_hold.RETURN_AFTER
+        elif decoy:
+            response = duress_hold.calm_response(response)
+            tx.duress_state = remote_decoy.STATE
         if bank_check is not None:
             response.bank_call_evidence = BankCallEvidence(
                 outbound_call_listed=bank_check.verified,
@@ -962,6 +977,8 @@ class TransferService:
         await self.session.commit()
         if duress_pin:
             await self._open_duress_incident(tx.id)
+        if decoy:
+            await remote_decoy.open_incident_quietly(self.session, tx.id)
         if approval_handoff:
             await self._hand_off_unavailable_approval(tx.id)
         if evaluation.decision is TransactionStatus.APPROVED:

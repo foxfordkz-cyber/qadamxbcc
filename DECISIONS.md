@@ -358,3 +358,25 @@ Qaqpan's public repository has no licence file, so their message test sets were 
 
 - **`test_start_persistent.py` fixture: the SOC seed is a quick step.** Since `825f3b3`, `start-persistent.sh all` runs `python -m scripts.seed_soc_demo` in the foreground before both processes. The test's fake `python` ran forever, so the seed never returned and two tests timed out (red on main as well). The fake now exits 0 for the seed and does not log it; the script and the tests' assertions are unchanged.
 - **Test count on the site:** 1 482 (1 162 backend, 239 frontend, 81 Android) after model v4's tests.
+
+## Pilot kit: shadow replay of a bank's own history (9 Dec 2026)
+
+A bank cannot change its payment flow to find out whether Saq Bol is worth a pilot, so the first step needs no integration: `scripts.pilot_replay` reads a CSV export of labelled transfers and scores it through the same `AntifraudEngine` inside the bank's perimeter, with no network access. Every transfer is applied as it really happened, whatever Saq Bol would have decided (shadow mode). The graph and velocity state therefore never depend on our decisions, and threshold what-ifs over the recorded scores are exact; the price is that a fraudster's reaction to a pause is not modelled. Input is pseudonymous by construction: columns named like personal identifiers (`iin`, `phone`, `iban`, `card_number`, ...) refuse the run before any row is read, and the outputs carry only the bank's own `transfer_id`. Any invalid row refuses the whole file rather than scoring a partial history. The pause threshold is chosen on the first part of the period within the bank's pause budget and measured once on the rest, the same discipline as the final benchmark. The `ML_STEP_UP` sweep can only raise the shipped threshold or switch the rule off, because lowering it changes which transfers the engine pauses and needs a re-run. State stays in memory (fakeredis from the `mobile-ephemeral` group), so the kit never touches a live Redis. The live payment flow still has no scoring-only mode; that remains a pilot task (docs/PILOT_READINESS.md).
+
+## Remote-control decoy (9 Dec 2026)
+
+- **Trigger:** the phone reports a live remote session (`screen_share_active`) and the payee is new to this sender. An installed AnyDesk/RustDesk alone is not enough; a known payee is never decoyed; the duress PIN takes precedence.
+- **"Live session" on Android:** Android 15+ uses the system screen-recording callback (`DETECT_SCREEN_RECORDING`; RustDesk/AnyDesk/TeamViewer capture through MediaProjection, which counts). Mirroring to a presentation display counts on every version. Android 14 and older have no recording signal, so there the enabled accessibility service of a known remote-control app is used; on those phones the "session ended" moment is when that service is switched off, which is weaker. Not compiled in the cloud workspace (no Android SDK): build on a machine with the SDK.
+- **Server:** reuses the duress silent path. The transfer is stored `BLOCKED` with `duress_state = "decoy"`; every client-facing read (`shown_status`, transfer view, wallet ledger and analytics, receipt, protection packet, client report list) shows an ordinary success while the state is `decoy`. Unlike a duress hold, the balance is not shown debited: no money left, so nothing has to come back.
+- **SOC:** one hold case per transfer (`trigger=remote_decoy`, category `remote_access`) and a stop-list signal with the new verified source `remote_decoy`, which opens the four-eyes proposal at once; a second officer still approves. Migration `0028_remote_decoy` widens the source check.
+- **Truth:** `POST /mobile/v1/protection/remote-session/ended` unmasks the client's decoys (`duress_state = "revealed"`, reason shown) and returns the calm kk/ru text. The app calls it when the native signal goes from live to idle and once at start when idle (an app restart during the session). Empty list = nothing to tell.
+- **Also fixed for duress holds:** the client's report list and the protection packet no longer show the SOC case of a masked transfer, whose description says "client shown an ordinary success".
+
+## Threshold simulator in SOC analytics (9 Dec 2026)
+
+`GET /mobile/v1/wallet/soc/threshold-simulation?days=&hold=&block=&limit=` replays the last N (default 500, max 2,000) transfers of the 7/30/90-day window under the current 40/75 and a proposed pair of cut-offs. Each transfer keeps its frozen initial `risk_score`; only the thresholds move, so the replay is deterministic and has no model or randomness in it.
+
+- Fraud = a live closed case labelled `confirmed_fraud` (same labels as the policy comparison). Everything else counts as honest, so "honest paused per 1,000" is an upper bound while labels are sparse.
+- "Stopped" means paused or blocked. Money sums are KZT only.
+- SOC cases per day = (pauses + blocks) / window days, or / the sample's own time span when the sample hit `limit`.
+- The wallet never recomputes: sliders re-query the endpoint on release, and the CSV and printed one-page report reuse that response.

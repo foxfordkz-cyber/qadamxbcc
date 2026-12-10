@@ -4,7 +4,7 @@ import { caseEvidenceView, caseLedgerView } from "./case-evidence.mjs";
 import { messageMatches } from "./vendor/message-patterns.mjs";
 import {revealChartSelection,stepChart} from "./spending-chart.mjs";
 import { layoutNetwork, graphCamera } from "./network-graph.mjs";
-let camera, caseTransaction=null, caseNetwork=null;
+let camera, caseTransaction=null, caseNetwork=null, graphSubject="";
 import { ledgerTime } from "./wallet-date.mjs";
 import { canUseTransferKey, verifyWithDevice } from "./transfer-key.mjs";
 import { brandReports } from "./brand-reports.mjs";
@@ -12,6 +12,7 @@ import { participantStatements } from "./participant-statements.mjs";
 import { disputeView } from "./dispute.mjs";
 import { pinInput, pinSetup, pinView, validPin } from "./pin.mjs";
 import { deviceSignals } from "./device-signals.mjs";
+import { revealDecoys, revealView, watchRemoteSession } from "./remote-decoy.mjs";
 import { changes as ruleChanges, rulesView } from "./rules.mjs";
 import { emptyMule, muleView, requestBody as muleBody } from "./mule.mjs";
 import { walletUI, icon, cardThumbnail, formatTenge as amount } from "./wallet.mjs";
@@ -42,6 +43,7 @@ let ledgerFilter=defaultLedger(),summary=null,circle=null,reportHistory=[],reque
 let callbackView=null, queueSnapshot=null, callbackAttempt=null;
 let awaitingReplyCount=0, nextCallbackCheck=0;
 let homeNotices=[], homeInboxUnavailable=false, nextHomeInboxRead=0;
+let simHold=CURRENT_HOLD,simBlock=CURRENT_BLOCK;
 let walletDays=7,socDays=7,selectedDay=null,caseFilter="",caseOffset=0,backStack=[];
 let awaitingFirstAction = false;
 
@@ -146,11 +148,12 @@ function clearVisible() {
   participantView = null; interviewHref = "";
   dispute = certificate = certificateCheck = disputeQueue = null;
   account = reportDraft = invitation = evaluation = data = draft = selectedId = scanResult = null;
-  summary=circle=caseEvidence=null;ledgerFilter=defaultLedger();reportHistory=[];requests=[];walletDays=socDays=7;caseFilter="";caseOffset=0;selectedDay=null;backStack=[];
+  summary=circle=caseEvidence=null;ledgerFilter=defaultLedger();reportHistory=[];requests=[];walletDays=socDays=7;simHold=CURRENT_HOLD;simBlock=CURRENT_BLOCK;caseFilter="";caseOffset=0;selectedDay=null;backStack=[];
   awaitingFirstAction = false;
   callbackView=queueSnapshot=callbackAttempt=null;
   awaitingReplyCount=nextCallbackCheck=0;
   homeNotices=[];homeInboxUnavailable=false;nextHomeInboxRead=0;
+  stopDecoyWatch?.(); stopDecoyWatch = null; decoyWatched = null; decoyReveal = null;
   gateway = null; step = offset = 0; pending = ownerScope = query = filter = "";
   answers = {}; caseNetwork = caseTransaction = null; caseEvents = []; casePageCursor = null; reportTx = null; expiryChecked = null; page = "login"; presetMode = false;
 }
@@ -159,6 +162,7 @@ import { Gateway, gatewayOrigin, remainingSeconds } from "./gateway.mjs";
 import { installBackHandler } from "./native.mjs";
 import { currentTheme, toggleTheme } from "./theme-mode.mjs";
 import { socUI } from "./soc-ui.mjs";
+import { CURRENT_BLOCK, CURRENT_HOLD, clampThresholds, simPath, simRows } from "./threshold-sim.mjs";
 import { PollBackoff, pollInterval } from "./poll-backoff.mjs";
 
 const root = document.querySelector("#app");
@@ -187,6 +191,18 @@ const putLocal = (key, value) => {
 };
 let lang = getLocal("qadam.language", "kk") === "ru" ? "ru" : "kk";
 const T = (ru, kk) => (lang === "ru" ? ru : kk);
+// Remote-control decoy: the truth is shown once the remote session is over.
+let decoyReveal = null, decoyWatched = null, stopDecoyWatch = null;
+function watchDecoys(g) {
+  if (decoyWatched === g) return;
+  stopDecoyWatch?.();
+  decoyWatched = g;
+  stopDecoyWatch = watchRemoteSession(async () => {
+    if (gateway !== g) return;
+    const result = await revealDecoys(g).catch(() => null);
+    if (result && gateway === g) { decoyReveal = result; render(); }
+  });
+}
 let gateway = null,
   chosenRole = "client",
   page = "login",
@@ -284,6 +300,11 @@ let failureState = null;
 function failureText({status,login,offline,mutation,report,code}) {
   if (code === "soc_review_required") return T("Риск всё ещё высокий. Перевод проверит сотрудник банка. Деньги на счёте.", "Тәуекел әлі жоғары. Аударымды банк қызметкері тексереді. Ақша шотта.");
   if (code === "pin_required") return T("Введите PIN подтверждения.", "Растау PIN-ін енгізіңіз.");
+  if (code === "self_approval_refused") return T("Своё предложение подтвердить нельзя. Нужен второй сотрудник: войдите под officer2_demo на другом устройстве.",
+    "Өз ұсынысыңызды растай алмайсыз. Екінші қызметкер керек: басқа құрылғыдан officer2_demo атымен кіріңіз.");
+  if (code === "approval_not_pending") return T("Решение уже принято другим сотрудником. Список обновлён.", "Шешімді басқа қызметкер қабылдап қойды. Тізім жаңартылды.");
+  if (code === "stoplist_entry_active") return T("Этот получатель уже в стоп-листе.", "Бұл алушы тоқтату тізімінде бар.");
+  if (code === "approval_not_found") return T("Предложение не найдено. Обновите список.", "Ұсыныс табылмады. Тізімді жаңартыңыз.");
   if (code === "pin_invalid") return T("Неверный PIN. Перевод не отправлен.", "PIN қате. Аударым жіберілмеді.");
   if (code === "pin_locked") return T("Слишком много неверных PIN. Повторите через 15 минут.", "Қате PIN тым көп. 15 минуттан кейін қайталаңыз.");
   if (code === "disputed_amount_reserved") return T("Эта сумма затрагивает спорное зачисление. Проверьте доступный остаток.",
@@ -374,6 +395,40 @@ async function readWorkspace(next) {
   render();
   await Promise.all(panels.map(load=>load()));
 }
+// SOC analytics plus the threshold replay; a missing simulator never hides the rest of the page.
+const socAnalyticsRead=g=>Promise.all([
+  g.request("/wallet/soc?days="+socDays+"&include_policy=true"),
+  g.request(simPath(socDays,simHold,simBlock)).catch(e=>{if(e.status===401)throw e;return null;}),
+]).then(([d,sim])=>({...d,threshold_simulation:sim}));
+async function rerunSimulation(focus){
+  const g=gateway,rev=viewRevision,card=root.querySelector(".sx-sim");
+  card?.setAttribute("aria-busy","true");
+  const status=root.querySelector("[data-sim-status]");
+  if(status)status.textContent=T("Пересчитываем…","Қайта есептеп жатырмыз…");
+  const want=[simHold,simBlock];
+  const sim=await g.request(simPath(socDays,simHold,simBlock)).catch(e=>{if(e.status===401)throw e;return null;});
+  // A newer slider move or another screen wins over this response.
+  if(g!==gateway||rev!==viewRevision||page!=="socAnalytics"||want[0]!==simHold||want[1]!==simBlock||!data)return;
+  data={...data,threshold_simulation:sim};
+  render();
+  if(focus)root.querySelector('[name="'+focus+'"]')?.focus({preventScroll:true});
+}
+function printSimulation(){
+  const sim=data?.threshold_simulation;
+  if(!sim)return;
+  const rows=simRows(T).map(r=>r.label+": "+(sim.current[r.key]??"—")+" → "+(sim.proposed[r.key]??"—"));
+  const lines=[T("Изменение порогов антифрода","Антифрод шектерін өзгерту"),
+    T("Пауза","Кідіріс")+" "+sim.current.hold_threshold+" → "+sim.proposed.hold_threshold+" · "+T("Блок","Бұғат")+" "+sim.current.block_threshold+" → "+sim.proposed.block_threshold,...rows];
+  // Print only the one-page management report: a detached copy sits directly under <body>.
+  const sheet=document.createElement("div");
+  sheet.id="sim-print";
+  sheet.innerHTML=root.querySelector(".sim-report")?.outerHTML||"";
+  document.body.append(sheet);
+  document.body.classList.add("print-sim");
+  const done=()=>{document.body.classList.remove("print-sim");sheet.remove();};
+  window.addEventListener("afterprint",done,{once:true});
+  return Promise.resolve(identity.printPacket(lines)).finally(()=>setTimeout(done,1000));
+}
 async function open(next, id, remember=true) {
   if (loading) return;
   if (!gateway?.token && next !== "login") return;
@@ -442,6 +497,12 @@ async function open(next, id, remember=true) {
     else if (next==="home" && gateway.role==="platform_admin") data=await gateway.request("/admin/metrics");
     else if (next==="staff") data=await gateway.request("/admin/staff");
     else if (next==="callbacks") data=await gateway.request("/callbacks");
+    else if (next==="approvals") {
+      const [session,pending,approved,rejected,chain]=await Promise.all([gateway.request("/session"),api("soc/approvals"),
+        api("soc/approvals?state=approved&limit=5"),api("soc/approvals?state=rejected&limit=5"),api("audit/verify")]);
+      const decided=[...approved,...rejected].sort((a,b)=>String(b.decided_at).localeCompare(String(a.decided_at))).slice(0,6);
+      data={me:session.officer||"",pending,decided,chain};
+    }
     else if (next === "home" || next === "history") {
       if(product && gateway.role==="client") {
         const params=new URLSearchParams({offset:String(offset),limit:"20"});
@@ -457,7 +518,7 @@ async function open(next, id, remember=true) {
         if (product && next === "home") account = await gateway.request("/account");
       }
     } else if(next==="analytics") data=await gateway.request("/wallet/analytics?days="+walletDays);
-    else if(next==="socAnalytics")data=await gateway.request("/wallet/soc?days="+socDays+"&include_policy=true");
+    else if(next==="socAnalytics")data=await socAnalyticsRead(gateway);
     else if(next==="incoming"){
       data=await gateway.request("/wallet/incoming/"+id);
       participantView=await gateway.request("/wallet/participant-statements/"+id).catch(e=>{if(e.status!==404)throw e;return null;});
@@ -532,7 +593,7 @@ async function open(next, id, remember=true) {
       if (current.transaction_id !== id) throw new Error("transaction_mismatch");
       accept(current);
       if (current.status !== "cooling_off") page = "detail";
-    } else if (next === "graph") data = await api(`soc/graph/${id}?depth=2`);
+    } else if (next === "graph") { data = await api(`soc/graph/${id}?depth=2`); graphSubject = id; }
     else if (next === "timeline")
       data = await api(
         `integrations/soc/transactions/${selectedId}/timeline?limit=50`,
@@ -1515,7 +1576,8 @@ let socCasesAt="";
     home:()=>soc.home({summary,feed:data,filter,query,offset,projector})+button("brand-reports",T("Сообщения о подделках","Жалған ресурстар туралы хабарламалар"),"secondary"),
     detail:()=>evaluation?soc.detail(evaluation,{timer:timerText(),callEvidence:officerCallEvidence(evaluation)})+deviceReceiptPanel()+participantStatements(participantView,T,E,button,juryWallet,interviewHref)+(gateway.role==="admin"?disputeView(dispute,"admin",certificate,certificateCheck,T,E,amount,button):""):"",
     cases:()=>soc.cases({data,queue:queueSnapshot,filter:caseFilter,offset:caseOffset,caseState,states:caseStates,updated:socCasesAt})+firstActionPanel()+disputePanel(),
-    graph:()=>data?soc.graph(data):"",
+    graph:()=>data?soc.graph(data,{subject:gateway?.role==="admin"?graphSubject:""}):"",
+    approvals:()=>soc.approvals(data),
     socAnalytics:()=>soc.analytics(data),
     system:()=>soc.system(data),
     settings:()=>soc.profile({remember:gateway.remember,dark:currentTheme()==="dark",origin:gateway.origin,edition:appInfo ? appInfo.version+" · "+T("Сборка","Жинақ")+" "+appInfo.build : "2.9"}),
@@ -1564,7 +1626,7 @@ function render() {
           ["safety", "◇", T("Защита", "Қорғаныс")],
           ["settings", "◉", T("Профиль", "Профиль")],
         ];
-  if(product && gateway?.role==="admin")nav.splice(0,nav.length,["home","",T("Обзор","Шолу")],["cases","",T("Дела","Істер")],["socAnalytics","",T("Аналитика","Талдау")],["system","",T("Система","Жүйе")],["settings","",T("Профиль","Профиль")]);
+  if(product && gateway?.role==="admin")nav.splice(0,nav.length,["home","",T("Обзор","Шолу")],["cases","",T("Дела","Істер")],["approvals","",T("Решения","Шешімдер")],["socAnalytics","",T("Аналитика","Талдау")],["system","",T("Система","Жүйе")],["settings","",T("Профиль","Профиль")]);
   if (product && gateway?.role === "client") nav.splice(0, nav.length,
     ["home","",T("Главная","Басты")],["history","",T("Операции","Амалдар")],["safety","",T("Защита","Қорғаныс")],["analytics","",T("Аналитика","Талдау")],["settings","",T("Профиль","Профиль")]);
   if (gateway?.role === "platform_admin") nav.splice(0, nav.length,["home","",T("Нагрузка","Жүктеме")],["staff","",T("Доступ","Рұқсат")],["settings","",T("Профиль","Профиль")]);
@@ -1580,6 +1642,10 @@ function render() {
   } else
   root.innerHTML = `<div class="shell"><header class="topbar"><button class="back" data-action="back" aria-label="${T("Назад", "Артқа")}">←</button><div class="wordmark"><img src="mark.svg" alt=""><span>${product && page === "login" ? "Saq Bol × BCC" : "saq bol"}</span></div><span class="role-tag">${gateway?.role ? roleTitle() : "Android"}</span><button class="text-button" data-action="language">${lang === "ru" ? "ҚАЗ" : "РУС"}</button></header><div class="demo-strip ${gateway?.token ? "connected-strip" : ""}">${gateway?.token ? T("Учебный сервер · синтетические данные", "Оқу сервері · синтетикалық деректер") : T("Saq Bol × BCC · Клиент и SOC","Saq Bol × BCC · Клиент және SOC")}</div><main>${gateway?.ephemeralStore && page === "settings" ? `<p class="hint">${T("После перезапуска учебного сервера история и сеансы сбрасываются.", "Оқу сервері қайта іске қосылғанда тарих пен кіру сеанстары тазартылады.")}</p>` : ""}${product && page === "login" ? "" : feedbackView()}${(screens[page] ?? loginView)()}</main>${gateway?.token ? `<nav class="bottom-nav connected-nav" aria-label="${T("Навигация", "Навигация")}">${nav.map(([key, mark, label]) => `<button data-nav="${key}" aria-current="${(product?navPage:page) === key ? "page" : "false"}" ${loading ? "disabled" : ""}><b aria-hidden="true">${product ? icon(key==="socAnalytics"?"analytics":key==="history"&&gateway?.role==="client"?"transfer":key) : mark}</b><span>${label}</span></button>`).join("")}</nav>` : ""}</div>`;
   paintPauseRing();
+  if (product && gateway?.role === "client" && gateway.token) {
+    watchDecoys(gateway);
+    if (decoyReveal) root.insertAdjacentHTML("beforeend", revealView(decoyReveal, {T, E, lang}));
+  }
   if (page === "login" && sharedItem) root.querySelector("main")?.insertAdjacentHTML("afterbegin",
     '<p class="shared-note" role="status">'+T("Войдите, и мы проверим сообщение, которым вы поделились.","Кіріңіз — бөліскен хабарламаңызды тексереміз.")+'</p>');
   if (product) {
@@ -1886,6 +1952,16 @@ root.addEventListener("click", async (event) => {
     }
     return;
   }
+  if ((b.dataset.approve || b.dataset.reject) && page === "approvals" && gateway?.role === "admin") {
+    const id = b.dataset.approve || b.dataset.reject;
+    const verb = b.dataset.approve ? "approve" : "reject";
+    if (verb === "reject" && !window.confirm(T("Отклонить предложение? Получатель не попадёт в стоп-лист.", "Ұсыныс қабылданбасын ба? Алушы тоқтату тізіміне кірмейді."))) return;
+    await perform(() => api(`soc/approvals/${id}/${verb}`, "POST", {}));
+    const problem = error;
+    await open("approvals");
+    if (problem && !error) { error = problem; render(); }
+    return;
+  }
   if (b.dataset.ack) {
     await perform(() =>
       api(
@@ -1924,6 +2000,7 @@ root.addEventListener("click", async (event) => {
     return;
   }
   const act = b.dataset.action;
+  if (act === "approvals") { await open("approvals"); return; }
   if (act === "rules" || act === "pin") { await open(act); window.scrollTo(0,0); return; }
   if ((act === "credit-lock-on" || act === "credit-lock-off") && page === "rules" && gateway?.role === "client") {
     await perform(async()=>{data={...data,lock:await gateway.request("/protection/credit-lock","POST",{action:act==="credit-lock-on"?"enable":"disable"})};});
@@ -2027,6 +2104,8 @@ root.addEventListener("click", async (event) => {
   if(act==="retry-home"){await open("home",null,false);return;}
   if(act==="mask-balance"){const key="qadam.mask."+ownerScope;putLocal(key,getLocal(key,"0")==="1"?"0":"1");render();return;}
   if(act==="projector" && gateway.role==="admin"){projector=!projector;render();return;}
+  if(act==="sim-reset" && page==="socAnalytics"){simHold=CURRENT_HOLD;simBlock=CURRENT_BLOCK;await rerunSimulation();return;}
+  if(act==="sim-print" && page==="socAnalytics"){await perform(()=>printSimulation());return;}
   if(act==="open-guardian"){if(account?.guardian_username)await perform(()=>identity.openGuardian(account.guardian_username));else await open("safety");return;}
   if(act==="clear-period"){ledgerFilter=defaultLedger();offset=0;await open("history");return;}
   if(act==="analytics"||act==="history"||act==="socAnalytics"){offset=0;if(act==="history")ledgerFilter=defaultLedger();await open(act);return;}
@@ -2233,6 +2312,12 @@ root.addEventListener("click", async (event) => {
       await verifyWithDevice(gateway, null);
       account = await gateway.request("/account");
     });
+    return;
+  }
+  if (act === "decoy-ok") {
+    decoyReveal = null;
+    account = await gateway.request("/account").catch(() => account);
+    await open(page === "detail" ? "history" : page);
     return;
   }
   if (act === "submit-transfer") {
@@ -2516,6 +2601,12 @@ root.addEventListener("submit", async (event) => {
     await open("review");
     return;
   }
+  if (form.id === "stop-propose" && page === "graph" && gateway?.role === "admin") {
+    const recipient = form.dataset.recipient;
+    await perform(() => api("soc/stoplist/propose", "POST", {recipient_id: recipient, note: String(fields.get("note") || "").trim()}));
+    if (!error) await open("approvals");
+    return;
+  }
   if (form.id === "case-note") {
     const id = data.id;
     await perform(() => api("integrations/guardian/soc/cases/"+id+"/actions","POST",{action:"note",body:fields.get("note"),expected_version:data.version},newRequestId()));
@@ -2673,6 +2764,12 @@ function receiveShared(item) {
 onShared(receiveShared);
 void takeShared().then(receiveShared);
 root.addEventListener("change", event => {
+  if (page === "socAnalytics" && event.target.matches("[data-sim-range]")) {
+    const next=clampThresholds(root.querySelector('[name="sim-hold"]')?.value,root.querySelector('[name="sim-block"]')?.value,event.target.name==="sim-block"?"block":"hold");
+    simHold=next.hold;simBlock=next.block;
+    void rerunSimulation(event.target.name).catch(()=>{});
+    return;
+  }
   if (page === "mule" && event.target.closest("#mule-form") && event.target.type === "radio") {
     mule={...mule,answers:{...mule.answers,[event.target.name]:event.target.value==="yes"}};
     const name=event.target.name, value=event.target.value;
@@ -2713,6 +2810,14 @@ root.addEventListener("change", event => {
   }
 });
 root.addEventListener("input", event => {
+  if (page === "socAnalytics" && event.target.matches("[data-sim-range]")) {
+    const holdInput=root.querySelector('[name="sim-hold"]'),blockInput=root.querySelector('[name="sim-block"]');
+    const next=clampThresholds(holdInput.value,blockInput.value,event.target.name==="sim-block"?"block":"hold");
+    holdInput.value=String(next.hold);blockInput.value=String(next.block);
+    for(const [name,value] of [["sim-hold",next.hold],["sim-block",next.block]]){const out=root.querySelector('[data-sim-out="'+name+'"]');if(out)out.textContent=String(value);}
+    const line=root.querySelector("[data-sim-bands]");if(line)line.innerHTML=soc.simBands(next.hold,next.block);
+    return;
+  }
   if (event.target.matches('#personal-login [name="login"]')) loginName=event.target.value;
   if (event.target.matches("#scan-form textarea")) { scanText=event.target.value; scanResult=null; }
   const form = event.target.closest("#report-form");
@@ -2789,7 +2894,7 @@ async function refreshVisible() {
     notifications:()=>g.api("trusted-contacts/transactions/"+id+"/notifications"),
     timeline:()=>g.api("integrations/soc/transactions/"+id+"/timeline?limit=50"),
     analytics:()=>g.request("/wallet/analytics?days="+walletDays),
-    socAnalytics:()=>g.request("/wallet/soc?days="+socDays+"&include_policy=true")
+    socAnalytics:()=>socAnalyticsRead(g)
   };
   if(hasOwn(reads,screen))read=async()=>{
     const rows=await reads[screen]();

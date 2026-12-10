@@ -17,7 +17,7 @@ from app.mobile_gateway.staff_models import StaffAccessEvent, staff_status
 
 class StaffCard(BaseModel):
     subject: UUID
-    login: Literal["admin_demo"] = "admin_demo"
+    login: Literal["admin_demo", "officer2_demo"] = "admin_demo"
     role: Literal["officer"] = "officer"
     enabled: bool
     version: int
@@ -53,20 +53,24 @@ def install_staff(app: FastAPI, cfg: MobileSettings) -> None:
         events = list(
             await db.scalars(
                 select(StaffAccessEvent)
-                .where(StaffAccessEvent.subject == cfg.officer_id)
+                .where(StaffAccessEvent.subject.in_(cfg.officers()))
                 .order_by(StaffAccessEvent.version.desc())
                 .limit(25)
             )
         )
-        latest = events[0] if events else None
-        return StaffOverview(
-            items=[
+        cards = []
+        for subject in sorted(cfg.officers(), key=lambda s: s != cfg.officer_id):
+            enabled, version = await staff_status(db, subject)
+            cards.append(
                 StaffCard(
-                    subject=cfg.officer_id,
-                    enabled=latest.enabled if latest else True,
-                    version=latest.version if latest else 0,
+                    subject=subject,
+                    login=cfg.officer_name(subject),
+                    enabled=enabled,
+                    version=version,
                 )
-            ],
+            )
+        return StaffOverview(
+            items=cards,
             audit=[AuditEntry.model_validate(event) for event in events],
         )
 
@@ -76,7 +80,7 @@ def install_staff(app: FastAPI, cfg: MobileSettings) -> None:
     ) -> StaffCard:
         if principal.role != "platform_admin":
             raise HTTPException(403, "platform_admin_required")
-        if subject != cfg.officer_id:
+        if subject not in cfg.officers():
             raise HTTPException(404, "staff_member_not_found")
         enabled, version = await staff_status(db, subject)
         if body.expected_version != version:
@@ -95,4 +99,6 @@ def install_staff(app: FastAPI, cfg: MobileSettings) -> None:
             except IntegrityError:
                 await db.rollback()
                 raise HTTPException(409, "staff_version_conflict") from None
-        return StaffCard(subject=subject, enabled=body.enabled, version=version)
+        return StaffCard(
+            subject=subject, login=cfg.officer_name(subject), enabled=body.enabled, version=version
+        )

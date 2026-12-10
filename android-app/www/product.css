@@ -18,3 +18,14 @@ button,.filter-row button,.inline-actions button,.text-button,.topbar button,.bo
 .call-question { min-inline-size: 0; margin: 1.25rem 0 0; padding: .75rem 1rem; border: 1px solid var(--line); border-radius: 16px; }
 .call-question legend { padding: 0 .3rem; font-weight: 650; }
 .call-question label { min-height: 44px; }
+
+/* Remote-control decoy: the calm explanation after the remote session ends. */
+.decoy-reveal{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;background:rgba(10,24,20,.45);padding:16px}
+.decoy-reveal .paper{width:100%;max-width:440px;margin:0;border-radius:24px;padding:24px 20px 20px;text-align:left}
+.decoy-reveal h2{margin:8px 0 6px;font-size:1.25rem}
+.decoy-reveal p{margin:0 0 10px;line-height:1.45}
+.decoy-reveal .decoy-list{margin:4px 0 12px;padding:0;list-style:none}
+.decoy-reveal .decoy-list li{padding:10px 12px;border-radius:12px;background:var(--surface-2,#eef5f1);margin-bottom:6px}
+.decoy-reveal .fine{opacity:.75;font-size:.85rem}
+.decoy-reveal .primary{width:100%;margin-top:6px}
+.decoy-reveal .art-shield{display:block;width:44px;height:44px;margin:0 0 4px}

@@ -16,12 +16,21 @@ from app.integrations.cases.hold_metrics import hold_metrics
 from app.integrations.cases.models import CaseEvent, FraudCase
 from app.integrations.cases.policy_review import compare_policies
 from app.integrations.cases.schemas import CaseOut, State
+from app.integrations.cases.threshold_simulation import (
+    DEFAULT_SAMPLE,
+    MAX_SAMPLE,
+    ThresholdSimulation,
+    simulate_thresholds,
+)
 from app.integrations.models import GuardianReport
 from app.mobile_gateway.app import IdentityDep
 from app.mobile_gateway.protection import client
 from app.models import Account, Transaction, TransactionStatus
 from app.services.demo_funds import posted_balance
 from app.services.soc import LATENCY_SAMPLE_LIMIT
+from app.services.transfers import masked
+
+MASKED = ("held", "decoy")
 
 KZ = timezone(timedelta(hours=5))
 T = Transaction
@@ -68,7 +77,7 @@ def operation(tx: Transaction, name: str, owner: UUID) -> dict[str, Any]:
     return {
         "transaction_id": tx.id,
         "counterparty": name,
-        "status": TransactionStatus.APPROVED if tx.duress_state == "held" else tx.status,
+        "status": TransactionStatus.APPROVED if masked(tx) else tx.status,
         "amount": money(tx.amount),
         "created_at": tx.created_at,
         "direction": "outgoing" if tx.sender_id == owner else "incoming",
@@ -167,7 +176,7 @@ def install_wallet(app: FastAPI) -> None:
                     total_amount(
                         and_(
                             sent(owner),
-                            or_(T.status == TransactionStatus.APPROVED, T.duress_state == "held"),
+                            or_(T.status == TransactionStatus.APPROVED, T.duress_state.in_(MASKED)),
                         )
                     ),
                     func.sum(
@@ -175,7 +184,7 @@ def install_wallet(app: FastAPI) -> None:
                             (
                                 and_(
                                     T.status == TransactionStatus.BLOCKED,
-                                    T.duress_state.is_distinct_from("held"),
+                                    or_(T.duress_state.is_(None), T.duress_state.not_in(MASKED)),
                                 ),
                                 1,
                             ),
@@ -309,6 +318,24 @@ def install_wallet(app: FastAPI) -> None:
             ],
             "has_more": len(rows) > 20,
         }
+
+    @app.get(base + "/soc/threshold-simulation")
+    async def threshold_simulation(
+        principal: IdentityDep,
+        session: SessionDep,
+        days: int = 30,
+        hold: Annotated[int, Query(ge=1, le=100)] = 40,
+        block: Annotated[int, Query(ge=1, le=100)] = 75,
+        limit: Annotated[int, Query(ge=10, le=MAX_SAMPLE)] = DEFAULT_SAMPLE,
+    ) -> ThresholdSimulation:
+        if principal.role != "admin":
+            raise HTTPException(403, "soc_required")
+        if hold > block:
+            raise HTTPException(422, "hold_above_block")
+        _, start, end = window(days)
+        return await simulate_thresholds(
+            session, end, start=start, days=days, hold=hold, block=block, limit=limit
+        )
 
     @app.get(base + "/soc")
     async def soc(

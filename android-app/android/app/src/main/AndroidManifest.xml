@@ -53,6 +53,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 15+: lets the app know when its screen is being recorded (remote-control session). -->
+    <uses-permission android:name="android.permission.DETECT_SCREEN_RECORDING" />
     <!-- QR scanning on the connect screen (asked only when "Scan QR" is tapped). -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />

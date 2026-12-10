@@ -77,6 +77,8 @@ button, input { font: inherit; color: inherit; }
 button { cursor: pointer; transition: background-color var(--t-fast), border-color var(--t-fast), color var(--t-fast), box-shadow var(--t-fast), transform var(--t-med) var(--ease-spring); }
 button:disabled { cursor: not-allowed; opacity: .5; }
 :where(button, input, summary, a, [tabindex]):focus-visible { outline: none; box-shadow: var(--focus); }
+/* Headings and panels that only receive programmatic focus (tabindex=-1, e.g. each tour step title) get no ring. */
+[tabindex="-1"]:focus { outline: none; box-shadow: none; }
 input:not([type=radio]) { width: 100%; min-width: 0; min-height: 48px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface); padding: 12px 14px; color: var(--ink); transition: border-color .16s, box-shadow .16s; }
 input:not([type=radio]):hover { border-color: var(--subtle); }
 input:not([type=radio]):focus { border-color: var(--emerald); box-shadow: var(--focus); outline: none; }
@@ -680,3 +682,13 @@ html[data-text-size="large"] body { zoom: 1.18; }
 .text-size-toggle:hover { background: #EFEFF4; }
 .text-size-toggle[aria-pressed="true"] { background: #E6F6EF; color: #007A53; }
 .text-size-toggle:focus-visible { outline: 2px solid #00875C; outline-offset: 2px; }
+
+/* /connect warm-up: real progress of the one-tap jury entry */
+.connect-steps { display: grid; gap: 10px; margin: 20px 0; padding: 0; list-style: none; counter-reset: step; }
+.connect-steps li { display: flex; align-items: center; gap: 12px; color: var(--ink-3); font-size: 15px; counter-increment: step; }
+.connect-steps li::before { content: counter(step); display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--surface-3); color: var(--ink-3); font-size: 13px; font-weight: 700; }
+.connect-steps li[data-state=current] { color: var(--ink); font-weight: 600; }
+.connect-steps li[data-state=current]::before { background: var(--emerald); color: #fff; animation: connect-pulse 1.4s ease-in-out infinite; }
+.connect-steps li[data-state=done]::before { content: "✓"; background: var(--emerald-soft); color: var(--emerald-ink); }
+@keyframes connect-pulse { 50% { box-shadow: 0 0 0 6px rgb(0 135 92 / 18%); } }
+@media (prefers-reduced-motion: reduce) { .connect-steps li[data-state=current]::before { animation: none; } }

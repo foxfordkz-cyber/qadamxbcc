@@ -7,7 +7,7 @@ from uuid import UUID, uuid5
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import case, exists, func, select
+from sqlalchemy import case, exists, false, func, select, true
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import EngineDep, SessionDep
@@ -417,6 +417,8 @@ def install_protection(app: FastAPI, settings: IntegrationSettings) -> None:
                     GuardianReport.transaction_id == tx.id,
                     GuardianReport.contact_id.is_(None),
                     GuardianReport.expires_at > utcnow(),
+                    # A duress hold or a live decoy: the watcher must see a plain payment.
+                    false() if tx.duress_state in ("held", "decoy") else true(),
                 )
                 .order_by(GuardianReport.created_at, GuardianReport.id)
                 .limit(100)

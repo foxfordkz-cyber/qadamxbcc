@@ -38,7 +38,7 @@ async def active_entry(session: AsyncSession, recipient: uuid.UUID) -> StoplistE
     )
 
 
-async def _window(session: AsyncSession, recipient: uuid.UUID) -> list[StoplistReport]:
+async def window(session: AsyncSession, recipient: uuid.UUID) -> list[StoplistReport]:
     return list(
         await session.scalars(
             select(StoplistReport).where(
@@ -50,7 +50,7 @@ async def _window(session: AsyncSession, recipient: uuid.UUID) -> list[StoplistR
 
 
 async def reporters(session: AsyncSession, recipient: uuid.UUID) -> int:
-    return len({r.reporter_key for r in await _window(session, recipient)})
+    return len({r.reporter_key for r in await window(session, recipient)})
 
 
 async def signal(session: AsyncSession, recipient: uuid.UUID, source: str, identity: str) -> None:
@@ -88,7 +88,7 @@ async def consider(session: AsyncSession, recipient: uuid.UUID) -> SocApproval |
     """
     if await active_entry(session, recipient):
         return None
-    rows = await _window(session, recipient)
+    rows = await window(session, recipient)
     clients = len({r.reporter_key for r in rows if r.source in CLIENT_SOURCES})
     verified = any(r.source in VERIFIED_SOURCES for r in rows)
     if clients < MIN_CLIENT_REPORTERS and not verified:

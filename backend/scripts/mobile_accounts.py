@@ -10,7 +10,7 @@ from scripts.mobile_demo import protect
 
 def provision(directory: Path) -> None:
     protect(directory)
-    for name in ("client_demo", "admin_demo", "platform_demo"):
+    for name in ("client_demo", "admin_demo", "platform_demo", "officer2_demo"):
         path = directory / (name + ".json")
         if not path.exists():
             password = secrets.token_urlsafe(12)

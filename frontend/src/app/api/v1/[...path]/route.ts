@@ -15,12 +15,27 @@ import { appConfig, ids } from "@/lib/config";
 import { backendHeaders, checkAccess } from "@/lib/server-access";
 import { readBoundedJson, RequestBodyError } from "@/lib/request-body";
 import { apiAdmission } from "@/lib/request-quota";
+import { maskCard, stoplistListQuery, stoplistProposeInput, stoplistRegistryInput, stoplistRemoveInput, stoplistRoute, validateStoplistResponse, type StoplistEntry } from "@/lib/stoplist";
+import { approveStoplistDemo, listStoplistDemo, listStoplistProposalsDemo, proposeStoplistDemo, removeStoplistDemo, renewStoplistDemo } from "@/lib/stoplist-demo";
 import { abandonDemo, bankCallDemo, callCheckDemo, cancelDemo, DemoError, detailDemo, evaluateDemo, feedDemo, graphDemo, postCallDemo, recipientFlagDemo, resolveDemo, setRecipientFlagDemo } from "@/lib/demo";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 type RouteContext = { params: Promise<{ path: string[] }> };
 const json = (body: unknown, status = 200) => NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
+/** Card → account map the BFF already uses for card transfers; it never leaves the server unmasked. */
+function cardAccounts(mode: string): Record<string, string> {
+  return mode === "demo" ? { "4400000000000002": ids.friend, "4400000000000003": ids.stranger, "4400000000000004": ids.hub }
+    : z.record(z.string(), z.uuid()).parse(JSON.parse(process.env.BCC_CARD_ACCOUNT_MAP || "{}"));
+}
+/** Adds the masked card of a stop-listed recipient so officers can search by card mask. */
+function withCardMasks<T extends Pick<StoplistEntry, "recipient_id">>(rows: T[], mode: string): T[] {
+  let mapping: Record<string, string> = {};
+  try { mapping = cardAccounts(mode); } catch { /* A malformed map only hides card masks. */ }
+  const byAccount = new Map(Object.entries(mapping).map(([card, account]) => [account.toLowerCase(), maskCard(card)]));
+  return rows.map(row => ({ ...row, card_masked: byAccount.get(row.recipient_id.toLowerCase()) ?? null }));
+}
+const STOPLIST_ERRORS = ["officer_identity_required", "self_approval_refused", "account_not_found", "stoplist_entry_active", "stoplist_entry_not_active"];
 
 async function handle(request: NextRequest, context: RouteContext) {
   const access = checkAccess({ method: request.method, headers: request.headers, origin: request.nextUrl.origin, pathname: request.nextUrl.pathname });
@@ -55,7 +70,8 @@ async function handle(request: NextRequest, context: RouteContext) {
   const payee = request.method === "POST" && route === "payee-check" && !request.nextUrl.search;
   const bankCall = request.method === "POST" && route === "call-check/demo/bank-call";
   const guide = request.method === "GET" && route === "scam-check/guide";
-  if (!linked && !evaluate && !resolve && !cancel && !postCall && !postpone && !abandon && !detail && !feed && !graph && !fundsTrace && !recipientFlag && !approval && !lookback && !callCheck && !bankCall && !guide && !payee && !outreach) return json({ error: "notFound" }, 404);
+  const stop = stoplistRoute(route, request.method);
+  if (!linked && !stop && !evaluate && !resolve && !cancel && !postCall && !postpone && !abandon && !detail && !feed && !graph && !fundsTrace && !recipientFlag && !approval && !lookback && !callCheck && !bankCall && !guide && !payee && !outreach) return json({ error: "notFound" }, 404);
   if ((abandon || graph || fundsTrace || recipientFlag || approval || lookback || outreachPreview || outreachRun) && !z.uuid().safeParse(path[2]).success) return json({ error: "invalid" }, 422);
   if (outreachClose && !z.uuid().safeParse(path[3]).success) return json({ error: "invalid" }, 422);
   if ((abandon || graph || fundsTrace || recipientFlag || approval || lookback) && !z.uuid().safeParse(path[2]).success) return json({ error: "invalid" }, 422);
@@ -87,6 +103,25 @@ async function handle(request: NextRequest, context: RouteContext) {
       return json({ error: "integrationForbidden" }, 403);
     }
     let body: unknown;
+    if (stop) {
+      const params = request.nextUrl.searchParams;
+      if (params.size !== new Set(params.keys()).size || (stop.kind !== "list" && stop.kind !== "proposals" && params.size)) return json({ error: "invalid" }, 422);
+      const query = stoplistListQuery.parse(Object.fromEntries(params));
+      if (stop.kind === "proposals" && query.state) return json({ error: "invalid" }, 422);
+      if (stop.kind === "propose") body = stoplistProposeInput.parse(await readBoundedJson(request));
+      if (stop.kind === "registry") body = stoplistRegistryInput.parse(await readBoundedJson(request));
+      if (stop.kind === "remove") body = stoplistRemoveInput.parse(await readBoundedJson(request));
+      if (stop.kind === "renew") body = z.object({}).strict().parse(await readBoundedJson(request));
+      if (config.mode === "demo") {
+        const login = request.headers.get(OFFICER_HEADER);
+        if (stop.kind === "list") return json(withCardMasks(listStoplistDemo(query.state), config.mode));
+        if (stop.kind === "proposals") return json(withCardMasks(listStoplistProposalsDemo(), config.mode));
+        if (stop.kind === "propose") return json(await proposeStoplistDemo(login, stoplistProposeInput.parse(body)), 202);
+        if (stop.kind === "renew") return json(renewStoplistDemo(stop.recipient, login));
+        if (stop.kind === "remove") return json(removeStoplistDemo(stop.recipient, login));
+        return json({ error: "unavailable" }, 503);
+      }
+    }
     if (payee) {
       if (!config.demoActionsEnabled || (config.mode !== "demo" && config.accountMode !== "test")) return json({ error: "notFound" }, 404);
       const input = payeeInput.parse(await readBoundedJson(request));
@@ -115,8 +150,12 @@ async function handle(request: NextRequest, context: RouteContext) {
     }
     if (approval) {
       // The browser demo applies a lift at once, so it never has a proposal to approve.
-      if (config.mode === "demo") return json({ error: "notFound" }, 404);
       body = approvalDecisionSchema.parse(await readBoundedJson(request));
+      // Demo stop-list proposals do go through a second officer.
+      if (config.mode === "demo") {
+        const stopApproval = await approveStoplistDemo(path[2], request.headers.get(OFFICER_HEADER));
+        return stopApproval ? json(stopApproval) : json({ error: "notFound" }, 404);
+      }
     }
     if (recipientFlag) {
       if (request.method === "POST") body = recipientFlagInputSchema.parse(await readBoundedJson(request));
@@ -165,7 +204,7 @@ async function handle(request: NextRequest, context: RouteContext) {
     const base = (process.env.BCC_API_URL || "http://127.0.0.1:8000").replace(/\/$/, "");
     const headers = backendHeaders(route);
     // Only the two four-eyes calls carry the acting officer, and only a well-formed identity.
-    if ((recipientFlag && request.method === "POST") || approval || outreachClose) Object.assign(headers, officerHeaders(request.headers.get(OFFICER_HEADER) ?? ""));
+    if ((recipientFlag && request.method === "POST") || approval || outreachClose || (stop && request.method === "POST")) Object.assign(headers, officerHeaders(request.headers.get(OFFICER_HEADER) ?? ""));
     if ((evaluate || returnTransfer) && process.env.BCC_EDGE_SUBMISSION_LIMITS === "true") {
       const source = request.headers.get("x-bcc-submission-source") ?? "";
       if (!/^[a-f0-9]{64}$/.test(source)) return json({ error: "apiError" }, 503);
@@ -190,6 +229,11 @@ async function handle(request: NextRequest, context: RouteContext) {
         const value: unknown = await response.json().catch(() => null);
         const code = value && typeof value === "object" && "detail" in value ? String(value.detail) : "";
         if (["hub_not_flagged", "account_not_found", "task_not_found", "officer_identity_required"].includes(code)) return json({ error: code }, response.status);
+      }
+      if (stop && [400, 403, 404, 409].includes(response.status)) {
+        const value: unknown = await response.json().catch(() => null);
+        const code = value && typeof value === "object" && "detail" in value ? String(value.detail) : "";
+        if (STOPLIST_ERRORS.includes(code)) return json({ error: code }, response.status);
       }
       if (recipientFlag && [400, 404, 409].includes(response.status)) {
         const value: unknown = await response.json().catch(() => null);
@@ -218,6 +262,12 @@ async function handle(request: NextRequest, context: RouteContext) {
       const input = payeeInput.parse(body);
       if (!reply.success || reply.data.bank !== input.bank || reply.data.recipient !== input.recipient) return json({error: "invalidResponse"}, 502);
       return json(reply.data);
+    }
+    if (stop) {
+      let checked: unknown;
+      try { checked = validateStoplistResponse(route, request.method, value); }
+      catch { return json({ error: "invalidResponse" }, 502); }
+      return json(stop.kind === "list" || stop.kind === "proposals" ? withCardMasks(checked as StoplistEntry[], config.mode) : checked, response.status);
     }
     if (linked) {
       try { return json(validateApiResponse(route, value, request.method)); }

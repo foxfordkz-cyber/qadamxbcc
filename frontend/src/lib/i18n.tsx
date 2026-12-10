@@ -357,6 +357,11 @@ const messages = {
   mobileQrUnavailable: ["Wi-Fi мекенжайы табылмады. Стендті BCC_MOBILE_LAN=true және --hostname 0.0.0.0 параметрлерімен іске қосыңыз.", "Адрес в Wi-Fi не найден. Запустите стенд с BCC_MOBILE_LAN=true и --hostname 0.0.0.0."],
 } as const;
 export type MessageKey = keyof typeof messages;
+/** `?lang=ru` / `?lang=kk` from a URL query string, or null. */
+export function langFromSearch(search: string): Lang | null {
+  const value = new URLSearchParams(search).get("lang");
+  return value === "kk" || value === "ru" ? value : null;
+}
 const Locale = createContext<{ lang: Lang; setLang: (lang: Lang) => void }>({ lang: "kk", setLang: () => undefined });
 export function LocaleProvider({ children, tabOnly = false }: { children: ReactNode; tabOnly?: boolean }) {
   const [lang, updateLang] = useState<Lang>("kk");
@@ -366,7 +371,9 @@ export function LocaleProvider({ children, tabOnly = false }: { children: ReactN
   }, [tabOnly]);
   useEffect(() => {
     try {
-      const saved = (tabOnly ? window.sessionStorage.getItem("bcc-shield.locale") : null) ?? window.localStorage.getItem("bcc-shield.locale");
+      // A shared link such as /mobile?lang=ru opens in that language, as /pitch?lang=ru already did.
+      const linked = langFromSearch(window.location.search);
+      const saved = linked ?? (tabOnly ? window.sessionStorage.getItem("bcc-shield.locale") : null) ?? window.localStorage.getItem("bcc-shield.locale");
       if (saved === "kk" || saved === "ru") updateLang(saved);
     } catch { /* Default to Kazakh. */ }
     if (tabOnly) return;
