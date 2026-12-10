@@ -2,7 +2,7 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Header, Query, Response
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from app.api.deps import SessionDep
 from app.api.v1.guardian_cases import SafeCaseRoute
@@ -21,6 +21,7 @@ from app.integrations.message_signals import (
 from app.integrations.models import GuardianReport, IntegrationAudit
 from app.integrations.security import CirclePrincipalDep, ConfigDep, PrincipalDep, require_role
 from app.integrations.telegram.schemas import AuditOut
+from app.models import Transaction
 
 router = APIRouter(prefix="/guardian", tags=["Guardian demo reports"])
 
@@ -70,6 +71,12 @@ async def submit(
     return report_output(await create_report(session, principal.subject, body, idempotency_key))
 
 
+# A silent duress hold or a live remote-control decoy opens a SOC case that the client's
+# screen must not reveal while someone else may be watching it.
+MASKED_STATES = ("held", "decoy")
+masked_transactions = select(Transaction.id).where(Transaction.duress_state.in_(MASKED_STATES))
+
+
 @router.get("/reports", response_model=list[ReportOut])
 async def list_reports(
     session: SessionDep,
@@ -85,7 +92,12 @@ async def list_reports(
     )
     if principal.role != "soc":
         query = query.where(
-            GuardianReport.owner_id == principal.subject, GuardianReport.contact_id.is_(None)
+            GuardianReport.owner_id == principal.subject,
+            GuardianReport.contact_id.is_(None),
+            or_(
+                GuardianReport.transaction_id.is_(None),
+                GuardianReport.transaction_id.not_in(masked_transactions),
+            ),
         )
     rows = await session.scalars(query.order_by(GuardianReport.created_at.desc()).limit(limit))
     response.headers["Cache-Control"] = "no-store"
@@ -105,7 +117,17 @@ async def read_report(
     row = await session.get(GuardianReport, report_id)
     if row is None or (
         principal.role != "soc"
-        and (row.owner_id != principal.subject or row.contact_id is not None)
+        and (
+            row.owner_id != principal.subject
+            or row.contact_id is not None
+            or (
+                row.transaction_id is not None
+                and await session.scalar(
+                    masked_transactions.where(Transaction.id == row.transaction_id)
+                )
+                is not None
+            )
+        )
     ):
         raise IntegrationError(404, "incident_not_found")
     response.headers["Cache-Control"] = "no-store"
@@ -148,7 +170,17 @@ async def report_history(
     row = await session.get(GuardianReport, report_id)
     if row is None or (
         principal.role != "soc"
-        and (row.owner_id != principal.subject or row.contact_id is not None)
+        and (
+            row.owner_id != principal.subject
+            or row.contact_id is not None
+            or (
+                row.transaction_id is not None
+                and await session.scalar(
+                    masked_transactions.where(Transaction.id == row.transaction_id)
+                )
+                is not None
+            )
+        )
     ):
         raise IntegrationError(404, "incident_not_found")
     query = select(IntegrationAudit).where(

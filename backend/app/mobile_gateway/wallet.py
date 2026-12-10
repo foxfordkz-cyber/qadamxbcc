@@ -22,6 +22,9 @@ from app.mobile_gateway.protection import client
 from app.models import Account, Transaction, TransactionStatus
 from app.services.demo_funds import posted_balance
 from app.services.soc import LATENCY_SAMPLE_LIMIT
+from app.services.transfers import masked
+
+MASKED = ("held", "decoy")
 
 KZ = timezone(timedelta(hours=5))
 T = Transaction
@@ -68,7 +71,7 @@ def operation(tx: Transaction, name: str, owner: UUID) -> dict[str, Any]:
     return {
         "transaction_id": tx.id,
         "counterparty": name,
-        "status": TransactionStatus.APPROVED if tx.duress_state == "held" else tx.status,
+        "status": TransactionStatus.APPROVED if masked(tx) else tx.status,
         "amount": money(tx.amount),
         "created_at": tx.created_at,
         "direction": "outgoing" if tx.sender_id == owner else "incoming",
@@ -167,7 +170,7 @@ def install_wallet(app: FastAPI) -> None:
                     total_amount(
                         and_(
                             sent(owner),
-                            or_(T.status == TransactionStatus.APPROVED, T.duress_state == "held"),
+                            or_(T.status == TransactionStatus.APPROVED, T.duress_state.in_(MASKED)),
                         )
                     ),
                     func.sum(
@@ -175,7 +178,7 @@ def install_wallet(app: FastAPI) -> None:
                             (
                                 and_(
                                     T.status == TransactionStatus.BLOCKED,
-                                    T.duress_state.is_distinct_from("held"),
+                                    or_(T.duress_state.is_(None), T.duress_state.not_in(MASKED)),
                                 ),
                                 1,
                             ),
