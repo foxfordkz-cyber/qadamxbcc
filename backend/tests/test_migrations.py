@@ -41,3 +41,25 @@ def test_upgrade_matches_models_and_downgrades(tmp_path: Path) -> None:
         assert tables == set()
     finally:
         sync_engine.dispose()
+
+
+def _postgres_sql(revisions: str) -> str:
+    """Static Postgres SQL for a revision range: what the deploy would run, without a server."""
+    import io
+
+    cfg = _config("postgresql+asyncpg://user:pass@localhost/db")
+    buffer = io.StringIO()
+    cfg.output_buffer = buffer
+    command.upgrade(cfg, revisions, sql=True)
+    return buffer.getvalue()
+
+
+def test_remote_decoy_replaces_the_constraint_postgres_actually_has() -> None:
+    # The deploy of 10 Dec failed on Postgres: 0028 dropped a name that 0019 never created.
+    created = _postgres_sql("0018_four_eyes_audit_chain:0019_recipient_stoplist")
+    assert "CONSTRAINT ck_stoplist_reports_ck_stoplist_reports_source CHECK" in created
+    replaced = _postgres_sql("0027_jury_guardian:0028_remote_decoy")
+    assert "DROP CONSTRAINT IF EXISTS ck_stoplist_reports_ck_stoplist_reports_source" in replaced
+    assert "ADD CONSTRAINT ck_stoplist_reports_ck_stoplist_reports_source CHECK" in replaced
+    assert "'remote_decoy'" in replaced
+    assert "DROP CONSTRAINT ck_stoplist_reports_source;" not in replaced
