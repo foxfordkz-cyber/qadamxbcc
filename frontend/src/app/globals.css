@@ -563,6 +563,8 @@ tbody tr.selected :is(.muted, small, .tabular-nums) { color: var(--ink-3); }
   .soc-actions { width: 100%; flex-wrap: nowrap; }
   .soc-actions > button:not(.icon-button) { flex: 1 1 auto; justify-content: center; }
   .soc-actions > .soc-stage-toggle:not([aria-pressed=true]) { display: none; }
+  /* Stage mode adds the exit button; on 320px the row no longer fits, so let it wrap instead of widening the page. */
+  .is-stage .soc-actions { flex-wrap: wrap; }
   .traffic-strip { flex-wrap: wrap; row-gap: 4px; }
   /* p had min-width: 0, so wrap never triggered and the hint shrank to a ~130px column beside the counter. */
   .traffic-strip p { flex: 1 1 220px; }
