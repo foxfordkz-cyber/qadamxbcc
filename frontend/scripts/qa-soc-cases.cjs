@@ -56,6 +56,8 @@ async function main() {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE, headless: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, locale: 'ru-KZ', reducedMotion: 'reduce', serviceWorkers: 'block' });
   await context.addInitScript(() => { if (!localStorage.getItem('bcc-shield.locale')) localStorage.setItem('bcc-shield.locale', 'ru'); });
+  // The SOC feed auto-starts once per tab on an empty ledger (0160097) and would POST synthetic transfers; this contract covers cases only, so mark the autostart as already used.
+  await context.addInitScript(() => { try { sessionStorage.setItem('bcc-shield.soc-autostart', '1'); } catch { /* Storage is optional. */ } });
   await context.route('**/*', route => ['GET', 'HEAD', 'OPTIONS'].includes(route.request().method()) ? route.continue() : route.abort('blockedbyclient'));
   await context.route('**/api/v1/**', async route => {
     const request = route.request(), url = new URL(request.url()), method = request.method(), pathname = url.pathname;

@@ -78,8 +78,11 @@ const seconds = value => { const [m, s] = value.trim().split(':').map(Number); r
     await page.goto(mobile.href, { waitUntil: 'networkidle' });
     await diagnose();
     check('mobile_brand_and_layout_fit_320px', await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth));
-    check('full_identity_visible_on_phone', (await page.locator('.brand').innerText()).includes('Saq Bol'));
+    // Up to 380px the wordmark is hidden on purpose (63d1f1a) so the logo, language switch, text size and sign-in fit one row; the logo mark stays.
+    check('brand_mark_visible_at_320px', await page.locator('.brand .brand-mark').isVisible());
     await page.screenshot({ path: path.join(output, 'mobile-320.png'), fullPage: true });
+    await page.setViewportSize({ width: 390, height: 760 });
+    check('full_identity_visible_on_phone', (await page.locator('.brand').innerText()).includes('Saq Bol'));
     // Name the errors: the CI log is all that survives a failed run.
     check(`no_browser_runtime_errors${report.errors.length ? ': ' + report.errors.join(' | ').slice(0, 800) + ' || ' + diagnoses.join(' | ') : ''}`, report.errors.length === 0);
     report.status = 'PASS'; console.log(JSON.stringify({ status: report.status, checks: report.checks.length, output }));
