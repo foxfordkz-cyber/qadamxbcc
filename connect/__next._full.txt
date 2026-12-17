@@ -1,0 +1,32 @@
+1:"$Sreact.fragment"
+2:I[41490,[],""]
+3:I[46976,[],""]
+4:"static/chunks/9479-745d70eb472cba07.js"
+5:"static/chunks/55-cb3b1c7372b72c17.js"
+6:"static/chunks/app/not-found-2890db26cac7c05b.js"
+7:I[24283,["9479","$4","55","$5","4345","$6"],"default"]
+b:I[47971,[],"ClientPageRoot"]
+c:"static/chunks/app/connect/page-ab6e11f7773a2040.js"
+d:I[77193,["9479","$4","55","$5","6951","$c"],"default"]
+10:I[79995,[],"OutletBoundary"]
+11:"$Sreact.suspense"
+13:"ViewportBoundary"
+14:I[79995,[],"$13"]
+16:"MetadataBoundary"
+17:I[79995,[],"$16"]
+19:I[58794,[],"default",1]
+:HL["/qadamxbcc/_next/static/css/6ef1dd7e11c08bc0.css","style"]
+:HL["/qadamxbcc/_next/static/css/28848a4f1c4f3dba.css","style"]
+:HL["/qadamxbcc/_next/static/css/846e12dc005b24da.css","style"]
+:HL["/qadamxbcc/_next/static/css/745e047b438134bd.css","style"]
+9:X
+a:[["children",{"s":"__PAGE__","h":512,"d":{"r":["$","$1","c",{"children":[["$","$Lb",null,{"Component":"$d","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@e","$@f"]}}],[["$","link","0",{"rel":"stylesheet","href":"/qadamxbcc/_next/static/css/846e12dc005b24da.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","link","1",{"rel":"stylesheet","href":"/qadamxbcc/_next/static/css/745e047b438134bd.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]],["$","$L10",null,{"children":["$","$11",null,{"name":"Next.MetadataOutlet","children":"$@12"}]}]]}],"p":false,"v":null}}]]
+8:[["children",{"s":"connect","h":512,"d":{"r":["$","$1","c",{"children":[null,["$","$L2",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L3",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}],"p":false,"v":"$9"},"c":"$Qa"}]]
+0:{"P":null,"c":["","connect",""],"q":"","i":false,"t":{"t":{"s":"","h":528,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/qadamxbcc/_next/static/css/6ef1dd7e11c08bc0.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","link","1",{"rel":"stylesheet","href":"/qadamxbcc/_next/static/css/28848a4f1c4f3dba.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]],["$","html",null,{"lang":"kk","children":["$","body",null,{"children":["$","$L2",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L3",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","$L7",null,{}],[["$","link","0",{"rel":"stylesheet","href":"/qadamxbcc/_next/static/css/745e047b438134bd.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]]],"forbidden":"$undefined","unauthorized":"$undefined"}]}]}]]}],"p":false,"v":null},"c":"$Q8"},"h":{"r":["$","$1","h",{"children":[null,["$","$L14",null,{"children":"$L15"}],["$","$L17",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$11",null,{"name":"Next.Metadata","children":"$L18"}]}],null]}],null]}],"p":false,"v":null}},"m":"$undefined","G":["$19",[]],"S":true,"r":"$undefined","s":"$undefined","a":"$undefined","l":"$undefined","p":"$undefined","d":"$undefined","b":"3lNJyyW7KruJgX8RBRIfM"}
+9:C
+e:{}
+f:"$a:0:1:d:r:props:children:0:props:serverProvidedParams:params"
+15:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]
+1a:I[72949,[],"IconMark"]
+12:null
+18:[["$","title","0",{"children":"Saq Bol × BCC — Қауіпсіз аударымдар / Безопасные переводы"}],["$","meta","1",{"name":"description","content":"Saq Bol × BCC. Аударымды алаяқтардан қорғау / Защита перевода от мошенников."}],["$","meta","2",{"name":"application-name","content":"Saq Bol × BCC"}],["$","link","3",{"rel":"manifest","href":"/qadamxbcc/manifest.webmanifest","crossOrigin":"$undefined"}],["$","link","4",{"rel":"icon","href":"/qadamxbcc/icon.svg?9ebd0f5180ec7258","type":"image/svg+xml","sizes":"any"}],["$","link","5",{"rel":"apple-touch-icon","href":"/qadamxbcc/apple-icon.png?e462eed1f0089c72","type":"image/png","sizes":"180x180"}],["$","$L1a","6",{}]]

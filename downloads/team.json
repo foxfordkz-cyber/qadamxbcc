@@ -1,0 +1,13 @@
+{
+  "package": "kz.qadamx.bccshield.demo",
+  "versionCode": 32,
+  "version": "2.9",
+  "minSdk": 24,
+  "certificate_sha256": "0dd732df01a3c1d98ec7b2ebfbd448b7d783080bfc784845676df8eb10aad0ab",
+  "api_origin": "https://saq-bol-wallet-production.up.railway.app",
+  "apk_sha256": "879fd4dda868bfebd95b91f8269f12cfdef4c7a7f262491df785cc9458d0637a",
+  "bytes": 10896369,
+  "date": "2026-12-09",
+  "url": "/downloads/Saq-Bol-2.9-879fd4dda868.apk",
+  "source_commit": "3445fb623b957bc035c3b13f8c55db0f9bf9c4d7"
+}

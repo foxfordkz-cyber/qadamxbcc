@@ -1,0 +1,36 @@
+1:"$Sreact.fragment"
+2:I[41490,[],""]
+3:I[46976,[],""]
+4:"static/chunks/9479-745d70eb472cba07.js"
+5:"static/chunks/55-cb3b1c7372b72c17.js"
+6:"static/chunks/app/not-found-2890db26cac7c05b.js"
+7:I[24283,["9479","$4","55","$5","4345","$6"],"default"]
+e:I[79995,[],"OutletBoundary"]
+f:"$Sreact.suspense"
+12:"ViewportBoundary"
+13:I[79995,[],"$12"]
+14:"MetadataBoundary"
+15:I[79995,[],"$14"]
+16:I[72949,[],"IconMark"]
+:HL["/qadamxbcc/_next/static/css/6ef1dd7e11c08bc0.css","style"]
+:HL["/qadamxbcc/_next/static/css/28848a4f1c4f3dba.css","style"]
+:HL["/qadamxbcc/_next/static/css/745e047b438134bd.css","style"]
+:HL["/qadamxbcc/_next/static/css/b0e76cc34ffac99f.css","style"]
+:HL["/qadamxbcc/_next/static/css/194359e8681728d7.css","style"]
+:HL["/qadamxbcc/_next/static/css/7628302b729768e9.css","style"]
+:HL["/qadamxbcc/_next/static/css/846e12dc005b24da.css","style"]
+9:X
+c:X
+c:C
+d:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$1","c",{"children":[["$","main",null,{"className":"shell","children":[["$","h1",null,{"children":"Saq Bol × BCC"}],["$","a",null,{"href":"https://saq-bol-wallet-production.up.railway.app/soc/","children":"Кіру / Войти"}]]}],[["$","link","0",{"rel":"stylesheet","href":"/qadamxbcc/_next/static/css/b0e76cc34ffac99f.css","precedence":"next"}],["$","link","1",{"rel":"stylesheet","href":"/qadamxbcc/_next/static/css/194359e8681728d7.css","precedence":"next"}],["$","link","2",{"rel":"stylesheet","href":"/qadamxbcc/_next/static/css/7628302b729768e9.css","precedence":"next"}],["$","link","3",{"rel":"stylesheet","href":"/qadamxbcc/_next/static/css/846e12dc005b24da.css","precedence":"next"}]],["$","$Le",null,{"children":["$","$f",null,{"name":"Next.MetadataOutlet","children":"$@10"}]}]]}],"p":"$@11","v":null,"s":"$9"}}]]
+a:[["children",{"s":"soc","h":96,"d":{"r":["$","$1","c",{"children":[null,["$","$L2",null,{"parallelRouterKey":"children","template":["$","$L3",null,{}]}]]}],"p":"$@b","v":"$c","s":"$9"},"c":"$Qd"}]]
+0:{"t":{"t":{"s":"","h":80,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/qadamxbcc/_next/static/css/6ef1dd7e11c08bc0.css","precedence":"next"}],["$","link","1",{"rel":"stylesheet","href":"/qadamxbcc/_next/static/css/28848a4f1c4f3dba.css","precedence":"next"}]],["$","html",null,{"lang":"kk","children":["$","body",null,{"children":["$","$L2",null,{"parallelRouterKey":"children","template":["$","$L3",null,{}],"notFound":[["$","$L7",null,{}],[["$","link","0",{"rel":"stylesheet","href":"/qadamxbcc/_next/static/css/745e047b438134bd.css","precedence":"next"}]]]}]}]}]]}],"p":"$@8","v":null,"s":"$9"},"c":"$Qa"},"h":{"r":["$","$1","h",{"children":[null,["$","$L13",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]}],["$","$L15",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$f",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"Saq Bol × BCC — SOC"}],["$","meta","1",{"name":"description","content":"Saq Bol × BCC. Аударымды алаяқтардан қорғау / Защита перевода от мошенников."}],["$","meta","2",{"name":"application-name","content":"Saq Bol × BCC"}],["$","link","3",{"rel":"manifest","href":"/qadamxbcc/manifest.webmanifest"}],["$","link","4",{"rel":"icon","href":"/qadamxbcc/icon.svg?9ebd0f5180ec7258","type":"image/svg+xml","sizes":"any"}],["$","link","5",{"rel":"apple-touch-icon","href":"/qadamxbcc/apple-icon.png?e462eed1f0089c72","type":"image/png","sizes":"180x180"}],["$","$L16","6",{}]]}]}],null]}],null]}],"p":"$@17","v":null,"s":"$9"}},"a":"$@18","u":"$@19","b":"3lNJyyW7KruJgX8RBRIfM"}
+10:null
+9:300
+19:true
+9:C
+18:0
+b:"$undefined"
+8:"$undefined"
+17:"$undefined"
+11:"$undefined"

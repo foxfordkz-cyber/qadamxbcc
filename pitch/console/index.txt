@@ -1,0 +1,31 @@
+1:"$Sreact.fragment"
+2:I[41490,[],""]
+3:I[46976,[],""]
+4:"static/chunks/9479-745d70eb472cba07.js"
+5:"static/chunks/55-cb3b1c7372b72c17.js"
+6:"static/chunks/app/not-found-2890db26cac7c05b.js"
+7:I[24283,["9479","$4","55","$5","4345","$6"],"default"]
+c:"static/chunks/2388-80882c878afdd333.js"
+d:"static/chunks/app/pitch/console/page-d52b33f0cd05c4bc.js"
+e:I[22598,["9479","$4","2388","$c","55","$5","8537","$d"],"default"]
+f:I[79995,[],"OutletBoundary"]
+10:"$Sreact.suspense"
+12:"ViewportBoundary"
+13:I[79995,[],"$12"]
+15:"MetadataBoundary"
+16:I[79995,[],"$15"]
+18:I[58794,[],"default",1]
+:HL["/qadamxbcc/_next/static/css/6ef1dd7e11c08bc0.css","style"]
+:HL["/qadamxbcc/_next/static/css/28848a4f1c4f3dba.css","style"]
+:HL["/qadamxbcc/_next/static/css/000974b43dfcf91e.css","style"]
+:HL["/qadamxbcc/_next/static/css/745e047b438134bd.css","style"]
+9:X
+b:[["children",{"s":"__PAGE__","h":512,"d":{"r":["$","$1","c",{"children":[["$","$Le",null,{}],[["$","link","0",{"rel":"stylesheet","href":"/qadamxbcc/_next/static/css/000974b43dfcf91e.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]],["$","$Lf",null,{"children":["$","$10",null,{"name":"Next.MetadataOutlet","children":"$@11"}]}]]}],"p":false,"v":null}}]]
+a:[["children",{"s":"console","h":512,"d":{"r":["$","$1","c",{"children":[null,["$","$L2",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L3",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}],"p":false,"v":"$9"},"c":"$Qb"}]]
+8:[["children",{"s":"pitch","h":512,"d":{"r":["$","$1","c",{"children":[null,["$","$L2",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L3",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}],"p":false,"v":"$9"},"c":"$Qa"}]]
+0:{"P":null,"c":["","pitch","console",""],"q":"","i":false,"t":{"t":{"s":"","h":528,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/qadamxbcc/_next/static/css/6ef1dd7e11c08bc0.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","link","1",{"rel":"stylesheet","href":"/qadamxbcc/_next/static/css/28848a4f1c4f3dba.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]],["$","html",null,{"lang":"kk","children":["$","body",null,{"children":["$","$L2",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L3",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","$L7",null,{}],[["$","link","0",{"rel":"stylesheet","href":"/qadamxbcc/_next/static/css/745e047b438134bd.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]]],"forbidden":"$undefined","unauthorized":"$undefined"}]}]}]]}],"p":false,"v":null},"c":"$Q8"},"h":{"r":["$","$1","h",{"children":[null,["$","$L13",null,{"children":"$L14"}],["$","$L16",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$10",null,{"name":"Next.Metadata","children":"$L17"}]}],null]}],null]}],"p":false,"v":null}},"m":"$undefined","G":["$18",[]],"S":true,"r":"$undefined","s":"$undefined","a":"$undefined","l":"$undefined","p":"$undefined","d":"$undefined","b":"3lNJyyW7KruJgX8RBRIfM"}
+9:C
+14:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]
+19:I[72949,[],"IconMark"]
+11:null
+17:[["$","title","0",{"children":"Saq Bol — пилот экономикасы / экономика пилота"}],["$","meta","1",{"name":"description","content":"Saq Bol × BCC. Аударымды алаяқтардан қорғау / Защита перевода от мошенников."}],["$","meta","2",{"name":"application-name","content":"Saq Bol × BCC"}],["$","link","3",{"rel":"manifest","href":"/qadamxbcc/manifest.webmanifest","crossOrigin":"$undefined"}],["$","meta","4",{"name":"robots","content":"noindex, nofollow"}],["$","link","5",{"rel":"icon","href":"/qadamxbcc/icon.svg?9ebd0f5180ec7258","type":"image/svg+xml","sizes":"any"}],["$","link","6",{"rel":"apple-touch-icon","href":"/qadamxbcc/apple-icon.png?e462eed1f0089c72","type":"image/png","sizes":"180x180"}],["$","$L19","7",{}]]

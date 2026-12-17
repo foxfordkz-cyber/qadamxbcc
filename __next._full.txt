@@ -1,0 +1,37 @@
+1:"$Sreact.fragment"
+2:I[41490,[],""]
+3:I[46976,[],""]
+4:"static/chunks/9479-745d70eb472cba07.js"
+5:"static/chunks/55-cb3b1c7372b72c17.js"
+6:"static/chunks/app/not-found-2890db26cac7c05b.js"
+7:I[24283,["9479","$4","55","$5","4345","$6"],"default"]
+9:"static/chunks/1479-f571aeee24d3599c.js"
+a:"static/chunks/5080-4cfd9ea665aa3021.js"
+b:"static/chunks/2724-6a6e3340665ceb37.js"
+c:"static/chunks/8415-c760e4bd10c1624c.js"
+d:"static/chunks/9743-d3434fedd100f807.js"
+e:"static/chunks/app/page-33bdd9f0204ce12e.js"
+f:I[42441,["9479","$4","1479","$9","5080","$a","2724","$b","55","$5","8415","$c","9743","$d","8974","$e"],"LocaleProvider"]
+10:I[18076,["9479","$4","1479","$9","5080","$a","2724","$b","55","$5","8415","$c","9743","$d","8974","$e"],"Landing"]
+11:I[79995,[],"OutletBoundary"]
+12:"$Sreact.suspense"
+14:"ViewportBoundary"
+15:I[79995,[],"$14"]
+17:"MetadataBoundary"
+18:I[79995,[],"$17"]
+1a:I[58794,[],"default",1]
+:HL["/qadamxbcc/_next/static/css/6ef1dd7e11c08bc0.css","style"]
+:HL["/qadamxbcc/_next/static/css/28848a4f1c4f3dba.css","style"]
+:HL["/qadamxbcc/_next/static/css/b0e76cc34ffac99f.css","style"]
+:HL["/qadamxbcc/_next/static/css/484b24f1731d39d4.css","style"]
+:HL["/qadamxbcc/_next/static/css/0cdb929138ebb64e.css","style"]
+:HL["/qadamxbcc/_next/static/css/194359e8681728d7.css","style"]
+:HL["/qadamxbcc/_next/static/css/7628302b729768e9.css","style"]
+:HL["/qadamxbcc/_next/static/css/846e12dc005b24da.css","style"]
+:HL["/qadamxbcc/_next/static/css/745e047b438134bd.css","style"]
+8:[["children",{"s":"__PAGE__","h":512,"d":{"r":["$","$1","c",{"children":[["$","$Lf",null,{"children":["$","$L10",null,{"tourEnabled":true}]}],[["$","link","0",{"rel":"stylesheet","href":"/qadamxbcc/_next/static/css/b0e76cc34ffac99f.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","link","1",{"rel":"stylesheet","href":"/qadamxbcc/_next/static/css/484b24f1731d39d4.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","link","2",{"rel":"stylesheet","href":"/qadamxbcc/_next/static/css/0cdb929138ebb64e.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","link","3",{"rel":"stylesheet","href":"/qadamxbcc/_next/static/css/194359e8681728d7.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","link","4",{"rel":"stylesheet","href":"/qadamxbcc/_next/static/css/7628302b729768e9.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","link","5",{"rel":"stylesheet","href":"/qadamxbcc/_next/static/css/846e12dc005b24da.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]],["$","$L11",null,{"children":["$","$12",null,{"name":"Next.MetadataOutlet","children":"$@13"}]}]]}],"p":false,"v":null}}]]
+0:{"P":null,"c":["",""],"q":"","i":false,"t":{"t":{"s":"","h":528,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/qadamxbcc/_next/static/css/6ef1dd7e11c08bc0.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","link","1",{"rel":"stylesheet","href":"/qadamxbcc/_next/static/css/28848a4f1c4f3dba.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]],["$","html",null,{"lang":"kk","children":["$","body",null,{"children":["$","$L2",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L3",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","$L7",null,{}],[["$","link","0",{"rel":"stylesheet","href":"/qadamxbcc/_next/static/css/745e047b438134bd.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]]],"forbidden":"$undefined","unauthorized":"$undefined"}]}]}]]}],"p":false,"v":null},"c":"$Q8"},"h":{"r":["$","$1","h",{"children":[null,["$","$L15",null,{"children":"$L16"}],["$","$L18",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$12",null,{"name":"Next.Metadata","children":"$L19"}]}],null]}],null]}],"p":false,"v":null}},"m":"$undefined","G":["$1a",[]],"S":true,"r":"$undefined","s":"$undefined","a":"$undefined","l":"$undefined","p":"$undefined","d":"$undefined","b":"3lNJyyW7KruJgX8RBRIfM"}
+16:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}]]
+1b:I[72949,[],"IconMark"]
+13:null
+19:[["$","title","0",{"children":"Saq Bol × BCC — Қауіпсіз аударымдар / Безопасные переводы"}],["$","meta","1",{"name":"description","content":"Saq Bol × BCC. Аударымды алаяқтардан қорғау / Защита перевода от мошенников."}],["$","meta","2",{"name":"application-name","content":"Saq Bol × BCC"}],["$","link","3",{"rel":"manifest","href":"/qadamxbcc/manifest.webmanifest","crossOrigin":"$undefined"}],["$","link","4",{"rel":"icon","href":"/qadamxbcc/icon.svg?9ebd0f5180ec7258","type":"image/svg+xml","sizes":"any"}],["$","link","5",{"rel":"apple-touch-icon","href":"/qadamxbcc/apple-icon.png?e462eed1f0089c72","type":"image/png","sizes":"180x180"}],["$","$L1b","6",{}]]
