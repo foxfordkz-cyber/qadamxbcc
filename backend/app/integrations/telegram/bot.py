@@ -96,9 +96,11 @@ def build_ingress_router(
         )
         return True
 
-    async def admitted(chat_id: int, *, jury_ok: bool = False) -> bool:
-        if chat_id not in cfg.telegram_allowed_chat_ids and not (
-            jury_ok and await jury.is_jury_chat(factory, chat_id)
+    async def admitted(chat_id: int, *, jury_ok: bool = False, invited: bool = False) -> bool:
+        if (
+            chat_id not in cfg.telegram_allowed_chat_ids
+            and not invited
+            and not (jury_ok and await jury.is_contact_chat(factory, chat_id))
         ):
             return False
         async with asyncio.timeout(2), redis.pipeline(transaction=True) as pipe:
@@ -193,11 +195,16 @@ def build_ingress_router(
             message.chat.type != "private"
             or message.from_user is None
             or message.from_user.id != message.chat.id
-            or not await admitted(message.chat.id)
         ):
             return
         parts = (message.text or "").split(maxsplit=1)
         if len(parts) != 2:
+            return
+        # A chat outside the allowlist gets in only with a live invitation from a client.
+        has_invite = parts[0].split("@")[0] == "/start" and await jury.valid_invitation(
+            factory, parts[1]
+        )
+        if not await admitted(message.chat.id, invited=has_invite):
             return
         kind: Literal["start", "revoke"] = (
             "start" if parts[0].split("@")[0] == "/start" else "revoke"
@@ -263,7 +270,7 @@ def build_ingress_router(
             message.chat.type != "private"
             or message.from_user is None
             or message.from_user.id != message.chat.id
-            or not await admitted(message.chat.id)
+            or not await admitted(message.chat.id, jury_ok=True)
         ):
             return
         card = message.contact
@@ -338,6 +345,7 @@ def build_ingress_router(
             len(parts) == 2
             and message.chat.id not in cfg.telegram_allowed_chat_ids
             and parts[0] not in JURY_ACTIONS
+            and await jury.is_jury_chat(factory, message.chat.id)
         ):
             return  # a jury guardian may only consent, leave, or answer an alert
         if len(parts) != 2 or parts[0] not in {

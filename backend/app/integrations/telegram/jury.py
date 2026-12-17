@@ -149,12 +149,44 @@ async def is_jury_chat(factory: async_sessionmaker[AsyncSession], chat_id: int) 
         )
 
 
+async def is_contact_chat(factory: async_sessionmaker[AsyncSession], chat_id: int) -> bool:
+    """A chat bound to any live guardian (family or jury) through a client-issued invitation."""
+    async with factory() as session:
+        return bool(
+            await session.scalar(
+                select(
+                    exists().where(
+                        TrustedContact.telegram_chat_id == str(chat_id),
+                        TrustedContact.state != ContactState.REVOKED,
+                    )
+                )
+            )
+        )
+
+
+async def valid_invitation(factory: async_sessionmaker[AsyncSession], token: str) -> bool:
+    """An unexpired, unused family invitation: the only key that opens the bot to a new chat."""
+    digest = hashlib.sha256(token.encode()).hexdigest()
+    async with factory() as session:
+        return bool(
+            await session.scalar(
+                select(
+                    exists().where(
+                        TrustedContact.invitation_hash == digest,
+                        TrustedContact.state == ContactState.PENDING,
+                        TrustedContact.telegram_chat_id.is_(None),
+                        TrustedContact.invitation_expires_at > utcnow(),
+                    )
+                )
+            )
+        )
+
+
 async def delivery_chats(factory: async_sessionmaker[AsyncSession]) -> set[int]:
-    """Chats that consented as jury guardians: the only non-allowlisted chats the bot may write."""
+    """Consented guardian chats (family or jury) the bot may write outside the allowlist."""
     async with factory() as session:
         rows = await session.scalars(
             select(TrustedContact.telegram_chat_id).where(
-                TrustedContact.is_jury.is_(True),
                 TrustedContact.state == ContactState.VERIFIED,
                 TrustedContact.contact_consented_at.is_not(None),
                 TrustedContact.telegram_chat_id.is_not(None),
