@@ -5,8 +5,9 @@
 <h1 align="center">Saq Bol</h1>
 
 <p align="center">
-  Pauses a suspicious money transfer on the server while the money is still in the client's account.<br>
-  Hackathon prototype for the Bank CenterCredit (BCC) case, ITU Hackathon 2026.
+  Server-side anti-fraud hold layer for P2P bank transfers that pauses suspected phone-scam payments for 15 minutes before settlement.<br>
+  Combines deterministic rules, Redis sliding-window velocity, NetworkX recipient-graph metrics, and a bounded scikit-learn model behind PostgreSQL advisory locks and a transactional outbox.<br>
+  Hackathon prototype for the Bank CenterCredit (BCC) case (ITU Hackathon 2026); all accounts and balances are synthetic.
 </p>
 
 <p align="center">
@@ -16,6 +17,60 @@
   <a href="https://saq-bol-bcc.zerdeliportald.workers.dev/download/android/">Android APK 2.9</a> ·
   <a href="docs/README.ru.md">README на русском / қазақша</a>
 </p>
+
+## Architecture (at a glance)
+
+```mermaid
+flowchart LR
+  subgraph Clients
+    Site["Website (Next.js / CF Workers)"]
+    Wallet["Web & Android Wallet (Capacitor)"]
+    Relative["Trusted Contact (Telegram)"]
+  end
+
+  Site -->|"BFF allowlisted routes"| Core
+  Wallet --> Gateway["Wallet Gateway (FastAPI)"]
+  Gateway -->|"in-process ASGI"| Core["Core Anti-Fraud API (FastAPI)"]
+  Core --> Engine["4-Layer Scoring Engine<br/>Rules · Velocity · Graph · ML (<=15 pts)"]
+  Engine <--> Redis[("Redis 7<br/>10m / 30m / 1h / 24h windows")]
+  Core <--> PG[("PostgreSQL 16<br/>transfers, graph_edges, outbox, cases, audit")]
+  Worker["Telegram Notification Worker"] <--> PG
+  Worker <--> Relative
+```
+
+## Key Invariants & Proving Tests
+
+| Invariant | Enforcement | Test(s) |
+| --- | --- | --- |
+| **Idempotent transfer evaluation & conflict detection** | `pg_advisory_xact_lock` on `request_id` + SHA-256 `request_hash` + `UNIQUE(request_id)`; same body replays snapshot, different body returns `409`, abandoned IDs can never execute | `backend/tests/test_postgres_concurrency.py`, `backend/tests/test_api.py` |
+| **Single active hold & cancel/release race safety** | Per-sender advisory lock + per-transaction lifecycle lock; concurrent `cancel` vs `resolve-cooling` has exactly one winner | `backend/tests/test_active_hold_guard.py`, `backend/tests/test_active_hold_postgres.py`, `backend/tests/test_postgres_concurrency.py` |
+| **Behavioural signals never hard-block alone** | Client-side signals capped at 74 (`cooling_off`), below block threshold (75); hard block requires velocity or graph evidence | `backend/tests/test_antifraud.py` |
+| **Mule vs family-collection separation** | High fan-in alone is not flagged as a mule; requires transit forwarding (`transit_ratio`) or an explicit SOC review flag | `backend/tests/test_graph.py` |
+| **SQL-to-Redis/graph consistency & Redis-down degradation** | Transactional `projection_events` outbox + Redis epoch rebuild; replays/cancellations still work when Redis is down | `backend/tests/test_dependency_recovery.py` |
+| **Multi-replica decision parity** | `BCC_SHARED_GRAPH_READS=true` reads recipient neighbourhood from shared `graph_edges`; two replicas match one | `backend/tests/test_replicas.py` |
+| **Versioned recipient flags & four-eyes stop-list** | `SELECT ... FOR SHARE` on recipient during scoring; optimistic locking (`expected_version`) + dual-officer approval | `backend/tests/test_recipient_flag_postgres.py`, `backend/tests/test_four_eyes.py` |
+| **Silent duress PIN & OpenAPI contract parity** | Duress PIN shows completion to client while holding funds and alerting SOC; OpenAPI doc fails CI on drift | `backend/tests/test_duress.py`, `backend/tests/test_duress_pin.py`, `backend/tests/test_api_contracts_doc.py` |
+
+## Quickstart (3 commands, no Docker required)
+
+```bash
+git clone https://github.com/foxfordkz-cyber/qadamxbcc.git && cd qadamxbcc/backend
+uv sync --python 3.12
+uv run python -m scripts.run_local_demo --port 8000
+```
+
+Opens Swagger UI at `http://127.0.0.1:8000/docs` with seeded synthetic accounts on local SQLite + in-process fake Redis (see [Quickstart details](#quickstart) for Docker Compose with PostgreSQL 16 + Redis 7).
+
+## Known Limitations (summary)
+
+- **No real banking core integration**: all balances are virtual tenge; bank call logs and NBK gateway (`backend/app/integrations/nbk_mock/`) are simulated.
+- **Synthetic ML training/evaluation**: random forests are trained on generated data (not real bank fraud prevalence); scores are not calibrated real-world probabilities.
+- **Per-process limits & pooling**: rate limiting is in-process (`backend/app/api/limits.py`); multi-process deployments need PostgreSQL + `BCC_SHARED_GRAPH_READS=true` and an external pooler (e.g. PgBouncer) beyond ~3 workers.
+- **No exactly-once Telegram delivery & non-persistent demo Redis**: uncertain Telegram sends fail rather than retry blindly; demo Redis rebuilds projections from SQL on restart.
+
+See [Limitations / not implemented](#limitations--not-implemented) for the full list.
+
+---
 
 Saq Bol is an anti-fraud layer for person-to-person transfers, built by a five-person team for the BCC case at ITU Hackathon 2026 (commits from 13 November to 11 December 2026). The case was about phone scams: a caller pretending to be the bank or the police talks a client into sending money to a "safe account". Instead of silently blocking the payment, Saq Bol scores each transfer and, if it looks risky, holds it on the server for 15 minutes. The client sees the reasons in Kazakh or Russian, can check whether the bank is really calling them, and can cancel. A trusted relative is notified in Telegram, and a SOC analyst gets a case with the recipient's account graph. Everything runs on synthetic accounts and virtual tenge. No real payments are made.
 
@@ -448,7 +503,7 @@ The full benchmark was not re-run for this README; the small version runs as par
 - The 40 skipped backend tests need services the local run did not have: a disposable PostgreSQL (22), a real Redis server (9, some over Unix sockets), both PostgreSQL and Redis (6), or POSIX signals (3, not available on Windows).
 - PostgreSQL-specific concurrency tests (`tests/test_postgres_concurrency.py`, `test_active_hold_postgres.py`, `test_recipient_flag_postgres.py` and others) are skipped unless `BCC_TEST_POSTGRES_URL` points to a disposable PostgreSQL. They cover concurrent replays, a cancel/release race with exactly one winner, and an abandon/evaluate race. CI runs them against a PostgreSQL service container; they were not run locally for this README.
 - Browser end-to-end tests use Playwright (`frontend/e2e`, `android-app/tests/browser`) and need running services.
-- GitHub Actions workflows in `.github/workflows/` run these checks. The most recent runs on `main` (10–11 December 2026) did not start because of a GitHub billing limit on the account. The last successful "Integration verification" run on `main` was on 8 December 2026 (commit `2dcb198`).
+- GitHub Actions workflows in `.github/workflows/` run these checks. On `main` at `a2f8e89` (17 December 2026), "Integration verification", "Cloudflare frontend", and "GitHub Pages demo" all completed with `success`.
 
 ## Limitations / not implemented
 
